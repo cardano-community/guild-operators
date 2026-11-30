@@ -546,18 +546,21 @@ cncliSync() {
 #################################
 
 cncliWriteSchedule() {
-  local epoch=$1 sql error delay
+  local epoch=$1 sql result delay
   sql=$(cat) || return 1
   for delay in 0 2 5 10; do
     if (( delay > 0 )); then
       echo "WARN: SQLite lock saving epoch ${epoch}, retrying in ${delay}s" >&2
       sleep "${delay}" || return 1
     fi
-    if error=$(sqlite3 -bail -cmd ".timeout 10000" "${BLOCKLOG_DB}" 2>&1 <<< "${sql}"); then
+    if result=$(sqlite3 -noheader -list -bail -cmd ".timeout 10000" "${BLOCKLOG_DB}" 2>&1 <<< "${sql}"); then
+      if [[ ${result} =~ ^[1-9][0-9]*$ ]]; then
+        echo "Pruning ${result} entries from blocklog db for epoch ${epoch}"
+      fi
       return 0
     fi
-    echo "${error}" >&2
-    case ${error} in
+    echo "${result}" >&2
+    case ${result} in
       *"database is locked"*|*"database table is locked"*|*"database schema is locked"*|*"database is busy"*) ;;
       *) return 1 ;;
     esac
@@ -628,7 +631,10 @@ cncliLeaderlog() {
       max_performance=$(jq -r '.maxPerformance //0' <<< "${cncli_leaderlog}")
       active_stake=$(jq -r '.activeStake //0' <<< "${cncli_leaderlog}")
       total_active_stake=$(jq -r '.totalActiveStake //0' <<< "${cncli_leaderlog}")
-      assigned_slots=$(jq -ce '.assignedSlots | arrays' <<< "${cncli_leaderlog}") || return 1
+      if ! assigned_slots=$(jq -ce '.assignedSlots | arrays' <<< "${cncli_leaderlog}"); then
+        echo "ERROR: expected an assignedSlots array in leaderlog output for epoch ${curr_epoch}" >&2
+        return 1
+      fi
       if ! cncliWriteSchedule "${curr_epoch}" <<-EOF
 				BEGIN IMMEDIATE;
 				UPDATE OR IGNORE epochdata SET epoch_nonce = '${epoch_nonce}', sigma = '${sigma}', d = ${d}, epoch_slots_ideal = ${epoch_slots_ideal}, max_performance = ${max_performance}, active_stake = '${active_stake}', total_active_stake = '${total_active_stake}'
@@ -636,6 +642,7 @@ cncliLeaderlog() {
 				INSERT OR IGNORE INTO epochdata (epoch, epoch_nonce, pool_id, sigma, d, epoch_slots_ideal, max_performance, active_stake, total_active_stake)
 				VALUES (${curr_epoch}, '${epoch_nonce}', '${pool_id}', '${sigma}', ${d}, ${epoch_slots_ideal}, ${max_performance}, '${active_stake}', '${total_active_stake}');
 				DELETE FROM blocklog WHERE epoch=${curr_epoch};
+				SELECT changes();
 				INSERT INTO blocklog (slot,at,slot_in_epoch,epoch,status)
 				SELECT json_extract(value,'$.slot'), json_extract(value,'$.at'), json_extract(value,'$.slotInEpoch'), ${curr_epoch}, 'leader'
 				FROM json_each('${assigned_slots//\'/\'\'}');
@@ -705,7 +712,11 @@ cncliLeaderlog() {
         max_performance=$(jq -r '.maxPerformance //0' <<< "${cncli_leaderlog}")
         active_stake=$(jq -r '.activeStake //0' <<< "${cncli_leaderlog}")
         total_active_stake=$(jq -r '.totalActiveStake //0' <<< "${cncli_leaderlog}")
-        assigned_slots=$(jq -ce '.assignedSlots | arrays' <<< "${cncli_leaderlog}") || return 1
+        if ! assigned_slots=$(jq -ce '.assignedSlots | arrays' <<< "${cncli_leaderlog}"); then
+          echo "ERROR: expected an assignedSlots array in leaderlog output for epoch ${next_epoch}" >&2
+          [[ -t 1 || ${subarg} = force ]] && return 1
+          continue
+        fi
         if ! cncliWriteSchedule "${next_epoch}" <<-EOF
 					BEGIN IMMEDIATE;
 					UPDATE OR IGNORE epochdata SET epoch_nonce = '${epoch_nonce}', sigma = '${sigma}', d = ${d}, epoch_slots_ideal = ${epoch_slots_ideal}, max_performance = ${max_performance}, active_stake = '${active_stake}', total_active_stake = '${total_active_stake}'
@@ -713,6 +724,7 @@ cncliLeaderlog() {
 					INSERT OR IGNORE INTO epochdata (epoch, epoch_nonce, pool_id, sigma, d, epoch_slots_ideal, max_performance, active_stake, total_active_stake)
 					VALUES (${next_epoch}, '${epoch_nonce}', '${pool_id}', '${sigma}', ${d}, ${epoch_slots_ideal}, ${max_performance}, '${active_stake}', '${total_active_stake}');
 					DELETE FROM blocklog WHERE epoch=${next_epoch};
+					SELECT changes();
 					INSERT INTO blocklog (slot,at,slot_in_epoch,epoch,status)
 					SELECT json_extract(value,'$.slot'), json_extract(value,'$.at'), json_extract(value,'$.slotInEpoch'), ${next_epoch}, 'leader'
 					FROM json_each('${assigned_slots//\'/\'\'}');
