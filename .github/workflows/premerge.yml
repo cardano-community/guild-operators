@@ -88,6 +88,10 @@ jobs:
       run: bash files/tests/cntools-stake-funding.sh
     - name: Scan CNTools for nameref collisions
       run: bash files/tests/cntools-nameref.sh
+    - name: Test CNTools transaction package validation
+      run: bash files/tests/cntools-transaction-package.sh
+    - name: Scan for jq bindings that changed meaning in jq 1.8
+      run: bash files/tests/jq-binding-precedence.sh
     - name: Test the update bridge for deployments of the earlier layout
       run: bash files/tests/legacy-update-bridge.sh
     - name: Test cnode pre-release networks

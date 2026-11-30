@@ -86,6 +86,10 @@ jobs:
       run: bash files/tests/cntools-stake-funding.sh
     - name: CNTools nameref scan
       run: bash files/tests/cntools-nameref.sh
+    - name: CNTools transaction package tests
+      run: bash files/tests/cntools-transaction-package.sh
+    - name: jq binding precedence scan
+      run: bash files/tests/jq-binding-precedence.sh
     - name: Legacy update bridge tests
       run: bash files/tests/legacy-update-bridge.sh
   jsonlint:
