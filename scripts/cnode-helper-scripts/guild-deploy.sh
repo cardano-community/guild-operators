@@ -309,7 +309,7 @@ dispatcher_resolve_github_release() {
   local repository="$2"
   local selector="$3"
   local channel="${4:-any}"
-  local api_url response_file resolved_line expected_url digest
+  local api_url api_config="" response_file resolved_line expected_url digest
 
   DISPATCHER_RELEASE_TAG=""
   DISPATCHER_RELEASE_VERSION=""
@@ -346,12 +346,26 @@ dispatcher_resolve_github_release() {
     return 1
   }
 
+  # Without a token GitHub allows 60 API requests an hour per IP address, which
+  # hosts sharing an address, such as CI runners, can use up. GUILD_GITHUB_TOKEN
+  # lifts that limit. curl reads it from stdin, so it never shows in the process
+  # list, and curl doesn't pass it on to another host on a redirect.
+  if [[ -n "${GUILD_GITHUB_TOKEN:-}" ]]; then
+    [[ "${GUILD_GITHUB_TOKEN}" =~ ^[A-Za-z0-9_]+$ ]] || {
+      rm -f -- "${response_file}"
+      err_exit "GUILD_GITHUB_TOKEN is not a valid GitHub token."
+      return 1
+    }
+    api_config="header = \"Authorization: Bearer ${GUILD_GITHUB_TOKEN}\""
+  fi
+
   if ! curl --fail --silent --show-error --location \
     --connect-timeout "${CURL_TIMEOUT:-20}" \
     --max-time "${CURL_TIMEOUT:-60}" \
     --header "Accept: application/vnd.github+json" \
     --header "X-GitHub-Api-Version: 2022-11-28" \
-    "${api_url}" --output "${response_file}"; then
+    --config - \
+    "${api_url}" --output "${response_file}" <<< "${api_config}"; then
     rm -f -- "${response_file}"
     err_exit "Could not resolve the newest published ${component} release from GitHub."
     return 1

@@ -4,6 +4,9 @@
 # adapter gLiveView uses.
 #
 #   files/tests/latest-release-check.sh <dingo|amaru> <branch>
+#
+# Exit status: 0 the release works, 1 it doesn't (the last line says why), and 2
+# the deploy couldn't reach GitHub or a download, so the release wasn't tested.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
@@ -26,9 +29,29 @@ case "${IMPLEMENTATION}" in
   *) fail "usage: latest-release-check.sh <dingo|amaru> <branch>" ;;
 esac
 
+deploy_log="$(mktemp "${TMPDIR:-/tmp}/guild-release-deploy.XXXXXX")"
+deploy_status=0
 bash "${ROOT_DIR}/scripts/cnode-helper-scripts/guild-deploy.sh" \
   -g "${ACCOUNT}" -i "${IMPLEMENTATION}" -n preview -t "${TARGET}" -p "${PARENT}" \
-  -b "${BRANCH}" -s pd </dev/null
+  -b "${BRANCH}" -s pd </dev/null 2>&1 | tee "${deploy_log}" || deploy_status=$?
+if (( deploy_status != 0 )); then
+  cause="$(grep -m1 -o 'Deployment failed: .*' "${deploy_log}" || true)"
+  cause="${cause#Deployment failed: }"
+  # A GitHub API refusal (such as its rate limit) or a failed download says
+  # nothing about the release. The release lookup's own message, or curl's.
+  unreachable="$(grep -m1 -E '^curl: \([0-9]+\)|Could not resolve the newest published' "${deploy_log}" || true)"
+  rm -f -- "${deploy_log}"
+  if [[ -n "${unreachable}" ]]; then
+    if [[ -n "${cause}" && "${cause}" != "${unreachable#Deployment failed: }" ]]; then
+      printf 'COULD NOT TEST: %s (%s)\n' "${cause}" "${unreachable}"
+    else
+      printf 'COULD NOT TEST: %s\n' "${unreachable#Deployment failed: }"
+    fi
+    exit 2
+  fi
+  fail "the deploy failed: ${cause:-no reason given, see the log above}"
+fi
+rm -f -- "${deploy_log}"
 [[ -x "${NODE_ROOT}/bin/${IMPLEMENTATION}" ]] ||
   fail "the deploy did not install ${IMPLEMENTATION} in ${NODE_ROOT}/bin"
 [[ -x "${NODE_ROOT}/bin/cardano-cli" ]] ||

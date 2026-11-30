@@ -837,6 +837,38 @@ run_alternate_profile_test() (
     "${resolver_capture}" >/dev/null ||
     fail "${implementation} rolling resolver used the wrong GitHub endpoint"
 
+  # GUILD_GITHUB_TOKEN reaches curl on stdin, never on its command line.
+  curl() {
+    local output=""
+    local -a arguments=("$@")
+    local index
+    cat > "${resolver_capture}.config"
+    printf '%s\n' "$*" > "${resolver_capture}.args"
+    for ((index = 0; index < ${#arguments[@]}; index++)); do
+      [[ "${arguments[index]}" == "--output" ]] && output="${arguments[index + 1]}"
+    done
+    [[ -n "${output}" ]] || return 1
+    cp -- "${resolver_fixture}" "${output}"
+  }
+  GUILD_GITHUB_TOKEN="ghs_TestToken_0123" \
+    "${binary_resolver_function}" "${release_path}" "linux-x86_64" >/dev/null ||
+    fail "${implementation} rolling resolver failed with GUILD_GITHUB_TOKEN set"
+  grep -Fxq 'header = "Authorization: Bearer ghs_TestToken_0123"' "${resolver_capture}.config" ||
+    fail "${implementation} rolling resolver did not send GUILD_GITHUB_TOKEN"
+  if grep -Fq 'ghs_TestToken_0123' "${resolver_capture}.args"; then
+    fail "${implementation} rolling resolver put GUILD_GITHUB_TOKEN on the curl command line"
+  fi
+  GUILD_GITHUB_TOKEN="" \
+    "${binary_resolver_function}" "${release_path}" "linux-x86_64" >/dev/null ||
+    fail "${implementation} rolling resolver failed without a token"
+  if grep -Fq 'Authorization' "${resolver_capture}.config"; then
+    fail "${implementation} rolling resolver sent an Authorization header without a token"
+  fi
+  if GUILD_GITHUB_TOKEN='bad" token' \
+    "${binary_resolver_function}" "${release_path}" "linux-x86_64" >/dev/null 2>&1; then
+    fail "${implementation} rolling resolver accepted a malformed GUILD_GITHUB_TOKEN"
+  fi
+
   assert_release_resolution_rejected() {
     local context="$1"
     local filter="$2"
