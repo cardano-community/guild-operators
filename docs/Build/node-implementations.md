@@ -382,13 +382,6 @@ unique, non-empty, hosted under the selected repository and tag, and carry a
 valid GitHub SHA-256 digest. Any API, selection, URL, or digest problem stops
 deployment without falling back to an older release.
 
-These lookups use GitHub's API without a token by default. GitHub then allows
-60 requests an hour per IP address. That is plenty for one host, but hosts
-sharing an address, such as CI runners, can use it up. Set
-`GUILD_GITHUB_TOKEN` to a GitHub token when running `guild-deploy.sh` to lift
-the limit. The token is sent only with these lookups and does not need any
-permissions.
-
 The rolling policy removes routine manifest edits for each Dingo or Amaru
 tag, but upstream changes to asset naming, archive layout, commands, config,
 or compatibility still require review and corresponding selector, installer,
@@ -405,6 +398,14 @@ companions, and pinned tools use a concrete `version` and checksummed
 declared `github`, `channel`, and architecture `assets` only when requested.
 The channel defaults to `stable`, and resolution requires the selected GitHub
 asset's SHA-256 digest.
+
+Both kinds of latest-release lookup use GitHub's API without a token by
+default. GitHub then allows 60 requests an hour per IP address. That is plenty
+for one host, but hosts sharing an address, such as CI runners, can use it up.
+Set `GUILD_GITHUB_TOKEN` to a GitHub token when running `guild-deploy.sh` to
+lift the limit. The token is sent only with these lookups and does not need
+any permissions. The nightly node release check and the pre-merge deployment
+builds set it to the workflow's own token.
 
 To freeze a rolling tool, replace `version: "latest"`, `github`, `assets`, and
 any `channel` with a concrete `version` and architecture-keyed `artifacts`.

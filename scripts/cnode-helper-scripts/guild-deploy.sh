@@ -301,6 +301,18 @@ dispatcher_mainnet_notice() {
   log_warn "${1:-This node} is still under heavy development. Try it on preview or preprod first; running it on mainnet is at your own responsibility."
 }
 
+# Print the curl config that sends GUILD_GITHUB_TOKEN with a GitHub API request,
+# or nothing when it isn't set. Returns 1 for a malformed token.
+# Without a token GitHub allows 60 API requests an hour per IP address, which
+# hosts sharing an address, such as CI runners, can use up. Pass the output to
+# curl with `--config -` on stdin, so the token never shows in the process list;
+# curl doesn't pass it on to another host on a redirect.
+dispatcher_github_api_config() {
+  [[ -n "${GUILD_GITHUB_TOKEN:-}" ]] || return 0
+  [[ "${GUILD_GITHUB_TOKEN}" =~ ^[A-Za-z0-9_]+$ ]] || return 1
+  printf 'header = "Authorization: Bearer %s"\n' "${GUILD_GITHUB_TOKEN}"
+}
+
 # Resolve the newest published GitHub release of $2 and its one asset matching
 # the selector $3. Channel $4 is "any" (the default, prereleases included) or
 # "stable" (prereleases skipped).
@@ -346,18 +358,11 @@ dispatcher_resolve_github_release() {
     return 1
   }
 
-  # Without a token GitHub allows 60 API requests an hour per IP address, which
-  # hosts sharing an address, such as CI runners, can use up. GUILD_GITHUB_TOKEN
-  # lifts that limit. curl reads it from stdin, so it never shows in the process
-  # list, and curl doesn't pass it on to another host on a redirect.
-  if [[ -n "${GUILD_GITHUB_TOKEN:-}" ]]; then
-    [[ "${GUILD_GITHUB_TOKEN}" =~ ^[A-Za-z0-9_]+$ ]] || {
-      rm -f -- "${response_file}"
-      err_exit "GUILD_GITHUB_TOKEN is not a valid GitHub token."
-      return 1
-    }
-    api_config="header = \"Authorization: Bearer ${GUILD_GITHUB_TOKEN}\""
-  fi
+  api_config="$(dispatcher_github_api_config)" || {
+    rm -f -- "${response_file}"
+    err_exit "GUILD_GITHUB_TOKEN is not a valid GitHub token."
+    return 1
+  }
 
   if ! curl --fail --silent --show-error --location \
     --connect-timeout "${CURL_TIMEOUT:-20}" \

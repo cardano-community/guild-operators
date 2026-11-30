@@ -162,10 +162,15 @@ jobs:
           echo "BUILD_G_ACCOUNT=${{ github.repository_owner }}" >> $GITHUB_ENV
         fi
     - name: Testing guild-deploy.sh (with libsodium)
+      env:
+        # The deploy's GitHub release lookups. Without a token, runners share
+        # GitHub's limit of 60 API requests an hour per IP address.
+        GITHUB_API_TOKEN: ${{ github.token }}
       run: |
-        docker build . \
+        DOCKER_BUILDKIT=1 docker build . \
           --progress=plain \
           --file files/tests/pre-merge/${{ matrix.distro }}-guild-deploy.sh.containerfile \
+          --secret id=github_token,env=GITHUB_API_TOKEN \
           --compress \
           --build-arg BRANCH=$BRANCH \
           --build-arg COMMIT=$COMMIT_SHA \

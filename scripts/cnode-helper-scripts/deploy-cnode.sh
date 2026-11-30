@@ -1158,7 +1158,7 @@ cnode_deploy_resolve_latest_tool() {
   local architecture="$2"
   local manifest="${CNODE_RELEASE_MANIFEST:-${NODE_HOME}/files/cnode-release.json}"
   local channel repository selector
-  local api_url response_file resolved_line digest expected_url
+  local api_url api_config="" response_file resolved_line digest expected_url
 
   channel="$(jq -er --arg tool "${component}" \
     '.tools[$tool].channel // "stable"' "${manifest}")" ||
@@ -1185,9 +1185,18 @@ cnode_deploy_resolve_latest_tool() {
       ;;
   esac
 
+  # GUILD_GITHUB_TOKEN lifts GitHub's limit for requests without a token. An
+  # older dispatcher without the helper sends none.
+  if declare -F dispatcher_github_api_config >/dev/null 2>&1; then
+    api_config="$(dispatcher_github_api_config)" || {
+      err_exit "GUILD_GITHUB_TOKEN is not a valid GitHub token."
+      return 1
+    }
+  fi
+
   response_file="$(mktemp "${NODE_HOME}/files/.${component}-release-api.XXXXXX")" ||
     err_exit "Could not stage latest-release metadata for ${component}."
-  if ! curl -sSfL -m "${CURL_TIMEOUT}" -o "${response_file}" "${api_url}"; then
+  if ! curl -sSfL -m "${CURL_TIMEOUT}" --config - -o "${response_file}" "${api_url}" <<< "${api_config}"; then
     rm -f -- "${response_file}"
     err_exit "Could not resolve the latest ${component} release from GitHub."
   fi

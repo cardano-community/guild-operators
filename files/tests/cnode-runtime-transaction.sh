@@ -456,6 +456,29 @@ run_release_resolver_tests() (
     "${request_log}" ||
     fail "stable latest resolver used the wrong GitHub endpoint"
 
+  # GUILD_GITHUB_TOKEN reaches curl on stdin, never on its command line.
+  eval "$(declare -f curl | sed '1s/^curl/logging_curl/')"
+  curl() {
+    printf '%s\n' "$*" > "${request_log}.args"
+    cat > "${request_log}.config"
+    logging_curl "$@"
+  }
+  GUILD_GITHUB_TOKEN="ghs_TestToken_0123" cnode_deploy_resolve_tool "cncli" "linux-aarch64"
+  grep -Fxq 'header = "Authorization: Bearer ghs_TestToken_0123"' "${request_log}.config" ||
+    fail "latest resolver did not send GUILD_GITHUB_TOKEN"
+  if grep -Fq 'ghs_TestToken_0123' "${request_log}.args"; then
+    fail "latest resolver put GUILD_GITHUB_TOKEN on the curl command line"
+  fi
+  GUILD_GITHUB_TOKEN="" cnode_deploy_resolve_tool "cncli" "linux-aarch64"
+  if grep -Fq 'Authorization' "${request_log}.config"; then
+    fail "latest resolver sent an Authorization header without a token"
+  fi
+  if (GUILD_GITHUB_TOKEN='bad" token' cnode_deploy_resolve_tool "cncli" "linux-aarch64" >/dev/null 2>&1); then
+    fail "latest resolver accepted a malformed GUILD_GITHUB_TOKEN"
+  fi
+  assert_eq "${CNODE_RESOLVED_TAG}" "v9.8.7" "latest resolver tag with a token"
+  eval "$(declare -f logging_curl | sed '1s/^logging_curl/curl/')"
+
   # Multiple matching assets, prereleases on the stable channel, missing
   # digests and cross-repository URLs must all fail closed.
   jq '.assets += [.assets[1]]' "${api_base}" > "${api_fixture}.invalid"
