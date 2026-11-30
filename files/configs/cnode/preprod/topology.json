@@ -38,6 +38,21 @@
           "address": "c.rdlrt.top",
           "port": 18000,
           "pool": "RDLRT"
+        },
+        {
+          "address": "preprod1.volcyada.com",
+          "port": 6003,
+          "pool": "VOLCY"
+        },
+        {
+          "address": "preprod2.volcyada.com",
+          "port": 6007,
+          "pool": "VOLCY"
+        },
+        {
+          "address": "preprod3.volcyada.com",
+          "port": 4001,
+          "pool": "VOLCY"
         }
       ],
       "advertise": false,

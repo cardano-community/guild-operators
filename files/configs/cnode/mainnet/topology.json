@@ -66,6 +66,24 @@
           "port": 6010,
           "pool": "CLIO",
           "location": "EU/IT/Bozlano"
+        },
+        {
+          "address": "relaynode1.volcyada.com",
+          "port": 3002,
+          "pool": "VOLCY",
+          "location": "NA/CA/Montreal"
+        },
+        {
+          "address": "relaynode2.volcyada.com",
+          "port": 3003,
+          "pool": "VOLCY",
+          "location": "NA/CA/Saint-Jerome"
+        },
+        {
+          "address": "relaynode3.volcyada.com",
+          "port": 3007,
+          "pool": "VOLCY",
+          "location": "NA/CA/Montreal"
         }
       ],
       "advertise": false,

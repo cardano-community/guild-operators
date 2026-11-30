@@ -38,6 +38,21 @@
           "address": "tn-preview2.psilobyte.io",
           "port": 4202,
           "pool": "PSBT"
+        },
+        {
+          "address": "preview1.volcyada.com",
+          "port": 6004,
+          "pool": "VOLCY"
+        },
+        {
+          "address": "preview2.volcyada.com",
+          "port": 6005,
+          "pool": "VOLCY"
+        },
+        {
+          "address": "preview3.volcyada.com",
+          "port": 3001,
+          "pool": "VOLCY"
         }
       ],
       "advertise": false,
