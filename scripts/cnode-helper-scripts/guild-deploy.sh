@@ -309,7 +309,8 @@ dispatcher_mainnet_notice() {
 # curl doesn't pass it on to another host on a redirect.
 dispatcher_github_api_config() {
   [[ -n "${GUILD_GITHUB_TOKEN:-}" ]] || return 0
-  [[ "${GUILD_GITHUB_TOKEN}" =~ ^[A-Za-z0-9_]+$ ]] || return 1
+  # Token formats change, so refuse only what would break the quoted header.
+  [[ "${GUILD_GITHUB_TOKEN}" != *[[:space:][:cntrl:]\"\\]* ]] || return 1
   printf 'header = "Authorization: Bearer %s"\n' "${GUILD_GITHUB_TOKEN}"
 }
 
