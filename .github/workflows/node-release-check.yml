@@ -2,7 +2,8 @@ name: Node release check
 
 # Dingo and Amaru follow their newest release. Each night, make sure it still
 # works with Guild's scripts. If it doesn't, propose pinning the newest release
-# that does, and open an issue. GitHub runs schedules only from the default branch.
+# that does, and open an issue. If GitHub or a download can't be reached, the run
+# fails without proposing anything. GitHub runs schedules only from the default branch.
 
 on:
   workflow_dispatch:
@@ -24,6 +25,9 @@ jobs:
     env:
       # PRs opened with the default GITHUB_TOKEN don't start CI.
       GH_TOKEN: ${{ secrets.REPO_SCOPED_TOKEN }}
+      # The deploy's release lookup. Without a token, runners share GitHub's limit
+      # of 60 API requests an hour per IP address.
+      GUILD_GITHUB_TOKEN: ${{ github.token }}
       NODE_CHECK_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4
