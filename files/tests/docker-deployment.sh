@@ -83,6 +83,21 @@ for watched_path in \
   grep -Fq -- "- '${watched_path}'" "${WORKFLOW}" ||
     fail "Docker workflow does not rebuild for ${watched_path}"
 done
+# Both image builds pass the workflow's own token as the github_token build
+# secret, and the deploy step turns tracing off before it reads the secret.
+[[ "$(grep -Fc 'github_token=${{ github.token }}' "${WORKFLOW}")" == "2" ]] ||
+  fail "Docker workflow does not pass its token to both image builds"
+grep -Fqx 'RUN --mount=type=secret,id=github_token \' "${DOCKERFILE}" ||
+  fail "Dockerfile does not mount the github_token build secret"
+awk '
+  index($0, "GUILD_GITHUB_TOKEN=\"$(cat /run/secrets/github_token") {
+    found = 1
+    traced = (previous != "    && set +x \\")
+  }
+  { previous = $0 }
+  END { exit !(found && !traced) }
+' "${DOCKERFILE}" ||
+  fail "Dockerfile does not read the GitHub token with tracing off"
 
 home_dir="${TEST_DIR}/home/guild"
 node_home="${TEST_DIR}/opt/cardano/dingo"
