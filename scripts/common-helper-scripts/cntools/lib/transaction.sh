@@ -2175,12 +2175,15 @@ cntools_transaction_package_structure_valid() {
           .keyId == $witness.keyId and
           (.preferredKind == "either" or
            .preferredKind == $witness.kind))))) and
-    (([.signing.required[].keyId] - [.signing.witnesses[].keyId]) | length) as $missing |
-    (.signedTransaction == null or (.signedTransaction | envelope("signed"))) and
-    (if .signedTransaction == null then
-       $missing > 0 or $allow_pending_assembly
-     else $missing == 0
-     end)
+    # Keep this binding inside its own parentheses: from jq 1.8 on, a binding
+    # takes the whole operator expression before it, so without them
+    # "... and (count) as $missing" would bind the result of every check above.
+    ((([.signing.required[].keyId] - [.signing.witnesses[].keyId]) | length) as $missing |
+      (.signedTransaction == null or (.signedTransaction | envelope("signed"))) and
+      (if .signedTransaction == null then
+         $missing > 0 or $allow_pending_assembly
+       else $missing == 0
+       end))
   ' "${package_file}" >/dev/null 2>&1
 }
 
