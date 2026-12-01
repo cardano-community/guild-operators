@@ -399,6 +399,16 @@ declared `github`, `channel`, and architecture `assets` only when requested.
 The channel defaults to `stable`, and resolution requires the selected GitHub
 asset's SHA-256 digest.
 
+Both kinds of latest-release lookup use GitHub's API without a token by
+default. GitHub then allows 60 requests an hour per IP address. That is plenty
+for one host, but hosts sharing an address, such as CI runners, can use it up.
+Set `GUILD_GITHUB_TOKEN` to a GitHub token when running `guild-deploy.sh` to
+lift the limit. The token is sent only with these lookups and does not need
+any permissions. A Docker image build takes it as a build secret instead, see
+[Building a node image](../docker/build.md). The nightly node release check,
+the pre-merge deployment builds and the Docker image workflow set it to the
+workflow's own token.
+
 To freeze a rolling tool, replace `version: "latest"`, `github`, `assets`, and
 any `channel` with a concrete `version` and architecture-keyed `artifacts`.
 OpenBlockPerf is installer-managed: replace its package version with a

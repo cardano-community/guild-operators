@@ -148,6 +148,10 @@ jobs:
         file: files/docker/node/dockerfile_bin
         push: true
         tags: ${{ env.IMAGE_TAGS }}
+        # The deploy's GitHub release lookups. Without a token, runners share
+        # GitHub's limit of 60 API requests an hour per IP address.
+        secrets: |
+          github_token=${{ github.token }}
         build-args: |
           G_ACCOUNT=${{ needs.set_environment_vars.outputs.g_account }}
           GUILD_DEPLOY_BRANCH=${{ needs.set_environment_vars.outputs.guild_deploy_branch }}
@@ -214,6 +218,10 @@ jobs:
         file: files/docker/node/dockerfile_bin
         push: true
         tags: ${{ env.IMAGE_TAGS }}
+        # The deploy's GitHub release lookups. Without a token, runners share
+        # GitHub's limit of 60 API requests an hour per IP address.
+        secrets: |
+          github_token=${{ github.token }}
         build-args: |
           G_ACCOUNT=${{ needs.set_environment_vars.outputs.g_account }}
           GUILD_DEPLOY_BRANCH=${{ needs.set_environment_vars.outputs.guild_deploy_branch }}

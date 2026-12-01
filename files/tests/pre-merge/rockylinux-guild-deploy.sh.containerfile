@@ -14,11 +14,16 @@ ENV \
 
 WORKDIR /
 
-RUN dnf -y --allowerasing install findutils git jq &&\
+# The optional github_token build secret lifts GitHub's API limit for the
+# deploy's release lookups. A secret mount is never stored in the image.
+RUN --mount=type=secret,id=github_token \
+    dnf -y --allowerasing install findutils git jq &&\
     dnf clean all &&\
     mkdir -pv /root/.local/bin /root/.ghcup/bin &&\
     curl -s -f -k -o guild-deploy.sh "https://raw.githubusercontent.com/${G_ACCOUNT}/guild-operators/${BRANCH}/scripts/cnode-helper-scripts/guild-deploy.sh" &&\
     chmod 755 guild-deploy.sh &&\
     export SUDO='N' &&\
     export G_ACCOUNT="${G_ACCOUNT}" &&\
+    GUILD_GITHUB_TOKEN="$(cat /run/secrets/github_token 2>/dev/null || true)" &&\
+    export GUILD_GITHUB_TOKEN &&\
     ./guild-deploy.sh -b "${BRANCH}" -s pblcowx

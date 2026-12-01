@@ -301,6 +301,19 @@ dispatcher_mainnet_notice() {
   log_warn "${1:-This node} is still under heavy development. Try it on preview or preprod first; running it on mainnet is at your own responsibility."
 }
 
+# Print the curl config that sends GUILD_GITHUB_TOKEN with a GitHub API request,
+# or nothing when it isn't set. Returns 1 for a malformed token.
+# Without a token GitHub allows 60 API requests an hour per IP address, which
+# hosts sharing an address, such as CI runners, can use up. Pass the output to
+# curl with `--config -` on stdin, so the token never shows in the process list;
+# curl doesn't pass it on to another host on a redirect.
+dispatcher_github_api_config() {
+  [[ -n "${GUILD_GITHUB_TOKEN:-}" ]] || return 0
+  # Token formats change, so refuse only what would break the quoted header.
+  [[ "${GUILD_GITHUB_TOKEN}" != *[[:space:][:cntrl:]\"\\]* ]] || return 1
+  printf 'header = "Authorization: Bearer %s"\n' "${GUILD_GITHUB_TOKEN}"
+}
+
 # Resolve the newest published GitHub release of $2 and its one asset matching
 # the selector $3. Channel $4 is "any" (the default, prereleases included) or
 # "stable" (prereleases skipped).
@@ -309,7 +322,7 @@ dispatcher_resolve_github_release() {
   local repository="$2"
   local selector="$3"
   local channel="${4:-any}"
-  local api_url response_file resolved_line expected_url digest
+  local api_url api_config="" response_file resolved_line expected_url digest
 
   DISPATCHER_RELEASE_TAG=""
   DISPATCHER_RELEASE_VERSION=""
@@ -346,12 +359,19 @@ dispatcher_resolve_github_release() {
     return 1
   }
 
+  api_config="$(dispatcher_github_api_config)" || {
+    rm -f -- "${response_file}"
+    err_exit "GUILD_GITHUB_TOKEN is not a valid GitHub token."
+    return 1
+  }
+
   if ! curl --fail --silent --show-error --location \
     --connect-timeout "${CURL_TIMEOUT:-20}" \
     --max-time "${CURL_TIMEOUT:-60}" \
     --header "Accept: application/vnd.github+json" \
     --header "X-GitHub-Api-Version: 2022-11-28" \
-    "${api_url}" --output "${response_file}"; then
+    --config - \
+    "${api_url}" --output "${response_file}" <<< "${api_config}"; then
     rm -f -- "${response_file}"
     err_exit "Could not resolve the newest published ${component} release from GitHub."
     return 1
