@@ -162,10 +162,19 @@ PATH="${fake_bin}:${PATH}"
 FAKE_CHECK="${TEST_ROOT}/fake-check.sh"
 cat > "${FAKE_CHECK}" <<'CHECK'
 #!/usr/bin/env bash
-# Fails while the checked-out manifest would install a release named in BAD_RELEASES.
+# Fails while the checked-out manifest would install a release named in BAD_RELEASES,
+# and can't test one named in UNREACHABLE_RELEASES, the way latest-release-check.sh
+# reports them.
 printf '%s %s\n' "$1" "$2" >> "${CHECK_LOG}"
 version="$(jq -r '.version' "${MANIFEST_PATH}")"
-[[ " ${BAD_RELEASES} " != *" ${version} "* ]]
+if [[ " ${UNREACHABLE_RELEASES:-} " == *" ${version} "* ]]; then
+  echo 'COULD NOT TEST: Could not resolve the newest published dingo release from GitHub. (curl: (22) The requested URL returned error: 403)'
+  exit 2
+fi
+if [[ " ${BAD_RELEASES} " == *" ${version} "* ]]; then
+  echo "FAIL: dingo ${version} stopped"
+  exit 1
+fi
 CHECK
 chmod 0755 "${FAKE_CHECK}"
 export NODE_CHECK_COMMAND="${FAKE_CHECK}"
@@ -196,6 +205,8 @@ fake_github example/node dingo v3.0.0 v2.0.0 v1.0.0
 decide "${work}" latest 2.0.0 || fail "finding a good release should succeed"
 grep -q '^pr create .*pin v1.0.0' "${GH_LOG}" || fail "did not propose v1.0.0: $(cat "${GH_LOG}")"
 grep -q '^issue create .*v3.0.0 failed' "${GH_LOG}" || fail "did not report v3.0.0: $(cat "${GH_LOG}")"
+[[ "$(grep -c '^Reason: `dingo latest stopped`' "${GH_LOG}")" -eq 2 ]] ||
+  fail "the pull request and issue don't both give the reason: $(cat "${GH_LOG}")"
 [[ "$(git -C "${work}" show origin/bot/pin-dingo:files/node-implementations/dingo/release.json | jq -r '.version')" == "1.0.0" ]] ||
   fail "the proposal branch does not pin 1.0.0"
 [[ "$(git -C "${work}" show origin/base:files/node-implementations/dingo/release.json | jq -r '.version')" == "latest" ]] ||
@@ -231,5 +242,79 @@ git -C "${work}" push --quiet origin base
 git -C "${work}" fetch --quiet origin
 decide "${work}" latest || fail "staying pinned is not a failure"
 grep -q '^pr create' "${GH_LOG}" && fail "proposed unpinning while the newest fails"
+
+# ---- GitHub couldn't be reached: that says nothing about the release ---------------
+# Following the newest release: the run fails, and nothing is proposed or reported.
+work="$(repo_checkout dingo)"
+fake_github example/node dingo v3.0.0 v2.0.0 v1.0.0
+export UNREACHABLE_RELEASES="latest"
+if decide "${work}" none; then
+  fail "a newest release that couldn't be tested should fail the run"
+fi
+[[ ! -s "${GH_LOG}" ]] || fail "proposed something without testing the newest release: $(cat "${GH_LOG}")"
+[[ "$(wc -l < "${CHECK_LOG}")" -eq 1 ]] || fail "went on to older releases without testing the newest"
+
+# Pinned earlier: the run fails, and unpinning isn't proposed.
+work="$(repo_checkout dingo)"
+fake_github example/node dingo v3.0.0 v2.0.0 v1.0.0
+bash "${work}/files/tools/pin-node-release.sh" dingo v2.0.0 >/dev/null
+git -C "${work}" add -A
+git -C "${work}" commit --quiet -m pinned
+git -C "${work}" push --quiet origin base
+git -C "${work}" fetch --quiet origin
+if decide "${work}" none; then
+  fail "a pinned check that couldn't test the newest release should fail the run"
+fi
+grep -q '^pr create' "${GH_LOG}" && fail "proposed unpinning without testing the newest release"
+
+# The newest fails, and the release before it couldn't be tested: report it, but
+# propose no pin.
+work="$(repo_checkout dingo)"
+fake_github example/node dingo v3.0.0 v2.0.0 v1.0.0
+export UNREACHABLE_RELEASES="2.0.0"
+if decide "${work}" latest; then
+  fail "an untested alternative should fail the run"
+fi
+grep -q '^issue create .*v3.0.0 failed' "${GH_LOG}" || fail "did not report v3.0.0: $(cat "${GH_LOG}")"
+grep -q "v2.0.0 couldn't be tested" "${GH_LOG}" || fail "the issue doesn't say v2.0.0 wasn't tested: $(cat "${GH_LOG}")"
+grep -q '^pr create' "${GH_LOG}" && fail "proposed a pin without a tested release"
+[[ "$(wc -l < "${CHECK_LOG}")" -eq 2 ]] || fail "went on to v1.0.0 after v2.0.0 couldn't be tested"
+unset UNREACHABLE_RELEASES
+
+# ---- latest-release-check.sh tells a release failure from one it couldn't test -----
+check_tree="${TEST_ROOT}/release-check"
+mkdir -p "${check_tree}/files/tests" "${check_tree}/scripts/cnode-helper-scripts"
+cp "${ROOT_DIR}/files/tests/latest-release-check.sh" "${check_tree}/files/tests/"
+release_check() { # $1 = what the fake deploy prints, $2 = its exit status
+  printf '%s\n' "$1" > "${check_tree}/deploy-output"
+  printf 'cat %q >&2\nexit %d\n' "${check_tree}/deploy-output" "$2" \
+    > "${check_tree}/scripts/cnode-helper-scripts/guild-deploy.sh"
+  GUILD_SMOKE_PARENT="${TEST_ROOT}/release-check-parent" \
+    bash "${check_tree}/files/tests/latest-release-check.sh" dingo base 2>&1
+}
+status=0
+out="$(release_check '  .. Resolving newest published Dingo release (linux-x86_64)
+curl: (22) The requested URL returned error: 403
+
+Deployment failed: Could not resolve the newest published dingo release from GitHub.
+
+Deployment failed: dingo deployment profile failed.' 1)" || status=$?
+[[ "${status}" -eq 2 ]] || fail "a GitHub API refusal ended with status ${status}, not 2"
+[[ "$(tail -n 1 <<< "${out}")" == "COULD NOT TEST: Could not resolve the newest published dingo release from GitHub. (curl: (22) The requested URL returned error: 403)" ]] ||
+  fail "unexpected could-not-test line: $(tail -n 1 <<< "${out}")"
+status=0
+out="$(release_check '  .. Downloading Dingo 0.94.2 (linux-x86_64)
+curl: (56) Recv failure: Connection reset by peer
+
+Deployment failed: dingo deployment profile failed.' 1)" || status=$?
+[[ "${status}" -eq 2 ]] || fail "a failed download ended with status ${status}, not 2"
+status=0
+out="$(release_check '
+Deployment failed: Newest dingo release metadata did not select exactly one valid asset.
+
+Deployment failed: dingo deployment profile failed.' 1)" || status=$?
+[[ "${status}" -eq 1 ]] || fail "a release that can't be deployed ended with status ${status}, not 1"
+[[ "$(tail -n 1 <<< "${out}")" == "FAIL: the deploy failed: Newest dingo release metadata did not select exactly one valid asset." ]] ||
+  fail "unexpected failure line: $(tail -n 1 <<< "${out}")"
 
 printf 'node-release-pin: PASS\n'

@@ -4,6 +4,9 @@
 #   newest works            nothing to do, or propose removing an existing pin
 #   newest fails            find the newest release that works, propose pinning it,
 #                           and open an issue
+#   couldn't test           GitHub or a download couldn't be reached, which says
+#                           nothing about the release: propose nothing and fail
+#                           the run, so it shows up
 #
 # It only ever proposes. A person merges the pull request.
 #
@@ -21,13 +24,33 @@ BASE_BRANCH="${2:?base branch}"
 PROPOSAL="bot/pin-${IMPLEMENTATION}"
 MANIFEST="files/node-implementations/${IMPLEMENTATION}/release.json"
 ATTEMPT=0
+CHECK_REASON=""
 
 cd "${ROOT}"
 
-check_branch() { # $1 = branch. Each attempt gets its own target folder.
+# $1 = branch. Each attempt gets its own target folder. Returns 0 when the release
+# works, 1 when it fails and 2 when it couldn't be tested; CHECK_REASON says why.
+check_branch() {
+  local log status=0
   ATTEMPT=$(( ATTEMPT + 1 ))
+  CHECK_REASON=""
+  log="$(mktemp "${TMPDIR:-/tmp}/guild-node-check.XXXXXX")"
   # shellcheck disable=SC2086  # the command may carry its own arguments
-  GUILD_SMOKE_TARGET="${IMPLEMENTATION}check${ATTEMPT}" ${CHECK_COMMAND} "${IMPLEMENTATION}" "$1"
+  GUILD_SMOKE_TARGET="${IMPLEMENTATION}check${ATTEMPT}" ${CHECK_COMMAND} "${IMPLEMENTATION}" "$1" 2>&1 |
+    tee "${log}" || status=$?
+  CHECK_REASON="$(grep -E '^(FAIL|COULD NOT TEST): ' "${log}" | tail -n 1 | sed -E 's/^(FAIL|COULD NOT TEST): //' | tr -d '`' || true)"
+  rm -f -- "${log}"
+  case "${status}" in
+    0) return 0 ;;
+    2) return 2 ;;
+    *) [[ -n "${CHECK_REASON}" ]] || CHECK_REASON="no reason given, see the run log"; return 1 ;;
+  esac
+}
+
+could_not_test() { # $1 = what wasn't tested
+  printf '%s: could not test %s: %s\nNothing was proposed. See the log above.\n' \
+    "${IMPLEMENTATION}" "$1" "${CHECK_REASON:-no reason given}" >&2
+  exit 1
 }
 
 publish_manifest() { # $1 = commit message
@@ -63,20 +86,26 @@ current_version="$(jq -er '.version' "${MANIFEST}")"
 if [[ "${current_version}" != "latest" ]]; then
   bash files/tools/pin-node-release.sh "${IMPLEMENTATION}" latest >/dev/null
   publish_manifest "${IMPLEMENTATION}: follow the newest release again"
-  if check_branch "${PROPOSAL}"; then
-    propose "${IMPLEMENTATION}: follow the newest release again" \
-      "${IMPLEMENTATION} is pinned to ${current_version}, and the newest release now passes the nightly check: ${RUN_LINK}"
-  else
-    printf '%s stays pinned to %s: the newest release still fails.\n' "${IMPLEMENTATION}" "${current_version}"
-  fi
+  status=0
+  check_branch "${PROPOSAL}" || status=$?
+  case "${status}" in
+    0) propose "${IMPLEMENTATION}: follow the newest release again" \
+         "${IMPLEMENTATION} is pinned to ${current_version}, and the newest release now passes the nightly check: ${RUN_LINK}" ;;
+    2) could_not_test "the newest release" ;;
+    *) printf '%s stays pinned to %s: the newest release still fails (%s).\n' \
+         "${IMPLEMENTATION}" "${current_version}" "${CHECK_REASON}" ;;
+  esac
   exit 0
 fi
 
 # ---- following the newest release ------------------------------------------------
-if check_branch "${BASE_BRANCH}"; then
-  printf '%s: the newest release passes.\n' "${IMPLEMENTATION}"
-  exit 0
-fi
+status=0
+check_branch "${BASE_BRANCH}" || status=$?
+case "${status}" in
+  0) printf '%s: the newest release passes.\n' "${IMPLEMENTATION}"; exit 0 ;;
+  2) could_not_test "the newest release" ;;
+esac
+newest_reason="${CHECK_REASON}"
 
 repository="$(jq -er '.github' "${MANIFEST}")"
 # Oldest last, leaving out drafts and the newest release that just failed.
@@ -92,21 +121,40 @@ newest="$(curl --fail --silent --show-error --location --retry 2 --max-time 60 \
   "${API_BASE}/repos/${repository}/releases?per_page=$(( MAX_RELEASES + 3 ))" |
   jq -r '[.[] | select(.draft == false)] | sort_by(.published_at) | last | .tag_name')"
 
+reason_line="Reason: \`${newest_reason}\`"
 for tag in "${tags[@]}"; do
   git checkout --quiet "origin/${BASE_BRANCH}" -- "${MANIFEST}"
   bash files/tools/pin-node-release.sh "${IMPLEMENTATION}" "${tag}" >/dev/null || continue
   publish_manifest "${IMPLEMENTATION}: pin ${tag}, the newest release that works"
-  if check_branch "${PROPOSAL}"; then
-    propose "${IMPLEMENTATION}: pin ${tag}, the newest release that works" \
-      "The newest ${IMPLEMENTATION} release, ${newest}, failed the nightly check, and ${tag} passed it: ${RUN_LINK}
+  status=0
+  check_branch "${PROPOSAL}" || status=$?
+  case "${status}" in
+    0)
+      propose "${IMPLEMENTATION}: pin ${tag}, the newest release that works" \
+        "The newest ${IMPLEMENTATION} release, ${newest}, failed the nightly check, and ${tag} passed it: ${RUN_LINK}
+
+${reason_line}
 
 Merging this keeps new deployments on ${tag}. The job proposes returning to the newest release once one passes."
-    report_issue "Node release check: ${IMPLEMENTATION} ${newest} failed" \
-      "${newest} failed the nightly check. A pull request pins ${tag}, which passed: ${RUN_LINK}"
-    exit 0
-  fi
+      report_issue "Node release check: ${IMPLEMENTATION} ${newest} failed" \
+        "${newest} failed the nightly check. A pull request pins ${tag}, which passed: ${RUN_LINK}
+
+${reason_line}"
+      exit 0
+      ;;
+    2)
+      # Without a tested alternative there's nothing safe to propose.
+      report_issue "Node release check: ${IMPLEMENTATION} ${newest} failed" \
+        "${newest} failed the nightly check, and ${tag} couldn't be tested (\`${CHECK_REASON}\`), so nothing was proposed: ${RUN_LINK}
+
+${reason_line}"
+      exit 1
+      ;;
+  esac
 done
 
 report_issue "Node release check: ${IMPLEMENTATION} ${newest} failed" \
-  "${newest} failed the nightly check, and so did the ${#tags[@]} releases before it, so nothing was proposed: ${RUN_LINK}"
+  "${newest} failed the nightly check, and so did the ${#tags[@]} releases before it, so nothing was proposed: ${RUN_LINK}
+
+${reason_line}"
 exit 1
