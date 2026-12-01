@@ -62,13 +62,21 @@ RUN apt-get update \
 # Install prerequisites first, then the selected node and its supported helper
 # set. cnode retains the historical full Docker payload; Dingo and Amaru use
 # their smaller experimental payloads accepted by their deployment profiles.
-RUN set -x \
+# The optional github_token build secret lifts GitHub's API limit for the
+# deploy's release lookups. A secret mount is never stored in the image, and
+# tracing is off while the token is read so it never reaches the build log.
+RUN --mount=type=secret,id=github_token \
+    set -x \
     && wget -O /guild-deploy.sh \
       "https://raw.githubusercontent.com/${G_ACCOUNT}/guild-operators/${GUILD_DEPLOY_BRANCH}/scripts/cnode-helper-scripts/guild-deploy.sh" \
     && chmod 0755 /guild-deploy.sh \
     && export CNODE_SKIP_DBSYNC_DOWNLOAD=Y \
       GUILD_SKIP_HARDWARE_WALLET_RULES=Y \
       G_ACCOUNT="${G_ACCOUNT}" \
+    && set +x \
+    && GUILD_GITHUB_TOKEN="$(cat /run/secrets/github_token 2>/dev/null || true)" \
+    && export GUILD_GITHUB_TOKEN \
+    && set -x \
     && /guild-deploy.sh \
       -i "${IMAGE_NODE_IMPLEMENTATION}" \
       -n "${IMAGE_NODE_NETWORK}" \

@@ -74,6 +74,19 @@ To build from a fork or non-default Guild Operators branch, add:
 --build-arg GUILD_DEPLOY_BRANCH=<branch>
 ```
 
+The build looks up latest-tracking tools through GitHub's API, which allows 60
+requests an hour per IP address without a token. If builds share an address
+and hit that limit, set `GUILD_GITHUB_TOKEN` in your environment to a GitHub
+token, which needs no permissions, and add:
+
+```text
+--secret id=github_token,env=GUILD_GITHUB_TOKEN
+```
+
+The token is used only for those lookups. As a build secret it is not stored
+in the image or shown in the build log. The Docker image workflow passes its
+own token this way.
+
 For cnode images, node, companion, optional-tool, and source-build version
 choices come from the same compact
 `files/node-implementations/cnode/release.json` manifest used by host
