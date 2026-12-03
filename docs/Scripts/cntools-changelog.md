@@ -6,6 +6,14 @@ All notable CNTools release changes are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [14.2.0] - Unreleased
+#### Added
+- Settings → IPFS Gateways: the gateways that `ipfs://` links in proposals, DRep metadata and vote rationales are downloaded through, tried in order until one answers. The built-in list is gateway.pinata.cloud, then ipfs.filebase.io. Add, remove and reorder gateways, test them, or restore the built-in list. A new gateway is tested when added and kept even when the test fails, with a warning.
+#### Changed
+- Proposal titles and metadata come from each proposal's own anchor instead of from Koios, in light and local modes alike. CNTools downloads them when the proposal list loads (`ipfs://` through the gateways, an HTTPS anchor from its own host), checks them against the on-chain hash and shows only verified content. Verified documents are cached by their hash in `.cache/anchors/`, so they are not downloaded again. A local node now shows titles without Koios. A proposal whose metadata could not be downloaded is listed by its type, and opening it tries again and says why it failed. In Vote → Cast vote, Verify published metadata became Show published metadata and is offered only when the metadata is not already on screen.
+#### Fixed
+- IPFS metadata could not be downloaded: ipfs.io, the only gateway CNTools used, has refused programs with HTTP 429 since September 2026. A gateway that refuses, times out, returns something other than a JSON object, or returns bytes that do not match the on-chain hash is now skipped for the next one.
+
 ## [14.1.1] - Unreleased
 #### Fixed
 - Offline transaction packages work with jq 1.8 (#1950). jq 1.8 reads one of the package checks differently, so every package was rejected as "not a valid CNTools transaction package" on load, sign and submit, and a malformed one was accepted when it was created.

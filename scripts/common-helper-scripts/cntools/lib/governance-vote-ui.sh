@@ -76,8 +76,9 @@ cntools_gov_vote_choose_rationale() {
   done
 }
 
-# The decision menu for the selected proposal, with the published-metadata
-# check offered alongside the votes. Optional current decision is marked.
+# The decision menu for the selected proposal, with the published metadata
+# offered alongside the votes when it is not on screen. Optional current
+# decision is marked.
 # Returns 1 on Esc or Back.
 # CURRENT marks the vote already on chain; REVIEWED the decision the review
 # shows (Change vote).
@@ -90,18 +91,15 @@ cntools_gov_vote_decision_into() {
     [[ "${vd_option%% · *}" != "${vd_reviewed}" ]] || vd_option+=' · reviewed'
     vd_choices+=("${vd_option}")
   done
-  ! cntools_public_metadata_verifiable "${vd_url}" "${vd_hash}" || vd_choices+=('Verify published metadata')
+  [[ "${CNTOOLS_PROPOSAL_METADATA_SHOWN:-N}" == Y ]] || ! cntools_public_metadata_verifiable "${vd_url}" "${vd_hash}" ||
+    vd_choices+=('Show published metadata')
   while true; do
     cntools_ui_choose vd_choice 'Vote decision' "${vd_choices[@]}" "${vd_back}" || return $?
     case "${vd_choice}" in
-      'Verify published metadata')
-        # Checked once; the result stays on screen above the menu.
+      'Show published metadata')
+        # Once; the result stays on screen above the menu.
         vd_choices=("${vd_choices[@]:0:3}")
-        if [[ "${CNTOOLS_PROPOSAL_METADATA_SHOWN:-N}" == Y ]]; then
-          cntools_public_metadata_verify "${vd_url}" "${vd_hash}" 262144 shown
-        else
-          cntools_public_metadata_verify "${vd_url}" "${vd_hash}"
-        fi ;;
+        cntools_public_metadata_verify "${vd_url}" "${vd_hash}" "${CNTOOLS_PROPOSAL_METADATA_LIMIT:-262144}" ;;
       "${vd_back}") return 1 ;;
       *) printf -v "${vd_output}" '%s' "${vd_choice%% · *}"; return 0 ;;
     esac
@@ -141,6 +139,8 @@ cntools_gov_vote_choose() {
     cntools_proposal_details "${CNTOOLS_GOV_VOTE_PROPOSAL}" vote || status=$?
     ((status != 130)) || return 130
     ((status == 0)) || return 2
+    # With the metadata the details screen may have downloaded.
+    CNTOOLS_GOV_VOTE_PROPOSAL="${CNTOOLS_PROPOSAL_SELECTED}"
     status=0
     if [[ "${CNTOOLS_PROPOSAL_BACKEND}" == koios ]]; then
       cntools_ui_spin_function 'Checking your previous vote…' cntools_gov_vote_previous_into previous "${CNTOOLS_GOV_VOTE_PROPOSAL}" || status=$?
@@ -183,7 +183,7 @@ cntools_gov_vote_choose() {
 cntools_gov_vote_change() {
   local cv_decision="${CNTOOLS_GOV_VOTE_DECISION}" cv_url="${CNTOOLS_DREP_LIFECYCLE_ANCHOR_URL}" cv_hash="${CNTOOLS_DREP_LIFECYCLE_ANCHOR_HASH}"
   local cv_vote='' cv_status=0 cv_previous=''
-  # The review is on screen, not the indexed metadata: a check shows the bytes.
+  # The review is on screen, not the metadata: the menu offers it.
   local CNTOOLS_PROPOSAL_METADATA_SHOWN=N
   [[ "${CNTOOLS_GOV_VOTE_PREVIOUS:-null}" == null ]] || cntools_gov_vote_label_into cv_previous "${CNTOOLS_GOV_VOTE_PREVIOUS}"
   cntools_gov_vote_decision_into cv_vote "${cv_previous}" Cancel "${cv_decision}" || cv_status=$?

@@ -293,11 +293,57 @@ Shortcuts are saved in `.state/shortcuts.json`. A file CNTools cannot read is
 left unchanged; **Start again with no shortcuts** moves it aside as
 `shortcuts.json.invalid-<time>`.
 
+### IPFS gateways
+
+Proposals, DRep metadata and vote rationales often link their metadata with
+`ipfs://`. CNTools downloads those through public IPFS gateways, tried in
+order until one answers. A gateway that refuses, times out, returns something
+other than a JSON object, or returns bytes that do not match the on-chain hash
+is skipped for the next one. Where the chain holds a hash, the bytes shown are
+always checked against it, so a gateway cannot change what you see unnoticed.
+
+The built-in list is `https://gateway.pinata.cloud/ipfs/`, then
+`https://ipfs.filebase.io/ipfs/`. `ipfs.io` is not used: it has answered
+programs with HTTP 429 since September 2026. Change the list in
+**Settings → IPFS Gateways** (local and light modes):
+
+- **Add a gateway** takes an HTTPS path gateway, the address a CID is appended
+  to, such as `https://example.org/ipfs/`. A bare host gets `/ipfs/`, and a
+  pasted example link loses its CID. Plain HTTP, a login, a query or a
+  fragment is refused. The new gateway is tried after the others. It is tested
+  when added and kept even when the test fails, with a warning naming what
+  went wrong: a gateway can be down for a moment, and downloads skip to the
+  next one meanwhile.
+- **Move a gateway to the top** and **Remove a gateway** change the list. At
+  least one gateway stays, and at most five are kept.
+- **Test the gateways** asks each one for the empty identity CID `bafkqaaa`,
+  which a working gateway serves at once, and shows the result in the table.
+  It shows that the gateway answers, not that it can find every CID.
+- **Restore the built-in gateways** returns to the built-in list, which then
+  follows future CNTools releases.
+
+The list is saved with the transaction preferences in
+`.state/transaction-settings.json`, only once it differs from the built-in one.
+
+Proposal titles and metadata come from each proposal's own anchor, not from
+Koios, with a local node or Koios alike. When the proposal list loads, CNTools
+downloads each anchor (`ipfs://` through the gateways, an HTTPS anchor from
+its own host, so the proposer's server sees the request), checks it against
+the on-chain hash and shows only content that matches. Downloads for one list
+stop after 20 seconds; the rest are tried when the proposal is opened. A
+proposal whose metadata could not be downloaded is listed by its type, and
+its details say why.
+
+Documents that matched their hash are kept in
+`${NODE_HOME}/scripts/cntools/.cache/anchors/`, named by that hash, so they
+are not downloaded again and cannot go stale. One unused for 90 days is
+removed. The folder is disposable.
+
 ## Stored data and privacy
 
 Wallet, pool and policy folders follow `WALLET_FOLDER`, `POOL_FOLDER` and
 `ASSET_FOLDER` in `env`. Their defaults are beneath `${NODE_HOME}/priv/`.
-Theme, flow style, navigation, transaction preferences and shortcuts live beneath
+Theme, flow style, navigation, transaction preferences, IPFS gateways and shortcuts live beneath
 `${NODE_HOME}/scripts/cntools/.state/` and are preserved by script deployments.
 Backups, saved transactions and asset-registry exports have their own reported
 locations.
@@ -334,6 +380,10 @@ one day beneath `${NODE_HOME}/scripts/cntools/.cache/asset-cache/`.
 **Advanced → Clear asset cache** requests fresh metadata on the next lookup.
 Metadata failures do not remove known holdings. This cache is disposable and
 can be regenerated after a script deployment.
+
+Proposal, DRep and vote rationale metadata that matched its on-chain hash is
+kept beneath `${NODE_HOME}/scripts/cntools/.cache/anchors/`, as described in
+[IPFS gateways](#ipfs-gateways). That cache is disposable too.
 
 The default log is `${NODE_HOME}/logs/cntools.log`, subject to your configured
 log path. It records user choices, commands, API requests, technical transaction

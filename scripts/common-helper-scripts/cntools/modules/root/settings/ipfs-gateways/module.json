@@ -1,0 +1,10 @@
+{
+  "kind": "action",
+  "label": "IPFS Gateways",
+  "description": "Choose the gateways that ipfs:// metadata links are downloaded through",
+  "order": 25,
+  "modes": [
+    "local",
+    "light"
+  ]
+}

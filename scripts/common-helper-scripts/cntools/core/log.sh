@@ -514,6 +514,9 @@ cntools_http_request() {
   local error_detail=""
   local previous_umask=""
   shift 3 2>/dev/null || return 2
+  # The outcome for callers that report it: an HTTP status, curl:<exit code>
+  # when no response came, or empty when the request was not made.
+  CNTOOLS_HTTP_LAST_STATUS=""
 
   [[ "${CNTOOLS_MODE:-}" != "offline" ]] || {
     cntools_log ERROR "HTTP request blocked in offline mode" || true
@@ -561,11 +564,13 @@ cntools_http_request() {
   cntools_http_temp_file_remove "${error_file}" || true
 
   if [[ ${curl_status} -ne 0 ]]; then
+    CNTOOLS_HTTP_LAST_STATUS="curl:${curl_status}"
     cntools_log API \
       "${method} ${endpoint} -> curl:${curl_status} ($((end_time - start_time))s)${error_detail:+: ${error_detail}}" || true
     return "${curl_status}"
   fi
   [[ "${http_status}" =~ ^[0-9]{3}$ ]] || http_status="000"
+  CNTOOLS_HTTP_LAST_STATUS="${http_status}"
   cntools_log API \
     "${method} ${endpoint} -> ${http_status} ($((end_time - start_time))s)" || true
   if (( 10#${http_status} < 200 || 10#${http_status} >= 400 )); then
