@@ -415,8 +415,9 @@ dingo_reload_credentials() {
     printf 'ERROR: cannot inspect the running Dingo process; run reload as the service user\n' >&2
     return 1
   fi
-  if ! tr '\0' '\n' < "${environ_file}" |
-       grep -Fxq 'CARDANO_BLOCK_PRODUCER=true'; then
+  # Not a pipe: grep -q stops at the first match, and under pipefail tr's
+  # SIGPIPE would then read as "not a producer".
+  if ! grep -Fxq 'CARDANO_BLOCK_PRODUCER=true' < <(tr '\0' '\n' < "${environ_file}"); then
     printf 'ERROR: %s runs as a relay; use restart to change its role\n' "${unit_name}" >&2
     return 1
   fi
