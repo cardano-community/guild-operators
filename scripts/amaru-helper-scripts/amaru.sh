@@ -267,7 +267,7 @@ amaru_require_environment() {
 # Amaru accepts empty state directories for bootstrap, so only content marks
 # a bootstrapped node.
 amaru_state_populated() {
-  [[ -d "$1" ]] && find "$1" -mindepth 1 -print -quit 2>/dev/null | grep -q .
+  [[ -d "$1" && -n "$(find "$1" -mindepth 1 -print -quit 2>/dev/null)" ]]
 }
 
 amaru_require_supported_profile() {

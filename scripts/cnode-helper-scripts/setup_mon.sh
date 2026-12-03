@@ -201,7 +201,7 @@ chmod +x "$NEXP_DIR"/*
 
 # Fix grafana's datasource.
 sed -e "s#Prometheus#prometheus#g" "$TMP_DIR"/*.json -i
-cp -pr "$TMP_DIR"/*.json "$DASH_DIR/"
+cp -pR "$TMP_DIR"/*.json "$DASH_DIR/"
 
 HOSTNAME=$(hostname)
 

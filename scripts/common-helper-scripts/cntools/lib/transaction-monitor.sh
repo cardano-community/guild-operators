@@ -127,5 +127,5 @@ cntools_transaction_monitor_poll() {
       return 0
     fi
   done
-  CNTOOLS_TRANSACTION_MONITOR_STATE=timeout
+  CNTOOLS_TRANSACTION_MONITOR_STATE='timeout' # quoted: the state, not the timeout command
 }
