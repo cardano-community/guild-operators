@@ -19,6 +19,10 @@ jobs:
       env:
         SHELLCHECK_OPTS: -e SC2089 -e SC2090 -e SC2034 -e SC2327 -e SC2328
       with:
+        # Pinned: "stable" became v0.12.0 on 2026-12-03, whose new checks
+        # (SC2336, SC2337, SC2209) flag existing scripts. Move up once those
+        # are fixed.
+        version: "v0.11.0"
         scandir: "./scripts"
         severity: "warning"
         additional_files: "./scripts/common-helper-scripts/env, ./scripts/cnode-helper-scripts/mithril.library, ./scripts/cnode-helper-scripts/env, ./scripts/cnode-helper-scripts/cntools.library"
