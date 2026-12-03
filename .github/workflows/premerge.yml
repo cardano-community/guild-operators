@@ -82,6 +82,8 @@ jobs:
       run: bash files/tests/cntools-pool-calidus-status.sh
     - name: Test CNTools amount precision and token decimals
       run: bash files/tests/cntools-amount-precision.sh
+    - name: Test CNTools IPFS gateways and metadata download fallback
+      run: bash files/tests/cntools-ipfs-gateways.sh
     - name: Test CNTools default-vote buckets and pool default vote
       run: bash files/tests/cntools-vote-buckets.sh
     - name: Test CNTools stake actions paid by a funding wallet

@@ -3,16 +3,43 @@
 # shellcheck disable=SC2034
 CNTOOLS_PUBLIC_METADATA_FILE='' CNTOOLS_PUBLIC_METADATA_HASH='' CNTOOLS_PUBLIC_METADATA_ERROR=''
 
+# Downloads <url> and hashes it; ipfs:// goes through each gateway of Settings
+# → IPFS Gateways in turn until one returns a JSON object (whose bytes match
+# <expected> when given). Returns 3 when bytes came but none matched.
 cntools_public_metadata_fetch() {
-  local url="$1" expected="${2:-}" limit="${3:-262144}" fetched='' output='' errors='' status=0
+  local url="$1" expected="${2:-}" limit="${3:-262144}" content='' gateway='' candidate='' status=0 mismatch=N
   local CNTOOLS_HTTP_PUBLIC_METADATA=Y
+  local -a gateways=() candidates=()
   CNTOOLS_PUBLIC_METADATA_FILE='' CNTOOLS_PUBLIC_METADATA_HASH=''
   CNTOOLS_PUBLIC_METADATA_ERROR='Published metadata could not be downloaded or verified. See the API/command log.'
-  if [[ "${url}" == ipfs://* ]]; then
-    local content="${url#ipfs://}"; content="${content#ipfs/}"
-    [[ "${content}" =~ ^[A-Za-z0-9]{32,120}(/[A-Za-z0-9._~-]+)*$ && "/${content}/" != */../* && "/${content}/" != */./* ]] || return 1
-    url="https://ipfs.io/ipfs/${content}"
+  if [[ "${url}" != ipfs://* ]]; then
+    cntools_public_metadata_fetch_url "$@"; return $?
   fi
+  content="${url#ipfs://}"; content="${content#ipfs/}"
+  [[ "${content}" =~ ^[A-Za-z0-9]{32,120}(/[A-Za-z0-9._~-]+)*$ && "/${content}/" != */../* && "/${content}/" != */./* ]] || return 1
+  cntools_ipfs_gateways_into gateways || return 1
+  for gateway in "${gateways[@]}"; do candidates+=("${gateway}${content}"); done
+  for candidate in "${candidates[@]}"; do
+    status=0
+    cntools_public_metadata_fetch_url "${candidate}" "${expected}" "${limit}" || status=$?
+    ((status != 0)) || return 0
+    ((status != 3)) || mismatch=Y
+    cntools_wallet_log QUERY "IPFS gateway gave no usable metadata url=${candidate} status=${status} http=${CNTOOLS_HTTP_LAST_STATUS:-none}"
+  done
+  if [[ "${mismatch}" == Y ]]; then
+    CNTOOLS_PUBLIC_METADATA_ERROR='The published bytes do not match the on-chain metadata hash. Content was not displayed.'
+    return 3
+  fi
+  CNTOOLS_PUBLIC_METADATA_ERROR='No IPFS gateway returned the metadata. Check Settings → IPFS Gateways and the API/command log.'
+  return 1
+}
+
+# One HTTP(S) download of the metadata; same arguments and results as
+# cntools_public_metadata_fetch.
+cntools_public_metadata_fetch_url() {
+  local url="$1" expected="${2:-}" limit="${3:-262144}" fetched='' output='' errors='' status=0
+  CNTOOLS_PUBLIC_METADATA_FILE='' CNTOOLS_PUBLIC_METADATA_HASH=''
+  CNTOOLS_PUBLIC_METADATA_ERROR='Published metadata could not be downloaded or verified. See the API/command log.'
   [[ "${CNTOOLS_MODE:-offline}" != offline && "${url}" =~ ^https?://[^[:space:]]+$ &&
      "${url}" != *'@'* && ! "${url}" =~ [[:cntrl:]] && ( -z "${expected}" || "${expected}" =~ ^[0-9a-fA-F]{64}$ ) &&
      "${limit}" =~ ^[0-9]{1,7}$ && -x "${CNTOOLS_CLI:-}" ]] || return 1
@@ -65,7 +92,7 @@ cntools_public_metadata_verifiable() {
 # successful download only reports the verified hash.
 cntools_public_metadata_verify() {
   local url="$1" expected="$2" limit="${3:-262144}" shown="${4:-}" status=0
-  [[ "${url}" != ipfs://* ]] || cntools_ui_render_status info 'IPFS content is fetched through the public ipfs.io gateway and checked against the on-chain byte hash.'
+  [[ "${url}" != ipfs://* ]] || cntools_ui_render_status info "IPFS content is fetched through $(cntools_ipfs_gateways_hosts) (Settings → IPFS Gateways) and checked against the on-chain byte hash."
   [[ "${url}" != http://* ]] || cntools_ui_render_status warn 'This URL uses unencrypted HTTP. Only the matching on-chain hash establishes byte integrity.'
   cntools_ui_spin_function 'Downloading and verifying published metadata…' cntools_public_metadata_fetch "${url}" "${expected}" "${limit}" || status=$?
   if ((status != 0)); then
@@ -118,7 +145,7 @@ cntools_public_metadata_anchor_hash_into() {
     case "${pm_method}" in
       Cancel) return 1 ;;
       'Download published JSON')
-        [[ "${pm_url}" != ipfs://* ]] || cntools_ui_render_status info 'IPFS content is fetched through the public ipfs.io gateway.'
+        [[ "${pm_url}" != ipfs://* ]] || cntools_ui_render_status info "IPFS content is fetched through $(cntools_ipfs_gateways_hosts) (Settings → IPFS Gateways)."
         if ! cntools_ui_spin_function "Downloading and hashing published ${pm_noun}…" cntools_public_metadata_fetch "${pm_url}" '' "${pm_limit}"; then
           cntools_ui_render_status warn "${CNTOOLS_PUBLIC_METADATA_ERROR} Choose another way to hash it."; continue
         fi

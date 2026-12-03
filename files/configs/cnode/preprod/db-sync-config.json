@@ -40,6 +40,10 @@
     "pool_stat": "enable",
     "tx_cbor": "enable"
   },
+  "ipfs_gateway": [
+    "https://gateway.pinata.cloud/ipfs/",
+    "https://ipfs.filebase.io/ipfs/"
+  ],
   "ledger_backend": "inmemory",
   "snapshot_interval": {
     "near_tip_epoch": 270

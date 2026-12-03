@@ -293,11 +293,43 @@ Shortcuts are saved in `.state/shortcuts.json`. A file CNTools cannot read is
 left unchanged; **Start again with no shortcuts** moves it aside as
 `shortcuts.json.invalid-<time>`.
 
+### IPFS gateways
+
+Proposals, DRep metadata and vote rationales often link their metadata with
+`ipfs://`. CNTools downloads those through public IPFS gateways, tried in
+order until one answers. A gateway that refuses, times out, returns something
+other than a JSON object, or returns bytes that do not match the on-chain hash
+is skipped for the next one. Where the chain holds a hash, the bytes shown are
+always checked against it, so a gateway cannot change what you see unnoticed.
+
+The built-in list is `https://gateway.pinata.cloud/ipfs/`, then
+`https://ipfs.filebase.io/ipfs/`. `ipfs.io` is not used: it has answered
+programs with HTTP 429 since September 2026. Change the list in
+**Settings → IPFS Gateways** (local and light modes):
+
+- **Add a gateway** takes an HTTPS path gateway, the address a CID is appended
+  to, such as `https://example.org/ipfs/`. A bare host gets `/ipfs/`, and a
+  pasted example link loses its CID. Plain HTTP, a login, a query or a
+  fragment is refused. The new gateway is tried after the others. It is tested
+  when added and kept even when the test fails, with a warning naming what
+  went wrong: a gateway can be down for a moment, and downloads skip to the
+  next one meanwhile.
+- **Move a gateway to the top** and **Remove a gateway** change the list. At
+  least one gateway stays, and at most five are kept.
+- **Test the gateways** asks each one for the empty identity CID `bafkqaaa`,
+  which a working gateway serves at once, and shows the result in the table.
+  It shows that the gateway answers, not that it can find every CID.
+- **Restore the built-in gateways** returns to the built-in list, which then
+  follows future CNTools releases.
+
+The list is saved with the transaction preferences in
+`.state/transaction-settings.json`, only once it differs from the built-in one.
+
 ## Stored data and privacy
 
 Wallet, pool and policy folders follow `WALLET_FOLDER`, `POOL_FOLDER` and
 `ASSET_FOLDER` in `env`. Their defaults are beneath `${NODE_HOME}/priv/`.
-Theme, flow style, navigation, transaction preferences and shortcuts live beneath
+Theme, flow style, navigation, transaction preferences, IPFS gateways and shortcuts live beneath
 `${NODE_HOME}/scripts/cntools/.state/` and are preserved by script deployments.
 Backups, saved transactions and asset-registry exports have their own reported
 locations.

@@ -271,7 +271,7 @@ upgrade.
 | `cncli.sh ptsendtip`, `ptsendslots` | `api.pooltool.io` |
 | Mithril client: `mithril-client.sh`, `cnode.sh` with `MITHRIL_DOWNLOAD=Y` | `aggregator.<release>-<network>.api.mithril.network`; the snapshot storage the aggregator lists (`storage.googleapis.com` for mainnet in November 2026); `raw.githubusercontent.com` (verification keys, when `mithril.env` is created) |
 | Mithril signer | `aggregator.<release>-<network>.api.mithril.network`; `raw.githubusercontent.com` (era and protocol settings, verification keys, when `mithril-signer.sh -e` creates `mithril.env`) |
-| CNTools | Koios; the pool's metadata URL, any host, when you register or modify a pool; governance metadata URLs, and `ipfs.io` for `ipfs://` links; `api.projectcatalyst.io` (Catalyst); GitHub releases of fzf and gum, when CNTools installs them; `raw.githubusercontent.com` (updates, CIP-0094 polls) |
+| CNTools | Koios; the pool's metadata URL, any host, when you register or modify a pool; governance metadata URLs, and for `ipfs://` links the gateways in Settings → IPFS Gateways (`gateway.pinata.cloud`, `ipfs.filebase.io` unless changed); `api.projectcatalyst.io` (Catalyst); GitHub releases of fzf and gum, when CNTools installs them; `raw.githubusercontent.com` (updates, CIP-0094 polls) |
 | gLiveView | Koios; `ip-api.com` over plain HTTP (peer locations), so it needs `http_proxy`; `api.github.com` (update check) |
 | Telegram alerts (`TG_BOT_TOKEN` set) | `api.telegram.org` |
 | `setup-grest.sh` | `raw.githubusercontent.com`, `api.github.com`, `github.com` (PostgREST), `www.haproxy.org` over plain HTTP (HAProxy source), `share.koios.rest` (pg_cardano), `api.koios.rest` (API specification) |
@@ -372,7 +372,8 @@ These are not covered by the checks behind this page:
 - Which hosts GHCup and Cabal contact while building from source (`-s b`).
 - Which hosts openBlockPerf reports to after its installer has run.
 - How db-sync fetches off-chain pool and governance metadata; those come from
-  any host that pools and proposals name.
+  any host that pools and proposals name, and `ipfs://` links through the
+  gateways in `ipfs_gateway` in `dbsync.json`.
 - Whether HAProxy passes proxy variables to `grest-poll.sh` when it runs it
   as a health check.
 - Wget2, which some distributions ship as `wget`.
