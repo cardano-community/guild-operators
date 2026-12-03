@@ -80,6 +80,8 @@ jobs:
       run: bash files/tests/cntools-pool-calidus-status.sh
     - name: CNTools amount precision tests
       run: bash files/tests/cntools-amount-precision.sh
+    - name: CNTools IPFS gateway tests
+      run: bash files/tests/cntools-ipfs-gateways.sh
     - name: CNTools vote bucket tests
       run: bash files/tests/cntools-vote-buckets.sh
     - name: CNTools stake funding tests

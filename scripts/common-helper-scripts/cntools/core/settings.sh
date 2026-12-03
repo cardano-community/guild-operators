@@ -16,6 +16,13 @@ CNTOOLS_MENU_NAVIGATION=""
 # How ADA and token amounts are shown (Settings → Decimals): trim or full.
 # Empty means trim; lib/number.sh reads it.
 CNTOOLS_AMOUNT_PRECISION=""
+# The IPFS gateways that ipfs:// anchors are downloaded through, in order
+# (Settings → IPFS Gateways), separated by single spaces. Empty means the
+# built-in list, so a later release can change the defaults for everyone who
+# kept them. ipfs.io answers programs with HTTP 429 since September 2026.
+CNTOOLS_IPFS_GATEWAYS=""
+CNTOOLS_IPFS_GATEWAYS_DEFAULT="https://gateway.pinata.cloud/ipfs/ https://ipfs.filebase.io/ipfs/"
+CNTOOLS_IPFS_GATEWAYS_MAX=5
 
 cntools_settings_defaults() {
   CNTOOLS_SEND_CHOOSE_CHANGE=N
@@ -98,12 +105,17 @@ cntools_settings_file_valid() {
   size="${size//[[:space:]]/}"
   [[ "${size}" =~ ^[0-9]+$ && ${size} -gt 0 && ${size} -le 16384 ]] ||
     return 1
-  jq -e --argjson schema "${CNTOOLS_SETTINGS_SCHEMA_VERSION}" '
+  jq -e --argjson schema "${CNTOOLS_SETTINGS_SCHEMA_VERSION}" \
+    --argjson maxGateways "${CNTOOLS_IPFS_GATEWAYS_MAX}" '
     def uint_string:
       type == "string" and length > 0 and length <= 20 and
       test("^(0|[1-9][0-9]*)$");
     type == "object" and
-    (keys - ["coinSelection", "interaction", "schemaVersion", "tokenFragmentation", "utxoManagement"] | length == 0) and
+    (keys - ["coinSelection", "interaction", "ipfsGateways", "schemaVersion", "tokenFragmentation", "utxoManagement"] | length == 0) and
+    (if has("ipfsGateways") then (.ipfsGateways | type == "array" and
+      length >= 1 and length <= $maxGateways and length == (unique | length) and
+      all(.[]; type == "string" and length <= 200 and
+        test("^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)*/$"))) else true end) and
     (if has("interaction") then (.interaction | type == "object" and
       (keys - ["amountPrecision", "chooseSendChange", "defaultTtlSeconds", "flowStyle", "navigation"] | length == 0) and
       has("chooseSendChange") and has("defaultTtlSeconds") and
@@ -145,6 +157,7 @@ cntools_settings_apply_file() {
   local flow_style=""
   local navigation=""
   local precision=""
+  local gateways=""
   local sentinel=""
 
   cntools_settings_file_valid "${file}" || return 1
@@ -166,6 +179,7 @@ cntools_settings_apply_file() {
       (.interaction.flowStyle // "unset"),
       (.interaction.navigation // "unset"),
       (.interaction.amountPrecision // "unset"),
+      ((.ipfsGateways // []) | join(" ")),
       "."
     ] | join("\u001f")
   ' "${file}")" || return 1
@@ -186,11 +200,14 @@ cntools_settings_apply_file() {
     flow_style \
     navigation \
     precision \
+    gateways \
     sentinel <<< "${record}"
   [[ "${sentinel}" == "." ]] || return 1
   [[ "${flow_style}" == unset ]] || CNTOOLS_FLOW_STYLE="${flow_style}"
   [[ "${navigation}" == unset ]] || CNTOOLS_MENU_NAVIGATION="${navigation}"
   [[ "${precision}" == unset ]] || CNTOOLS_AMOUNT_PRECISION="${precision}"
+  # No list in the file means the built-in one, also after a restore elsewhere.
+  CNTOOLS_IPFS_GATEWAYS="${gateways}"
   # One new output per percentage. Older saves could keep a stale lower count.
   if [[ -n "${CNTOOLS_TX_UTXO_PERCENTAGES}" ]]; then
     local -a percentages=()
@@ -217,6 +234,7 @@ cntools_settings_values_valid() {
      "${CNTOOLS_MENU_NAVIGATION:-}" =~ ^(hotkeys|hotkeys-enter|filter)?$ &&
      "${CNTOOLS_AMOUNT_PRECISION:-}" =~ ^(trim|full)?$ ]] ||
     return 1
+  cntools_ipfs_gateways_valid "${CNTOOLS_IPFS_GATEWAYS:-}" || return 1
   (( ${CNTOOLS_TX_DEFAULT_TTL:-1800} <= 31536000 )) || return 1
 
   case "${CNTOOLS_TX_SELECTION_STRATEGY:-}" in
@@ -285,7 +303,8 @@ cntools_settings_json() {
     --argjson ttl "${CNTOOLS_TX_DEFAULT_TTL:-1800}" \
     --arg flowStyle "${CNTOOLS_FLOW_STYLE:-}" \
     --arg navigation "${CNTOOLS_MENU_NAVIGATION:-}" \
-    --arg precision "${CNTOOLS_AMOUNT_PRECISION:-}" '
+    --arg precision "${CNTOOLS_AMOUNT_PRECISION:-}" \
+    --arg gateways "${CNTOOLS_IPFS_GATEWAYS:-}" '
       {
         schemaVersion: $schemaVersion,
         interaction: ({chooseSendChange: ($chooseChange == "Y"), defaultTtlSeconds: $ttl} +
@@ -309,7 +328,7 @@ cntools_settings_json() {
             lovelace: $collateralLovelace
           }
         }
-      }
+      } + (if $gateways == "" then {} else {ipfsGateways: ($gateways | split(" "))} end)
     '
 }
 
@@ -336,13 +355,17 @@ cntools_settings_save() {
   if [[ -n "${CNTOOLS_SETTINGS_LOADED_JSON:-}" && -f "${CNTOOLS_SETTINGS_FILE}" && ! -L "${CNTOOLS_SETTINGS_FILE}" ]] &&
      cntools_settings_file_valid "${CNTOOLS_SETTINGS_FILE}" &&
      disk="$(jq -cS . "${CNTOOLS_SETTINGS_FILE}" 2>/dev/null)" && [[ "${disk}" != "${CNTOOLS_SETTINGS_LOADED_JSON}" ]]; then
-    # Another session saved since this one loaded: apply only our changes.
+    # Another session saved since this one loaded: apply only our changes,
+    # including a value this session removed (the IPFS gateways restored to
+    # the built-in list).
     content="$(jq -S --argjson base "${CNTOOLS_SETTINGS_LOADED_JSON}" --argjson mine "${content}" '
       . as $disk |
       [$mine | paths | select(all(.[]; type == "string")) | . as $path
         | select(($mine | getpath($path) | type) != "object")
         | select(($base | getpath($path)) != ($mine | getpath($path)))] as $changed |
-      reduce $changed[] as $p ($disk; setpath($p; $mine | getpath($p)))
+      [$base | paths | select(all(.[]; type == "string")) | . as $path
+        | select(($mine | getpath($path)) == null)] as $removed |
+      reduce $changed[] as $p ($disk; setpath($p; $mine | getpath($p))) | delpaths($removed)
     ' <<< "${disk}")" || return 1
     cntools_settings_log SETTINGS "merged with settings saved by another session"
   fi
@@ -532,6 +555,90 @@ cntools_amount_precision_save() {
     return 1
   fi
   cntools_settings_log SETTINGS "amount_precision=${precision} previous=${previous:-unset}"
+}
+
+# An IPFS path gateway: an HTTPS prefix that a CID is appended to, such as
+# https://gateway.pinata.cloud/ipfs/. No credentials, query or fragment.
+# ASCII only, checked first, so the ranges mean the same in every locale. No
+# local LC_ALL=C: restoring the locale in a subshell can crash Homebrew's
+# Bash on macOS, and settings are checked in one on every save.
+cntools_ipfs_gateway_valid() {
+  local pattern='^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)*/$'
+  [[ ${#1} -le 200 && "$1" != *[![:ascii:]]* && "$1" =~ ${pattern} ]]
+}
+
+# A saved list: empty (the built-in list) or 1 to CNTOOLS_IPFS_GATEWAYS_MAX
+# distinct gateways separated by single spaces.
+cntools_ipfs_gateways_valid() {
+  local list="${1:-}" gateway=''
+  local -a gateways=()
+  local -A seen=()
+  [[ -n "${list}" ]] || return 0
+  read -r -a gateways <<< "${list}"
+  [[ "${gateways[*]}" == "${list}" ]] &&
+    (( ${#gateways[@]} >= 1 && ${#gateways[@]} <= CNTOOLS_IPFS_GATEWAYS_MAX )) || return 1
+  for gateway in "${gateways[@]}"; do
+    cntools_ipfs_gateway_valid "${gateway}" && [[ -z "${seen[${gateway}]:-}" ]] || return 1
+    seen["${gateway}"]=1
+  done
+}
+
+# The gateways in use, in the order they are tried.
+cntools_ipfs_gateways_into() {
+  local _cigi_output="${1:-}"
+  [[ "${_cigi_output}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 2
+  local -n _cigi_ref="${_cigi_output}"
+  read -r -a _cigi_ref <<< "${CNTOOLS_IPFS_GATEWAYS:-${CNTOOLS_IPFS_GATEWAYS_DEFAULT}}"
+}
+
+# "gateway.pinata.cloud, then ipfs.filebase.io": the hosts in use, for notices.
+cntools_ipfs_gateways_hosts() {
+  local gateway='' host='' hosts=''
+  local -a gateways=()
+  cntools_ipfs_gateways_into gateways || return 1
+  for gateway in "${gateways[@]}"; do
+    host="${gateway#https://}"; host="${host%%/*}"
+    hosts+="${hosts:+, then }${host}"
+  done
+  printf '%s' "${hosts}"
+}
+
+# A typed gateway as it is saved: https:// added when no scheme is given, the
+# host in lowercase, /ipfs/ when no path is given, one trailing slash, and a
+# pasted example CID dropped. Returns 1 for anything that is not an HTTPS
+# path gateway.
+cntools_ipfs_gateway_normalize_into() {
+  local _cigni_output="${1:-}" value="${2:-}" host='' path=''
+  local cid='^(.*)/(Qm[1-9A-HJ-NP-Za-km-z]{44}|b[a-z2-7]{20,})$'
+  [[ "${_cigni_output}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 2
+  printf -v "${_cigni_output}" '%s' ''
+  [[ "${value}" == *://* ]] || value="https://${value}"
+  [[ "${value,,}" == https://* ]] || return 1
+  value="${value#*://}"
+  host="${value%%/*}"
+  [[ "${value}" != */* ]] || path="/${value#*/}"
+  while [[ "${path}" == */ ]]; do path="${path%/}"; done
+  [[ ! "${path}" =~ ${cid} ]] || path="${BASH_REMATCH[1]}"
+  [[ -n "${path}" ]] || path=/ipfs
+  value="https://${host,,}${path}/"
+  cntools_ipfs_gateway_valid "${value}" || return 1
+  printf -v "${_cigni_output}" '%s' "${value}"
+}
+
+# Saves the gateways (space-separated). The built-in list is saved as no list,
+# so it follows later releases. On failure the previous list stays.
+cntools_ipfs_gateways_save() {
+  local list="${1:-}" previous="${CNTOOLS_IPFS_GATEWAYS:-}"
+
+  [[ "${list}" != "${CNTOOLS_IPFS_GATEWAYS_DEFAULT}" ]] || list=''
+  cntools_ipfs_gateways_valid "${list}" || return 2
+  CNTOOLS_IPFS_GATEWAYS="${list}"
+  if ! cntools_settings_save; then
+    CNTOOLS_IPFS_GATEWAYS="${previous}"
+    cntools_settings_log WARN "IPFS gateways could not be saved; they are unchanged"
+    return 1
+  fi
+  cntools_settings_log SETTINGS "ipfs_gateways=${list:-default} previous=${previous:-default}"
 }
 
 cntools_settings_strategy_name() {
