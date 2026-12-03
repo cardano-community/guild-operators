@@ -206,7 +206,7 @@ amaru_migrate_amaru_slot() {
 }
 
 amaru_migrate_port_listening() {
-  ss -Hltn "( sport = :$1 )" 2>/dev/null | grep -q .
+  [[ -n "$(ss -Hltn "( sport = :$1 )" 2>/dev/null)" ]]
 }
 
 amaru_migrate_listen_port() {
