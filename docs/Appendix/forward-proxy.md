@@ -372,8 +372,7 @@ These are not covered by the checks behind this page:
 - Which hosts GHCup and Cabal contact while building from source (`-s b`).
 - Which hosts openBlockPerf reports to after its installer has run.
 - How db-sync fetches off-chain pool and governance metadata; those come from
-  any host that pools and proposals name, and `ipfs://` links through the
-  gateways in `ipfs_gateway` in `dbsync.json`.
+  any host that pools and proposals name.
 - Whether HAProxy passes proxy variables to `grest-poll.sh` when it runs it
   as a health check.
 - Wget2, which some distributions ship as `wget`.

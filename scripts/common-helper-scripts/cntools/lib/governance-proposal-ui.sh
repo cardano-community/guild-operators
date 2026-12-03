@@ -51,12 +51,20 @@ cntools_proposal_tree() {
   } | cntools_table_render "${heading}"
 }
 
-# Optional "vote": the caller offers the metadata check in its own menu, so
-# no download is offered here. CNTOOLS_PROPOSAL_METADATA_SHOWN says whether
-# indexed metadata is on screen. Returns 130 on Ctrl+C.
+# Optional "vote": the caller offers its own metadata choice in its menu.
+# Metadata the catalog has not got yet is downloaded once more here, and
+# CNTOOLS_PROPOSAL_SELECTED becomes the updated record.
+# CNTOOLS_PROPOSAL_METADATA_SHOWN says whether metadata is on screen. Returns
+# 130 on Ctrl+C.
 cntools_proposal_details() {
-  local record="$1" mode="${2:-}" url='' hash='' deposit='' returned='' metadata='' action=''
+  local record="$1" mode="${2:-}" url='' hash='' deposit='' returned='' metadata='' action='' index='' error=''
   CNTOOLS_PROPOSAL_METADATA_SHOWN=N
+  if jq -e '.metadataStatus | . == null or . == "failed" or . == "pending"' <<< "${record}" >/dev/null &&
+     cntools_proposal_index_into index "$(jq -r .id <<< "${record}")"; then
+    cntools_ui_spin_function 'Downloading proposal metadata…' cntools_proposal_metadata_load "${index}" || true
+    record="$(jq -c --argjson n "${index}" '.[$n]' <<< "${CNTOOLS_PROPOSALS}")" || return 1
+  fi
+  CNTOOLS_PROPOSAL_SELECTED="${record}"
   # Checked once per catalog, also when nothing was available.
   if [[ "${CNTOOLS_VOTING_PARAMETERS_CHECKED:-N}" != Y ]]; then
     if [[ "${mode}" == vote && -n "${CNTOOLS_WALLET_REGISTER_PROTOCOL_FILE:-}" && "${CNTOOLS_PROPOSAL_BACKEND}" == local ]]; then
@@ -86,18 +94,15 @@ cntools_proposal_details() {
   } | cntools_table_render 'Proposal details'
   action="$(jq -c '.action | del(.tag)' <<< "${record}")" || return 1
   cntools_proposal_tree "${action}" 'On-chain action' || return 1
-  metadata="$(jq -c '.metadata.body // .metadata // {}' <<< "${record}")" || return 1
+  metadata="$(jq -c 'if .metadataStatus == "verified" then (.metadata.body // .metadata // {}) else {} end' <<< "${record}")" || return 1
   if [[ "${metadata}" != '{}' ]]; then
-    cntools_ui_render_status info 'Proposal metadata is indexed by Koios. It is untrusted descriptive content, not independently hash-verified by CNTools.'
-    cntools_proposal_tree "${metadata}" 'Metadata · Koios API' || return 1
+    cntools_proposal_tree "${metadata}" 'Metadata · verified bytes, untrusted content' || return 1
+    # shellcheck disable=SC2034 # Read by the vote decision menu.
     CNTOOLS_PROPOSAL_METADATA_SHOWN=Y
-  fi
-  [[ "${mode}" != vote ]] || return 0
-  # Already shown: a download then only verifies the published hash.
-  if [[ "${CNTOOLS_PROPOSAL_METADATA_SHOWN}" == Y ]]; then
-    cntools_public_metadata_offer "${url}" "${hash}" 262144 shown
   else
-    cntools_public_metadata_offer "${url}" "${hash}"
+    error="$(jq -r '.metadataError // "Published metadata could not be downloaded or verified. See the API/command log."' <<< "${record}")"
+    cntools_text_sanitize_into error "${error}" || error='Published metadata could not be downloaded or verified.'
+    cntools_ui_render_status warn "${error}"
   fi
 }
 
@@ -178,6 +183,7 @@ cntools_governance_action_proposals() {
   if ! cntools_ui_spin_function 'Collecting active governance proposals…' cntools_proposals_query; then
     cntools_ui_render_status error "${CNTOOLS_TRANSACTION_ERROR:-Proposal lookup failed.}"; cntools_ui_wait; return 1
   fi
+  cntools_ui_spin_function 'Downloading proposal metadata…' cntools_proposals_metadata_collect || true
   total="$(jq length <<< "${CNTOOLS_PROPOSALS}")" || return 1
   if ((total == 0)); then cntools_ui_render_status info 'There are no active governance proposals.'; cntools_ui_wait; return 0; fi
   # Both styles start at five per page; 'Page size' changes it.
@@ -212,7 +218,9 @@ cntools_governance_action_proposals() {
         ((status != 130)) || return 130
         if ((status == 0)); then page=$((first/resized)); size="${resized}"; fi ;;
       Refresh)
-        if cntools_ui_spin_function 'Refreshing governance proposals…' cntools_proposals_query; then page=0
+        if cntools_ui_spin_function 'Refreshing governance proposals…' cntools_proposals_query; then
+          page=0
+          cntools_ui_spin_function 'Downloading proposal metadata…' cntools_proposals_metadata_collect || true
         else cntools_ui_render_status error "${CNTOOLS_TRANSACTION_ERROR}"; cntools_ui_wait; fi ;;
       'View proposal details')
         status=0

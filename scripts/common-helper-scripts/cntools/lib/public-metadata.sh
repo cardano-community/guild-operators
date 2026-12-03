@@ -3,6 +3,54 @@
 # shellcheck disable=SC2034
 CNTOOLS_PUBLIC_METADATA_FILE='' CNTOOLS_PUBLIC_METADATA_HASH='' CNTOOLS_PUBLIC_METADATA_ERROR=''
 
+# Documents whose bytes matched their on-chain hash, named by that hash, so a
+# stored one never goes stale. Unused ones go after 90 days.
+cntools_public_metadata_cache_directory() {
+  local base="${CNTOOLS_ROOT:-}" directory=''
+  [[ "${base}" == /* && "${base}" != / && -d "${base}" && ! -L "${base}" && -O "${base}" ]] || return 1
+  cntools_filesystem_path_components_safe "${base}" || return 1
+  for directory in "${base}/.cache" "${base}/.cache/anchors"; do
+    if [[ ! -e "${directory}" && ! -L "${directory}" ]]; then
+      (umask 077; mkdir -- "${directory}") 2>/dev/null || return 1
+    fi
+    [[ -d "${directory}" && ! -L "${directory}" && -O "${directory}" && -w "${directory}" ]] || return 1
+    cntools_theme_private_path "${directory}" || return 1
+  done
+  printf '%s' "${directory}"
+}
+
+# The cached document for <hash>, when there is one of at most <limit> bytes.
+cntools_public_metadata_cache_read() {
+  local hash="${1,,}" limit="$2" directory='' file=''
+  [[ "${hash}" =~ ^[0-9a-f]{64}$ ]] || return 1
+  directory="$(cntools_public_metadata_cache_directory)" || return 1
+  file="${directory}/${hash}.json"
+  [[ -f "${file}" && ! -L "${file}" && -O "${file}" ]] && cntools_theme_private_path "${file}" &&
+    cntools_wallet_safe_regular_file "${file}" "${limit}" &&
+    jq -se 'length == 1 and (.[0] | type == "object")' "${file}" >/dev/null 2>&1 || return 1
+  # Its age counts from the last use.
+  touch -- "${file}" 2>/dev/null || true
+  CNTOOLS_PUBLIC_METADATA_FILE="${file}" CNTOOLS_PUBLIC_METADATA_HASH="${hash}" CNTOOLS_PUBLIC_METADATA_ERROR=''
+  cntools_wallet_log CACHE "Published metadata hash=${hash} verified=Y source=cache"
+}
+
+# Keeps a copy of <file>, whose bytes matched <hash>.
+cntools_public_metadata_cache_write() {
+  local file="$1" hash="${2,,}" directory='' stage='' target=''
+  [[ "${hash}" =~ ^[0-9a-f]{64}$ ]] || return 1
+  directory="$(cntools_public_metadata_cache_directory)" || return 1
+  target="${directory}/${hash}.json"
+  [[ ! -L "${target}" && ( ! -e "${target}" || -f "${target}" ) ]] || return 1
+  stage="$(umask 077; mktemp "${directory}/.anchor.XXXXXX")" || return 1
+  if cat -- "${file}" > "${stage}" && mv -f -- "${stage}" "${target}"; then
+    find "${directory}" -maxdepth 1 -type f \( -name '*.json' -mtime +90 -o -name '.anchor.*' -mtime +1 \) \
+      -exec rm -f -- {} + 2>/dev/null || true
+    return 0
+  fi
+  rm -f -- "${stage}"
+  return 1
+}
+
 # Downloads <url> and hashes it; ipfs:// goes through each gateway of Settings
 # → IPFS Gateways in turn until one returns a JSON object (whose bytes match
 # <expected> when given). Returns 3 when bytes came but none matched.
@@ -34,8 +82,25 @@ cntools_public_metadata_fetch() {
   return 1
 }
 
+# Why the download of <url> failed, from the last request's outcome.
+cntools_public_metadata_failure_into() {
+  local _pmf_output="$1" _pmf_url="$2" _pmf_limit="$3" _pmf_host='' _pmf_reason=''
+  _pmf_host="${_pmf_url#*://}"; _pmf_host="${_pmf_host%%[/?#]*}"
+  case "${CNTOOLS_HTTP_LAST_STATUS:-}" in
+    curl:6) _pmf_reason="its host ${_pmf_host} was not found" ;;
+    curl:7) _pmf_reason="${_pmf_host} refused the connection" ;;
+    curl:28) _pmf_reason="${_pmf_host} did not answer within ${CNTOOLS_CURL_TIMEOUT:-10} seconds" ;;
+    curl:63) _pmf_reason="it is larger than $((_pmf_limit / 1024)) KiB" ;;
+    curl:*) _pmf_reason="the connection to ${_pmf_host} failed (curl error ${CNTOOLS_HTTP_LAST_STATUS#curl:})" ;;
+    [0-9][0-9][0-9]) _pmf_reason="${_pmf_host} answered HTTP ${CNTOOLS_HTTP_LAST_STATUS}" ;;
+    *) _pmf_reason='the request was not made' ;;
+  esac
+  printf -v "${_pmf_output}" 'Published metadata could not be downloaded: %s. See the API/command log.' "${_pmf_reason}"
+}
+
 # One HTTP(S) download of the metadata; same arguments and results as
-# cntools_public_metadata_fetch.
+# cntools_public_metadata_fetch. With <expected>, a document already verified
+# against it comes from the cache instead.
 cntools_public_metadata_fetch_url() {
   local url="$1" expected="${2:-}" limit="${3:-262144}" fetched='' output='' errors='' status=0
   CNTOOLS_PUBLIC_METADATA_FILE='' CNTOOLS_PUBLIC_METADATA_HASH=''
@@ -43,13 +108,22 @@ cntools_public_metadata_fetch_url() {
   [[ "${CNTOOLS_MODE:-offline}" != offline && "${url}" =~ ^https?://[^[:space:]]+$ &&
      "${url}" != *'@'* && ! "${url}" =~ [[:cntrl:]] && ( -z "${expected}" || "${expected}" =~ ^[0-9a-fA-F]{64}$ ) &&
      "${limit}" =~ ^[0-9]{1,7}$ && -x "${CNTOOLS_CLI:-}" ]] || return 1
+  [[ -z "${expected}" ]] || ! cntools_public_metadata_cache_read "${expected}" "${limit}" || return 0
   cntools_wallet_query_temp_file fetched && cntools_wallet_query_temp_file output &&
     cntools_wallet_query_temp_file errors || return 1
   # Deliberately no Koios token or user-supplied authorization headers.
-  cntools_api_request GET "${url}" "${fetched}" --header 'Accept: application/json' \
-    --location --max-redirs 3 --proto '=http,https' --proto-redir '=https' --max-filesize "${limit}" || return 1
-  cntools_wallet_safe_regular_file "${fetched}" "${limit}" &&
-    jq -se 'length == 1 and (.[0] | type == "object")' "${fetched}" >/dev/null 2>&1 || return 1
+  if ! cntools_api_request GET "${url}" "${fetched}" --header 'Accept: application/json' \
+      --location --max-redirs 3 --proto '=http,https' --proto-redir '=https' --max-filesize "${limit}"; then
+    cntools_public_metadata_failure_into CNTOOLS_PUBLIC_METADATA_ERROR "${url}" "${limit}"; return 1
+  fi
+  if ! cntools_wallet_safe_regular_file "${fetched}" "${limit}"; then
+    CNTOOLS_HTTP_LAST_STATUS=curl:63
+    cntools_public_metadata_failure_into CNTOOLS_PUBLIC_METADATA_ERROR "${url}" "${limit}"; return 1
+  fi
+  if ! jq -se 'length == 1 and (.[0] | type == "object")' "${fetched}" >/dev/null 2>&1; then
+    CNTOOLS_PUBLIC_METADATA_ERROR='Published metadata could not be used: the download is not a JSON object. See the API/command log.'
+    return 1
+  fi
   cntools_wallet_query_run_cli "${output}" "${errors}" "${CNTOOLS_CLI}" hash anchor-data --file-binary "${fetched}" || status=$?
   if ((status != 0)); then
     cntools_wallet_query_log_failure 'Metadata byte hashing failed' "${status}" "${errors}" "${output}"; return 1
@@ -64,6 +138,8 @@ cntools_public_metadata_fetch_url() {
   fi
   CNTOOLS_PUBLIC_METADATA_ERROR=''
   cntools_wallet_log QUERY "Published metadata url=${url} hash=${CNTOOLS_PUBLIC_METADATA_HASH} verified=$([[ -n "${expected}" ]] && printf Y || printf N)"
+  [[ -z "${expected}" ]] || cntools_public_metadata_cache_write "${fetched}" "${CNTOOLS_PUBLIC_METADATA_HASH}" ||
+    cntools_wallet_log WARN "Could not cache published metadata hash=${CNTOOLS_PUBLIC_METADATA_HASH}"
 }
 
 cntools_public_metadata_render() {
@@ -87,19 +163,14 @@ cntools_public_metadata_verifiable() {
     [[ "$1" =~ ^https?://[^[:space:]]+$ || "$1" == ipfs://* ]]
 }
 
-# Downloads, verifies and shows the anchor (no prompt). Optional 4th argument
-# "shown": the content is already on screen (e.g. from an indexer), so a
-# successful download only reports the verified hash.
+# Downloads, verifies and shows the anchor (no prompt).
 cntools_public_metadata_verify() {
-  local url="$1" expected="$2" limit="${3:-262144}" shown="${4:-}" status=0
+  local url="$1" expected="$2" limit="${3:-262144}" status=0
   [[ "${url}" != ipfs://* ]] || cntools_ui_render_status info "IPFS content is fetched through $(cntools_ipfs_gateways_hosts) (Settings → IPFS Gateways) and checked against the on-chain byte hash."
   [[ "${url}" != http://* ]] || cntools_ui_render_status warn 'This URL uses unencrypted HTTP. Only the matching on-chain hash establishes byte integrity.'
   cntools_ui_spin_function 'Downloading and verifying published metadata…' cntools_public_metadata_fetch "${url}" "${expected}" "${limit}" || status=$?
   if ((status != 0)); then
     cntools_ui_render_status warn "${CNTOOLS_PUBLIC_METADATA_ERROR}"; return 0
-  fi
-  if [[ "${shown}" == shown ]]; then
-    cntools_ui_render_status success 'Published bytes match the on-chain hash. The content above is the indexed copy.'; return 0
   fi
   cntools_public_metadata_render "${CNTOOLS_PUBLIC_METADATA_FILE}"
 }

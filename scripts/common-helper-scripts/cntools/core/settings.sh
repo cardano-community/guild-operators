@@ -559,9 +559,12 @@ cntools_amount_precision_save() {
 
 # An IPFS path gateway: an HTTPS prefix that a CID is appended to, such as
 # https://gateway.pinata.cloud/ipfs/. No credentials, query or fragment.
+# ASCII only, checked first, so the ranges mean the same in every locale. No
+# local LC_ALL=C: restoring the locale in a subshell can crash Homebrew's
+# Bash on macOS, and settings are checked in one on every save.
 cntools_ipfs_gateway_valid() {
-  local LC_ALL=C pattern='^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)*/$'
-  [[ ${#1} -le 200 && "$1" =~ ${pattern} ]]
+  local pattern='^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)*/$'
+  [[ ${#1} -le 200 && "$1" != *[![:ascii:]]* && "$1" =~ ${pattern} ]]
 }
 
 # A saved list: empty (the built-in list) or 1 to CNTOOLS_IPFS_GATEWAYS_MAX

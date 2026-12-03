@@ -325,6 +325,20 @@ programs with HTTP 429 since September 2026. Change the list in
 The list is saved with the transaction preferences in
 `.state/transaction-settings.json`, only once it differs from the built-in one.
 
+Proposal titles and metadata come from each proposal's own anchor, not from
+Koios, with a local node or Koios alike. When the proposal list loads, CNTools
+downloads each anchor (`ipfs://` through the gateways, an HTTPS anchor from
+its own host, so the proposer's server sees the request), checks it against
+the on-chain hash and shows only content that matches. Downloads for one list
+stop after 20 seconds; the rest are tried when the proposal is opened. A
+proposal whose metadata could not be downloaded is listed by its type, and
+its details say why.
+
+Documents that matched their hash are kept in
+`${NODE_HOME}/scripts/cntools/.cache/anchors/`, named by that hash, so they
+are not downloaded again and cannot go stale. One unused for 90 days is
+removed. The folder is disposable.
+
 ## Stored data and privacy
 
 Wallet, pool and policy folders follow `WALLET_FOLDER`, `POOL_FOLDER` and
@@ -366,6 +380,10 @@ one day beneath `${NODE_HOME}/scripts/cntools/.cache/asset-cache/`.
 **Advanced → Clear asset cache** requests fresh metadata on the next lookup.
 Metadata failures do not remove known holdings. This cache is disposable and
 can be regenerated after a script deployment.
+
+Proposal, DRep and vote rationale metadata that matched its on-chain hash is
+kept beneath `${NODE_HOME}/scripts/cntools/.cache/anchors/`, as described in
+[IPFS gateways](#ipfs-gateways). That cache is disposable too.
 
 The default log is `${NODE_HOME}/logs/cntools.log`, subject to your configured
 log path. It records user choices, commands, API requests, technical transaction

@@ -34,8 +34,8 @@ cntools_gov_vote_collect() {
   CNTOOLS_GOV_VOTE_POWER="$(jq -r '.amount // "" | tostring | select(test("^[0-9]+$"))' <<< "${CNTOOLS_DREP_DETAILS}" 2>/dev/null)" || CNTOOLS_GOV_VOTE_POWER=''
   [[ -n "${CNTOOLS_GOV_VOTE_POWER}" || "${CNTOOLS_WALLET_REGISTER_BACKEND}" != local ]] || cntools_gov_vote_power_koios
   cntools_proposals_query_backend "${CNTOOLS_WALLET_REGISTER_BACKEND}" || return 1
-  # Off-chain titles for a local catalog, from Koios when enabled.
-  cntools_proposals_koios_annotate
+  # Titles and metadata from each proposal's own anchor.
+  cntools_proposals_metadata_collect
   # Nothing to vote on is an outcome (7, shown as info), not a failure.
   cntools_gov_vote_any_eligible || return 7
   CNTOOLS_WALLET_REGISTER_DEPOSIT=0

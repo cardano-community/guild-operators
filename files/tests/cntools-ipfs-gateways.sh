@@ -2,7 +2,9 @@
 # CNTools IPFS gateways: Settings → IPFS Gateways keeps an ordered list (the
 # built-in one until changed), typed addresses are normalized or refused, and
 # ipfs:// metadata is downloaded through each gateway in turn until one gives
-# a JSON object with the expected hash. HTTP is stubbed; nothing goes online.
+# a JSON object with the expected hash. Verified documents are cached by that
+# hash, and proposal titles and metadata come from the anchors, not from
+# Koios. HTTP is stubbed; nothing goes online.
 # shellcheck disable=SC2034 # Library state is set here and read by the libraries.
 set -o pipefail
 
@@ -47,7 +49,8 @@ for case in "https://example.org/ipfs/|https://example.org/ipfs/" "https://Examp
             "https://example.org/ipfs/QmQJM9FmVs1HHeqz4PBEhizicsuXEp3VkdEMjqApG7KsBT|https://example.org/ipfs/" \
             "https://example.org/ipfs/bafkreifjauoqsvxj5sm5i4ubsn23wb3uakx2iqujvbdxq4iqr2533yztum|https://example.org/ipfs/" \
             "http://example.org/ipfs/|" "ftp://example.org/ipfs/|" "https://user@example.org/ipfs/|" \
-            "https://example.org/ipfs/?x=1|" "https://example.org/ip fs/|" "https://example.org/ipfs/#top|" "|"; do
+            "https://example.org/ipfs/?x=1|" "https://example.org/ip fs/|" "https://example.org/ipfs/#top|" "https://exämple.org/ipfs/|" \
+            "https://example.org/ïpfs/|" "|"; do
   IFS='|' read -r typed expected <<< "${case}"
   normalized=''
   cntools_ipfs_gateway_normalize_into normalized "${typed}" || normalized=''
@@ -115,18 +118,23 @@ cntools_wallet_safe_regular_file() { [[ -f "$1" && ! -L "$1" ]]; }
 cntools_wallet_query_run_cli() { local out="$1" err="$2"; shift 2; "$@" > "${out}" 2> "${err}"; }
 cntools_wallet_query_log_failure() { :; }
 cntools_api_request() {
-  local url="$2" file="$3" host=''
+  local url="$2" file="$3" host='' answer=''
   host="${url#https://}"; host="${host%%/*}"
   CALLS+=("${url}")
   case "${ANSWER[${host}]:-down}" in
     good) printf '{"h":"%s"}' "${GOOD}" > "${file}"; CNTOOLS_HTTP_LAST_STATUS=200 ;;
+    titled:*) answer="${ANSWER[${host}]#titled:}"
+      printf '{"h":"%s","body":{"title":"Proposal %s"}}' "${answer}" "${answer:0:4}" > "${file}"; CNTOOLS_HTTP_LAST_STATUS=200 ;;
+    list) printf '[1]' > "${file}"; CNTOOLS_HTTP_LAST_STATUS=200 ;;
     other) printf '{"h":"%s"}' "${BAD}" > "${file}"; CNTOOLS_HTTP_LAST_STATUS=200 ;;
     html) printf '<html>gone</html>' > "${file}"; CNTOOLS_HTTP_LAST_STATUS=200 ;;
     429) CNTOOLS_HTTP_LAST_STATUS=429; return 22 ;;
     *) CNTOOLS_HTTP_LAST_STATUS=curl:28; return 28 ;;
   esac
 }
-fetch() { local status=0; CALLS=(); cntools_public_metadata_fetch "$@" || status=$?; printf '%s' "${status}"; }
+CACHE="${CNTOOLS_ROOT}/.cache/anchors"
+# Each case downloads: nothing comes from the cache.
+fetch() { local status=0; CALLS=(); rm -rf "${CACHE}"; cntools_public_metadata_fetch "$@" || status=$?; printf '%s' "${status}"; }
 
 ANSWER=([gateway.pinata.cloud]=429 [ipfs.filebase.io]=good)
 assert_eq "$(fetch "ipfs://${CID}" "${GOOD}"; printf ' %s' "${CALLS[@]}")" "0 ${PINATA}${CID} ${FILEBASE}${CID}" \
@@ -156,10 +164,119 @@ ANSWER=([example.org]=good)
 assert_eq "$(fetch "https://example.org/meta.json" "${GOOD}"; printf ' %s' "${CALLS[@]}")" "0 https://example.org/meta.json" \
   "an HTTPS anchor is downloaded once, from its own host"
 assert_eq "$(fetch "ipfs://../../etc/passwd" "${GOOD}"; printf ' %s' "${#CALLS[@]}")" "1 0" "a malformed IPFS link is not requested"
+for case in "429|example.org answered HTTP 429" "down|example.org did not answer within 10 seconds"; do
+  IFS='|' read -r reply reason <<< "${case}"
+  ANSWER=([example.org]="${reply}")
+  fetch "https://example.org/meta.json" "${GOOD}" >/dev/null
+  assert_eq "${CNTOOLS_PUBLIC_METADATA_ERROR}" "Published metadata could not be downloaded: ${reason}. See the API/command log." \
+    "an HTTPS anchor whose host is ${reply} says why"
+done
+ANSWER=([example.org]=html)
+fetch "https://example.org/meta.json" "${GOOD}" >/dev/null
+assert_eq "${CNTOOLS_PUBLIC_METADATA_ERROR}" "Published metadata could not be used: the download is not a JSON object. See the API/command log." \
+  "a page that is not JSON says so"
 cntools_ipfs_gateways_save "https://example.org/ipfs/ ${FILEBASE}" || fail "save my own order"
 ANSWER=([example.org]=good [ipfs.filebase.io]=good)
 assert_eq "$(fetch "ipfs://${CID}" "${GOOD}"; printf ' %s' "${CALLS[@]}")" "0 https://example.org/ipfs/${CID}" "my own order is used"
 cntools_ipfs_gateways_save '' || fail "back to the built-in list"
+
+# ── the cache of verified documents ──────────────────────────────────────────
+# Prints the status and how many requests were made.
+cached_fetch() { local status=0; CALLS=(); cntools_public_metadata_fetch "$@" || status=$?; printf '%s %s' "${status}" "${#CALLS[@]}"; }
+rm -rf "${CACHE}"
+ANSWER=([gateway.pinata.cloud]=good)
+assert_eq "$(cached_fetch "ipfs://${CID}" "${GOOD}")" "0 1" "the first download goes online"
+[[ -f "${CACHE}/${GOOD}.json" ]] || fail "a verified document is cached by its hash"
+[[ -n "$(find "${CACHE}" -maxdepth 0 -perm 700)" && -n "$(find "${CACHE}/${GOOD}.json" -perm 600)" ]] ||
+  fail "the cache is private"
+ANSWER=()
+assert_eq "$(cached_fetch "ipfs://${CID}" "${GOOD}")" "0 0" "a cached document needs no gateway"
+cntools_public_metadata_fetch "ipfs://${CID}" "${GOOD}" || fail "read the cached document"
+assert_eq "${CNTOOLS_PUBLIC_METADATA_FILE}|${CNTOOLS_PUBLIC_METADATA_HASH}" "${CACHE}/${GOOD}.json|${GOOD}" "the cached document is used"
+assert_eq "$(cached_fetch "https://example.org/meta.json" "${GOOD^^}")" "0 0" "the hash names the document, whatever its link"
+assert_eq "$(cached_fetch "ipfs://../../etc/passwd" "${GOOD}")" "1 0" "a malformed link fails even with a cached hash"
+rm -rf "${CACHE}"
+ANSWER=([gateway.pinata.cloud]=good)
+assert_eq "$(cached_fetch "ipfs://${CID}" '')" "0 1" "a download without an expected hash"
+[[ ! -e "${CACHE}" || -z "$(ls -A "${CACHE}")" ]] || fail "a document without an expected hash is not cached"
+ANSWER=([gateway.pinata.cloud]=other [ipfs.filebase.io]=other)
+assert_eq "$(cached_fetch "ipfs://${CID}" "${GOOD}")" "3 2" "bytes that do not match"
+[[ -z "$(ls -A "${CACHE}" 2>/dev/null)" ]] || fail "bytes that do not match are not cached"
+printf '[1]' > "${CACHE}/${GOOD}.json"; chmod 600 "${CACHE}/${GOOD}.json"
+ANSWER=([gateway.pinata.cloud]=good)
+assert_eq "$(cached_fetch "ipfs://${CID}" "${GOOD}")" "0 1" "a cached file that is not a JSON object is downloaded again"
+assert_eq "$(jq -r .h "${CACHE}/${GOOD}.json")" "${GOOD}" "and replaced"
+OLD="$(printf 'c%.0s' {1..64})" RECENT="$(printf 'd%.0s' {1..64})"
+printf '{}' > "${CACHE}/${OLD}.json"; touch -t 202001010000 "${CACHE}/${OLD}.json"
+printf '{}' > "${CACHE}/${RECENT}.json"
+rm -f "${CACHE}/${GOOD}.json"
+cached_fetch "ipfs://${CID}" "${GOOD}" >/dev/null
+[[ ! -e "${CACHE}/${OLD}.json" && -e "${CACHE}/${RECENT}.json" ]] || fail "a document unused for 90 days goes at the next write"
+
+# ── proposal titles and metadata from their anchors ──────────────────────────
+# shellcheck source=/dev/null
+. "${CNTOOLS_ROOT_SOURCE}/lib/governance-proposal.sh" || { printf 'FAIL: cannot load the proposal library\n' >&2; exit 1; }
+cntools_transaction_log() { :; }
+cntools_transaction_set_error() { CNTOOLS_TRANSACTION_ERROR="$1"; }
+cntools_proposal_id_into() { printf -v "$1" 'gov_action_test%s' "$3"; }
+H1="$(printf '1%.0s' {1..64})" H2="$(printf '2%.0s' {1..64})" H3="$(printf '3%.0s' {1..64})"
+TX="$(printf 'e%.0s' {1..64})"
+[[ "${CNTOOLS_PROPOSAL_KOIOS_SELECT}" == select=* && "${CNTOOLS_PROPOSAL_KOIOS_SELECT}" != *meta_json* ]] ||
+  fail "Koios is not asked for proposal metadata"
+jq -n --arg tx "${TX}" --arg hash "${H3}" --arg cid "${CID}" '[{proposal_id:null, proposal_tx_hash:$tx, proposal_index:0,
+  proposal_type:"InfoAction", proposal_description:{tag:"InfoAction"}, deposit:100000000000, return_address:"stake_test1x",
+  proposed_epoch:100, ratified_epoch:null, enacted_epoch:null, dropped_epoch:null, expired_epoch:null, expiration:110,
+  meta_url:("ipfs://" + $cid), meta_hash:$hash, meta_json:{body:{title:"Indexed title"}}}]' > "${TEST_ROOT}/koios.json"
+cntools_proposals_parse "${TEST_ROOT}/koios.json" koios 105 || fail "parse a Koios catalog: ${CNTOOLS_TRANSACTION_ERROR:-}"
+assert_eq "$(jq -c '.[0] | [.title, .metadata, .anchor.url]' <<< "${CNTOOLS_PROPOSALS}")" "[null,null,\"ipfs://${CID}\"]" \
+  "an indexed title from Koios is not used"
+
+rm -rf "${CACHE}"
+proposals() {
+  jq -n --arg h1 "${H1}" --arg h2 "${H2}" --arg h3 "${H3}" --arg cid "${CID}" '[
+    {id:"a", anchor:{url:"https://p1.example/a.json", dataHash:$h1}},
+    {id:"b", anchor:{url:"https://p2.example/b.json", dataHash:$h2}},
+    {id:"c", anchor:{url:("ipfs://" + $cid), dataHash:$h3}},
+    {id:"d", anchor:{url:"ftp://p1.example/a.json", dataHash:$h1}},
+    {id:"e", anchor:null}]'
+}
+ANSWER=([p1.example]="titled:${H1}" [p2.example]="titled:${BAD}" [gateway.pinata.cloud]=429 [ipfs.filebase.io]="titled:${H3}")
+CNTOOLS_PROPOSALS="$(proposals)" CALLS=()
+cntools_proposals_metadata_collect
+assert_eq "$(jq -c 'map(.metadataStatus)' <<< "${CNTOOLS_PROPOSALS}")" '["verified","mismatch","verified","unavailable","unavailable"]' \
+  "each proposal's metadata is downloaded and checked"
+assert_eq "$(jq -c 'map(.title)' <<< "${CNTOOLS_PROPOSALS}")" '["Proposal 1111",null,"Proposal 3333",null,null]' \
+  "titles come from the verified documents"
+assert_eq "$(jq -r '.[0].metadata.body.title' <<< "${CNTOOLS_PROPOSALS}")" "Proposal 1111" "the document is kept for the details"
+assert_eq "$(jq -r '.[1].metadataError' <<< "${CNTOOLS_PROPOSALS}")" \
+  "The published bytes do not match the on-chain metadata hash. Content was not displayed." "a mismatch is explained"
+assert_eq "${CALLS[*]}" "https://p1.example/a.json https://p2.example/b.json ${PINATA}${CID} ${FILEBASE}${CID}" \
+  "an unusable link and no anchor make no requests"
+ANSWER=()
+CNTOOLS_PROPOSALS="$(proposals)"
+cntools_proposals_metadata_collect
+assert_eq "$(jq -c '[map(.metadataStatus), .[2].title]' <<< "${CNTOOLS_PROPOSALS}")" \
+  '[["verified","failed","verified","unavailable","unavailable"],"Proposal 3333"]' "a later catalog reuses verified documents offline"
+CNTOOLS_PROPOSAL_METADATA_SECONDS=0
+rm -f "${CACHE}/${H3}.json"
+CNTOOLS_PROPOSALS="$(proposals)" CALLS=()
+cntools_proposals_metadata_collect
+assert_eq "$(jq -c 'map(.metadataStatus)' <<< "${CNTOOLS_PROPOSALS}")" '["verified","pending","pending","unavailable","unavailable"]' \
+  "past the time limit only cached documents are used"
+assert_eq "${#CALLS[@]}" 0 "and nothing is requested"
+assert_eq "$(jq -r '.[2].metadataError' <<< "${CNTOOLS_PROPOSALS}")" \
+  "Not downloaded yet: the list took too long. It is tried again when the proposal is opened." "a waiting proposal says why"
+CNTOOLS_PROPOSAL_METADATA_SECONDS=20
+ANSWER=([gateway.pinata.cloud]="titled:${H3}")
+index=''
+cntools_proposal_index_into index c || fail "find a proposal by its ID"
+cntools_proposal_metadata_load "${index}" || fail "load one proposal's metadata when it is opened"
+assert_eq "$(jq -c '.[2] | [.metadataStatus, .title, .metadataError]' <<< "${CNTOOLS_PROPOSALS}")" '["verified","Proposal 3333",null]' \
+  "an opened proposal gets its metadata"
+CNTOOLS_MODE=offline
+cntools_proposal_metadata_load 0 && fail "metadata is downloaded in offline mode"
+assert_eq "$(jq -r '.[0].metadataError' <<< "${CNTOOLS_PROPOSALS}")" "Metadata is not downloaded in offline mode." "offline mode says why"
+CNTOOLS_MODE=light
 
 # ── the gateway test in Settings → IPFS Gateways ─────────────────────────────
 # shellcheck source=/dev/null

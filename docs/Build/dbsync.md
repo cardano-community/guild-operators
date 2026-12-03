@@ -13,14 +13,6 @@
       data; review the
       [db-sync configuration documentation](https://github.com/IntersectMBO/cardano-db-sync/blob/master/doc/configuration.md)
       before changing them.
-    - `ipfs_gateway` in `dbsync.json` lists the gateways db-sync downloads
-      `ipfs://` governance metadata through, tried in order:
-      `https://gateway.pinata.cloud/ipfs/`, then `https://ipfs.filebase.io/ipfs/`.
-      Without it db-sync uses only `ipfs.io`, which has answered programs with
-      HTTP 429 since September 2026, so that metadata (`meta_json` in Koios)
-      stays empty. db-sync appends the CID directly, so keep the trailing
-      `/ipfs/`. A refresh keeps an existing `dbsync.json`: add the key to it
-      by hand and restart db-sync.
 
 
 ### Build Instructions

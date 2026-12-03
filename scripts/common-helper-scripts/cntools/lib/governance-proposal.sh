@@ -52,8 +52,8 @@ cntools_proposals_parse() {
         (.proposed_epoch | epoch) and (.expiration | epoch) and (.proposal_description | type == "object")
         then {tx:.proposal_tx_hash,index:.proposal_index,type:(if .proposal_type == "NewCommittee" then "UpdateCommittee" else .proposal_type end),proposed:.proposed_epoch,expires:.expiration,
           action:.proposal_description,anchor:(if .meta_url == null then null else {url:.meta_url,dataHash:.meta_hash} end),
-          deposit:(.deposit|tostring),returnAddress:.return_address,metadata:.meta_json,
-          title:(.meta_json.body.title // null),ratified:(.ratified_epoch != null),
+          deposit:(.deposit|tostring),returnAddress:.return_address,metadata:null,
+          title:null,ratified:(.ratified_epoch != null),
           closed:(.enacted_epoch != null or .dropped_epoch != null or .expired_epoch != null),votes:null,counts:null,
           id:.proposal_id}
         else error("Malformed Koios proposal") end)
@@ -85,6 +85,10 @@ cntools_proposals_parse() {
   CNTOOLS_PROPOSALS="${result}" CNTOOLS_PROPOSAL_EPOCH="${epoch}" CNTOOLS_PROPOSAL_BACKEND="${backend}"
 }
 
+# The proposal_list columns the catalog reads. Off-chain metadata is not one
+# of them: it comes from each anchor (cntools_proposals_metadata_collect).
+CNTOOLS_PROPOSAL_KOIOS_SELECT='select=proposal_id,proposal_tx_hash,proposal_index,proposal_type,proposal_description,deposit,return_address,proposed_epoch,ratified_epoch,enacted_epoch,dropped_epoch,expired_epoch,expiration,meta_url,meta_hash'
+
 # Active proposals from Koios, paginated below PostgREST's row cap, into
 # OUTPUT (one JSON array). Never silently presents a truncated catalog.
 cntools_proposals_koios_fetch() {
@@ -93,7 +97,7 @@ cntools_proposals_koios_fetch() {
   cntools_transaction_temp_file combined proposals-combined || return 1
   printf '[]\n' > "${output}"
   while ((offset < 10000)); do
-    cntools_wallet_query_http "${CNTOOLS_KOIOS_API%/}/proposal_list?expiration=gte.${epoch}&enacted_epoch=is.null&dropped_epoch=is.null&expired_epoch=is.null&order=proposal_tx_hash.asc%2Cproposal_index.asc&limit=500&offset=${offset}" '' "${part}" 33554432 GET || return 1
+    cntools_wallet_query_http "${CNTOOLS_KOIOS_API%/}/proposal_list?expiration=gte.${epoch}&enacted_epoch=is.null&dropped_epoch=is.null&expired_epoch=is.null&${CNTOOLS_PROPOSAL_KOIOS_SELECT}&order=proposal_tx_hash.asc%2Cproposal_index.asc&limit=500&offset=${offset}" '' "${part}" 33554432 GET || return 1
     count="$(jq -er 'select(type == "array" and length <= 500) | length' "${part}")" || return 1
     jq -cs '.[0]+.[1]' "${output}" "${part}" > "${combined}" || return 1
     cntools_transaction_file_safe "${combined}" 33554432 || {
@@ -133,42 +137,77 @@ cntools_proposals_query_backend() {
   cntools_transaction_log QUERY "Active proposals backend=${backend} epoch=${epoch} count=$(jq length <<< "${CNTOOLS_PROPOSALS}")"
 }
 
-# The ledger state has no off-chain titles or metadata. With Koios enabled, a
-# local catalog takes them from Koios (indexed, untrusted descriptive content,
-# shown as such); identities and votes stay those of the local node. A
-# failure leaves the catalog as it was.
-cntools_proposals_koios_annotate() {
-  local output='' merged=''
-  [[ "${CNTOOLS_PROPOSAL_BACKEND}" == local && "${CNTOOLS_MODE:-offline}" != offline && "${CNTOOLS_KOIOS_ENABLED:-N}" == Y &&
-     "${CNTOOLS_KOIOS_API:-}" =~ ^https://[^[:space:]]+$ ]] || return 0
-  [[ "$(jq length <<< "${CNTOOLS_PROPOSALS}")" != 0 ]] || return 0
-  cntools_transaction_temp_file output proposals-koios-titles || return 0
-  if ! cntools_proposals_koios_fetch "${output}" "${CNTOOLS_PROPOSAL_EPOCH}"; then
-    CNTOOLS_TRANSACTION_ERROR=''
-    cntools_transaction_log WARN 'Koios proposal titles unavailable; local proposals are shown without them'
-    return 0
+# Titles and metadata come from each proposal's own anchor, downloaded by
+# cntools_public_metadata_fetch (ipfs:// through Settings → IPFS Gateways),
+# checked against the on-chain hash and cached by it. The same for a local or
+# a Koios catalog: no indexer is asked for them. Each entry gets
+# .metadataStatus: verified, mismatch, failed, unavailable or pending.
+CNTOOLS_PROPOSAL_METADATA_LIMIT=262144
+# Downloads for one catalog stop after this many seconds; the rest are tried
+# when the proposal is opened.
+CNTOOLS_PROPOSAL_METADATA_SECONDS=20
+
+# Fills catalog entry <n> (from 0) from its anchor; with "cached", only from
+# the cache. Returns 0 when verified.
+cntools_proposal_metadata_load() {
+  local n="$1" only_cached="${2:-}" url='' hash='' status=0 state='' error='' updated=''
+  [[ "${n}" =~ ^[0-9]+$ ]] || return 2
+  IFS=$'\037' read -r url hash < <(jq -r --argjson n "${n}" \
+    '.[$n] | [(.anchor.url // ""), (.anchor.dataHash // "")] | join("\u001f")' <<< "${CNTOOLS_PROPOSALS}") || return 2
+  if ! declare -F cntools_public_metadata_fetch >/dev/null || ! cntools_public_metadata_verifiable "${url}" "${hash}"; then
+    state=unavailable error='This proposal has no public HTTP(S) or IPFS metadata link to download.'
+    [[ "${CNTOOLS_MODE:-offline}" != offline ]] || error='Metadata is not downloaded in offline mode.'
+  elif [[ "${only_cached}" == cached ]]; then
+    state=pending error='Not downloaded yet: the list took too long. It is tried again when the proposal is opened.'
+    ! cntools_public_metadata_cache_read "${hash}" "${CNTOOLS_PROPOSAL_METADATA_LIMIT}" || state=verified
+  else
+    cntools_public_metadata_fetch "${url}" "${hash}" "${CNTOOLS_PROPOSAL_METADATA_LIMIT}" || status=$?
+    case "${status}" in
+      0) state=verified ;;
+      3) state=mismatch error="${CNTOOLS_PUBLIC_METADATA_ERROR}" ;;
+      *) state=failed error="${CNTOOLS_PUBLIC_METADATA_ERROR}" ;;
+    esac
   fi
-  merged="$(jq -c --slurpfile koios "${output}" '
-    ($koios[0] | if type == "array" then . else [] end |
-      map(select((.proposal_tx_hash | type) == "string" and (.proposal_index | type) == "number") |
-        (.meta_json | if type == "object" then . else null end) as $meta |
-        {key:(.proposal_tx_hash + "#" + (.proposal_index | tostring)),
-         value:{title:($meta | if type == "object" then .body else null end | if type == "object" then .title else null end |
-                  if type == "string" and length > 0 then . else null end),
-                metadata:$meta}}) | from_entries) as $index |
-    map(($index[.tx + "#" + (.index | tostring)] // {}) as $indexed |
-      .title = (.title // $indexed.title) | .metadata = (.metadata // $indexed.metadata))
-  ' <<< "${CNTOOLS_PROPOSALS}")" || {
-    cntools_transaction_log WARN 'Koios proposal titles could not be matched; local proposals are shown without them'
-    return 0
-  }
-  CNTOOLS_PROPOSALS="${merged}"
+  if [[ "${state}" == verified ]]; then
+    updated="$(jq -c --argjson n "${n}" --slurpfile document "${CNTOOLS_PUBLIC_METADATA_FILE}" '
+      .[$n] |= (.metadata = $document[0] | .metadataStatus = "verified" | .metadataError = null |
+        .title = ($document[0].body | if type == "object" then .title else null end |
+          if type == "string" and length > 0 then . else null end))' <<< "${CNTOOLS_PROPOSALS}")" || state=failed
+  fi
+  if [[ "${state}" != verified ]]; then
+    updated="$(jq -c --argjson n "${n}" --arg state "${state}" --arg error "${error:-Published metadata could not be read.}" '
+      .[$n] |= (.metadata = null | .title = null | .metadataStatus = $state | .metadataError = $error)' <<< "${CNTOOLS_PROPOSALS}")" || return 2
+  fi
+  CNTOOLS_PROPOSALS="${updated}"
+  [[ "${state}" == verified ]]
+}
+
+# Loads the metadata of every catalog entry that has none yet. Downloads stop
+# after CNTOOLS_PROPOSAL_METADATA_SECONDS; cached documents are still used.
+# Failures only leave entries untitled.
+cntools_proposals_metadata_collect() {
+  local count=0 n=0 started="${SECONDS}" loaded=0 pending=0 only_cached=''
+  count="$(jq length <<< "${CNTOOLS_PROPOSALS}")" || return 0
+  for ((n=0; n<count; n++)); do
+    jq -e --argjson n "${n}" '.[$n].metadataStatus != "verified"' <<< "${CNTOOLS_PROPOSALS}" >/dev/null || { loaded=$((loaded+1)); continue; }
+    ((SECONDS - started < CNTOOLS_PROPOSAL_METADATA_SECONDS)) || only_cached=cached
+    if cntools_proposal_metadata_load "${n}" "${only_cached}"; then loaded=$((loaded+1))
+    elif jq -e --argjson n "${n}" '.[$n].metadataStatus == "pending"' <<< "${CNTOOLS_PROPOSALS}" >/dev/null; then pending=$((pending+1)); fi
+  done
+  cntools_transaction_log QUERY "Proposal metadata verified=${loaded} of ${count} pending=${pending} seconds=$((SECONDS - started))"
+}
+
+# The catalog index (from 0) of proposal <id>.
+cntools_proposal_index_into() {
+  local pi_index=''
+  pi_index="$(jq -er --arg id "$2" 'map(.id) | index($id) | select(. != null)' <<< "${CNTOOLS_PROPOSALS}")" || return 1
+  printf -v "$1" '%s' "${pi_index}"
 }
 
 cntools_proposals_query() {
   CNTOOLS_PROPOSAL_GOV_STATE='' CNTOOLS_VOTING_STATS=() CNTOOLS_VOTING_PARAMETERS_SOURCE=''
   CNTOOLS_VOTING_PARAMETERS_CHECKED=N
-  if cntools_transaction_local_backend_ready && cntools_proposals_query_backend local; then cntools_proposals_koios_annotate; return 0; fi
+  if cntools_transaction_local_backend_ready && cntools_proposals_query_backend local; then return 0; fi
   if [[ "${CNTOOLS_KOIOS_ENABLED:-N}" == Y ]] && cntools_proposals_query_backend koios; then return 0; fi
   cntools_transaction_set_error 'Active governance proposals could not be collected. Check the local node or Koios and the log.'
   return 1
