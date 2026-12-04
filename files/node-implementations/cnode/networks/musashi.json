@@ -1,14 +1,14 @@
 {
-  "releaseTag": "rc-2026w44",
-  "version": "11.2.0.164",
+  "releaseTag": "rc-2026w49",
+  "version": "11.3.0.164",
   "artifacts": {
     "linux-x86_64": {
-      "url": "https://github.com/input-output-hk/ouroboros-leios/releases/download/rc-2026w44/cardano-node-leios-x86_64-linux.tar.gz",
-      "sha256": "e42e5b5e71650daea635378d9a012fe51e13f72a604137cf0625964332321c58"
+      "url": "https://github.com/input-output-hk/ouroboros-leios/releases/download/rc-2026w49/cardano-node-leios-x86_64-linux.tar.gz",
+      "sha256": "b1a3c3f320523fbe4a06863bf25f5618e9827f4950a61f799211e7710eacc43e"
     },
     "linux-aarch64": {
-      "url": "https://github.com/input-output-hk/ouroboros-leios/releases/download/rc-2026w44/cardano-node-leios-aarch64-linux.tar.gz",
-      "sha256": "3eeae3a5f79bbd8a825c7501d1f34dae36099258d771822f4cd662bd350d556c"
+      "url": "https://github.com/input-output-hk/ouroboros-leios/releases/download/rc-2026w49/cardano-node-leios-aarch64-linux.tar.gz",
+      "sha256": "b77c4bb2cca40284ca59199c0baf9f3b7afb1ff35037c6c78eff1c4f29e84475"
     }
   },
   "companions": {
