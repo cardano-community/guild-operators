@@ -115,51 +115,84 @@ cntools_pool_config_record_into() {
   printf -v "${output}" '%s' "${resolved_record}"
 }
 
+# Why the saved settings were not used, for the operator; set when
+# cntools_pool_config_load refuses them.
+CNTOOLS_POOL_CONFIG_ERROR=''
+# $1 is the reason; a "{}" in it becomes $2, shortened for display.
+cntools_pool_config_reject() {
+  local pcr_message="$1" pcr_value=''
+  if [[ "${pcr_message}" == *'{}'* ]]; then
+    cntools_pool_problem_value_into pcr_value "${2:-}"
+    pcr_message="${pcr_message%%'{}'*}${pcr_value}${pcr_message#*'{}'}"
+  fi
+  CNTOOLS_POOL_CONFIG_ERROR="${pcr_message}"
+  return 1
+}
+
 cntools_pool_config_load() {
   local filename='' file='' json='' record='' candidate='' owners='[]' reward='' pledge='' cost='' margin='' relays='' metadata='null' index=0 label=''
+  local relay='' problem='' text=''
+  CNTOOLS_POOL_CONFIG_ERROR=''
   cntools_pool_file_name_into filename config || return 1
   file="${CNTOOLS_POOL_DIRECTORIES[CNTOOLS_POOL_REG_INDEX]}/${filename}"
-  cntools_transaction_snapshot_into file "${file}" 1048576 pool-config-read || return 1
-  json="$(jq -ce 'select(type == "object")' "${file}")" || return 1
+  cntools_transaction_snapshot_into file "${file}" 1048576 pool-config-read || cntools_pool_config_reject "The saved settings file ${filename} cannot be read safely." || return 1
+  json="$(jq -ce 'select(type == "object")' "${file}" 2>/dev/null)" || cntools_pool_config_reject "The saved settings file ${filename} is not valid JSON." || return 1
   if [[ "$(jq -r '.schema // 0' <<< "${json}")" == 1 ]]; then
-    jq -e --arg pool "${CNTOOLS_POOL_REG_ID}" --arg network "${CNTOOLS_NETWORK}" '.poolId == $pool and .network == $network' <<< "${json}" >/dev/null || return 1
+    jq -e --arg pool "${CNTOOLS_POOL_REG_ID}" --arg network "${CNTOOLS_NETWORK}" '.poolId == $pool and .network == $network' <<< "${json}" >/dev/null ||
+      cntools_pool_config_reject 'The saved settings belong to another pool or network.' || return 1
     pledge="$(jq -r .pledgeLovelace <<< "${json}")"; cost="$(jq -r .costLovelace <<< "${json}")"; margin="$(jq -r .margin <<< "${json}")"
     while IFS= read -r record; do
-      cntools_pool_config_record_into candidate "${record}" || return 1
+      cntools_pool_config_record_into candidate "${record}" ||
+        cntools_pool_config_reject 'Saved owner {} matches no wallet here, and its saved public key is not valid.' "$(jq -r '.label // .hash // "?"' <<< "${record}")" || return 1
       owners="$(jq -c --argjson record "${candidate}" '.+[$record]' <<< "${owners}")" || return 1
-    done < <(jq -c '.owners[]' <<< "${json}")
-    cntools_pool_config_record_into reward "$(jq -c .reward <<< "${json}")" || return 1
+    done < <(jq -c '.owners[]?' <<< "${json}")
+    cntools_pool_config_record_into reward "$(jq -c .reward <<< "${json}")" ||
+      cntools_pool_config_reject 'The saved reward account {} matches no wallet here, and its saved public key is not valid.' "$(jq -r '.reward.label // .reward.hash // "?"' <<< "${json}")" || return 1
     relays="$(jq -c .relays <<< "${json}")"; metadata="$(jq -c .metadata <<< "${json}")"
   else
     cntools_number_units_into pledge "$(jq -r .pledgeADA <<< "${json}")" 6 &&
       cntools_number_units_into cost "$(jq -r .costADA <<< "${json}")" 6 &&
-      cntools_pool_margin_into margin "$(jq -r .margin <<< "${json}")" || return 1
+      cntools_pool_margin_into margin "$(jq -r .margin <<< "${json}")" ||
+      cntools_pool_config_reject 'The saved pledge, fixed cost or margin is not a valid amount.' || return 1
     while IFS= read -r label; do
       candidate=''
       for index in "${!CNTOOLS_WALLET_NAMES[@]}"; do
-        [[ "${CNTOOLS_WALLET_NAMES[index]}" != "${label}" ]] || { cntools_pool_wallet_stake_record_cached_into candidate "${index}" || return 1; break; }
+        [[ "${CNTOOLS_WALLET_NAMES[index]}" != "${label}" ]] || { cntools_pool_wallet_stake_record_cached_into candidate "${index}" || candidate=''; break; }
       done
-      [[ -n "${candidate}" ]] || return 1
+      [[ -n "${candidate}" ]] || cntools_pool_config_reject 'Saved owner wallet {} is not here, or its stake public key cannot be read.' "${label}" || return 1
       owners="$(jq -c --argjson record "${candidate}" '.+[$record]' <<< "${owners}")"
     done < <(jq -r 'if .owners then .owners[].wallet_name else .pledgeWallet end' <<< "${json}")
     label="$(jq -r '.rewardWallet // .pledgeWallet // .owners[0].wallet_name' <<< "${json}")"
     for index in "${!CNTOOLS_WALLET_NAMES[@]}"; do
-      [[ "${CNTOOLS_WALLET_NAMES[index]}" != "${label}" ]] || { cntools_pool_wallet_stake_record_cached_into reward "${index}" || return 1; break; }
+      [[ "${CNTOOLS_WALLET_NAMES[index]}" != "${label}" ]] || { cntools_pool_wallet_stake_record_cached_into reward "${index}" || reward=''; break; }
     done
-    [[ -n "${reward}" ]] || return 1
+    [[ -n "${reward}" ]] || cntools_pool_config_reject 'Saved reward wallet {} is not here, or its stake public key cannot be read.' "${label}" || return 1
     relays="$(jq -c '(.relays // []) | map(if .type == "DNS_A" then {type:"dns",dns:.address,port:(.port|tonumber)}
       elif .type == "DNS_SRV" then {type:"srv",dns:.address}
       elif .type == "IPv4" then {type:"ip",ipv4:.address,ipv6:"",port:(.port|tonumber)}
-      elif .type == "IPv6" then {type:"ip",ipv4:"",ipv6:.address,port:(.port|tonumber)} else . end)' <<< "${json}")" || return 1
+      elif .type == "IPv6" then {type:"ip",ipv4:"",ipv6:.address,port:(.port|tonumber)} else . end)' <<< "${json}" 2>/dev/null)" ||
+      cntools_pool_config_reject 'The saved relays cannot be read.' || return 1
     # A legacy draft has only json_url. Keep the current (registered) metadata
     # unless the draft names another URL whose local poolmeta.json hashes.
     metadata="${CNTOOLS_POOL_REG_METADATA:-null}"
     cntools_pool_config_legacy_metadata_into metadata "$(jq -r '.json_url // empty' <<< "${json}")" || return 1
   fi
-  cntools_pool_parameter_uint "${pledge}" && cntools_pool_parameter_uint "${cost}" && cntools_pool_margin_number "${margin}" >/dev/null &&
-    cntools_pool_metadata_valid "${metadata}" || return 1
-  cntools_pool_relays_normalize_into relays "${relays}" || return 1
-  jq -e 'length > 0 and (map(.hash)|unique|length) == length' <<< "${owners}" >/dev/null || return 1
+  cntools_pool_parameter_uint "${pledge}" && cntools_pool_parameter_uint "${cost}" && cntools_pool_margin_number "${margin}" >/dev/null ||
+    cntools_pool_config_reject 'The saved pledge, fixed cost or margin is not a valid amount.' || return 1
+  cntools_pool_metadata_problem_into problem "${metadata}"
+  [[ -z "${problem}" ]] || cntools_pool_config_reject "Saved metadata: ${problem}." || return 1
+  jq -e 'type == "array"' <<< "${relays}" >/dev/null 2>&1 || cntools_pool_config_reject 'The saved relays cannot be read.' || return 1
+  index=0
+  while IFS= read -r relay; do
+    index=$((index+1))
+    cntools_pool_relay_problem_into problem "${relay}"
+    [[ -n "${problem}" ]] || continue
+    cntools_pool_relay_text_into text "${relay}"
+    cntools_pool_config_reject "Saved relay ${index} (${text}): ${problem}." || return 1
+  done < <(jq -c '.[]' <<< "${relays}")
+  cntools_pool_relays_normalize_into relays "${relays}" || cntools_pool_config_reject 'The saved relays cannot be read.' || return 1
+  jq -e 'length > 0' <<< "${owners}" >/dev/null || cntools_pool_config_reject 'The saved settings have no owners.' || return 1
+  jq -e '(map(.hash)|unique|length) == length' <<< "${owners}" >/dev/null || cntools_pool_config_reject 'The saved settings list an owner twice.' || return 1
   cntools_uint_greater_equal "${cost}" "${CNTOOLS_POOL_REG_MIN_COST}" || cost="${CNTOOLS_POOL_REG_MIN_COST}"
   CNTOOLS_POOL_REG_PLEDGE="${pledge}"; CNTOOLS_POOL_REG_COST="${cost}"; CNTOOLS_POOL_REG_MARGIN="${margin}"
   CNTOOLS_POOL_REG_OWNERS="${owners}"; CNTOOLS_POOL_REG_RELAYS="${relays}"; CNTOOLS_POOL_REG_METADATA="${metadata}"

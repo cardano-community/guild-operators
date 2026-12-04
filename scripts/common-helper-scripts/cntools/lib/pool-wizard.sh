@@ -61,9 +61,9 @@ cntools_pool_wizard_saved_apply() {
   local before=''
   before="$(cntools_pool_registration_signature)"
   if ! cntools_pool_config_load; then
-    cntools_transaction_log WARN "Saved pool draft rejected pool=${CNTOOLS_POOL_REG_NAME}; current defaults retained"
+    cntools_transaction_log WARN "Saved pool draft rejected pool=${CNTOOLS_POOL_REG_NAME}: ${CNTOOLS_POOL_CONFIG_ERROR:-no reason}; current settings kept"
     # The settings screen follows and repeats this warning.
-    cntools_ui_render_status warn 'Saved settings could not be fully validated or resolved. Current defaults were retained; edit the settings manually.'
+    cntools_ui_render_status warn "Saved settings not used: ${CNTOOLS_POOL_CONFIG_ERROR:-they could not be validated or resolved.} The current settings were kept; edit them here instead."
     return 0
   fi
   if [[ "$(cntools_pool_registration_signature)" == "${before}" ]]; then

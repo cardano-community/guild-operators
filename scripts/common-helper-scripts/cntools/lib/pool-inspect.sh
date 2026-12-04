@@ -69,6 +69,22 @@ cntools_pool_inspect_local() {
   fi
 }
 
+# db-sync 13.8.0.0 and dijkstra-0-0 store relay IP addresses in quotes, so
+# Koios returns "\"1.2.3.4\"" (IntersectMBO/cardano-db-sync#2182). The
+# certificate holds the plain address, so the quotes are removed here, for
+# Pool Show and for Modify alike.
+cntools_pool_inspect_koios_relays_unquote() {
+  local kru_output="$1" kru_record="${!1}" kru_clean=''
+  kru_clean="$(jq -c 'if (.relays | type) == "array" then .relays |= map(
+      if type == "object" then with_entries(
+        if (.key == "ipv4" or .key == "ipv6") and (.value | type == "string" and test("^\"[^\"]*\"$")) then .value |= .[1:-1] else . end)
+      else . end) else . end' <<< "${kru_record}")" || return 1
+  if [[ "${kru_clean}" != "${kru_record}" ]]; then
+    cntools_transaction_log WARN "Koios returned quoted relay IP addresses pool=$2; quotes removed (db-sync #2182)"
+    printf -v "${kru_output}" '%s' "${kru_clean}"
+  fi
+}
+
 cntools_pool_inspect_koios_parse() {
   local file="$1" index=0 record="" count=0 ids=""
   shift
@@ -97,6 +113,7 @@ cntools_pool_inspect_koios_parse() {
   done
   for index in "$@"; do
     record="$(jq -c --arg id "${CNTOOLS_POOL_IDS[index]}" '[.[] | select(.pool_id_bech32 == $id)] | .[0] // {}' "${file}")" || return 1
+    cntools_pool_inspect_koios_relays_unquote record "${CNTOOLS_POOL_IDS[index]}" || return 1
     CNTOOLS_POOL_CHAIN_SOURCE[index]='Koios API'
     if [[ "${record}" == '{}' ]]; then
       CNTOOLS_POOL_CHAIN_STATUS[index]='Not indexed'; continue

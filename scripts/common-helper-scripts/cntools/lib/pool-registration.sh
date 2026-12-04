@@ -202,19 +202,16 @@ cntools_pool_registration_collect() {
 
 cntools_pool_registration_certificate_create() {
   if [[ "${CNTOOLS_WALLET_REGISTER_OPERATION}" == pool-retire ]]; then cntools_pool_retirement_certificate_create; return $?; fi
-  local certificate='' response='' errors='' owner='' relay='' type='' status=0
+  local certificate='' response='' errors='' owner='' relay='' type='' problems='' status=0
   local -a args=(--cold-verification-key-file "${CNTOOLS_POOL_REG_COLD_VKEY}" --vrf-verification-key-file "${CNTOOLS_POOL_REG_VRF_VKEY}"
     --pool-pledge "${CNTOOLS_POOL_REG_PLEDGE}" --pool-cost "${CNTOOLS_POOL_REG_COST}" --pool-margin "${CNTOOLS_POOL_REG_MARGIN}"
     --pool-reward-account-verification-key-file "${CNTOOLS_POOL_REG_REWARD_VKEY}") network=()
-  cntools_pool_relays_normalize_into CNTOOLS_POOL_REG_RELAYS "${CNTOOLS_POOL_REG_RELAYS}" || {
-    cntools_wallet_register_set_error 'Pool relays are invalid. Review their DNS names, IP addresses and ports.'; return 1;
-  }
-  cntools_pool_parameters_json >/dev/null || {
-    if ! cntools_pool_margin_meets_minimum "${CNTOOLS_POOL_REG_MARGIN}" "${CNTOOLS_POOL_REG_MIN_MARGIN}"; then
-      cntools_wallet_register_set_error "The margin is below this network's minimum of $(cntools_pool_margin_percent "${CNTOOLS_POOL_REG_MIN_MARGIN}") %. Raise it before building."; return 1
-    fi
-    cntools_wallet_register_set_error 'Complete valid pool settings and public owner/reward keys before building.'; return 1;
-  }
+  # Name every setting that blocks the certificate, as Done does.
+  if ! cntools_pool_relays_normalize_into CNTOOLS_POOL_REG_RELAYS "${CNTOOLS_POOL_REG_RELAYS}" || ! cntools_pool_parameters_json >/dev/null; then
+    problems="$(cntools_pool_parameters_problems)" || problems=''
+    problems="${problems//$'\n'/ }"
+    cntools_wallet_register_set_error "${problems:-Complete valid pool settings and public owner/reward keys before building.}"; return 1
+  fi
   cntools_pool_registration_era_select || return 1
   [[ -z "${CNTOOLS_POOL_REG_BLS_SKEY}" ]] || args+=(--bls-signing-key-file "${CNTOOLS_POOL_REG_BLS_SKEY}")
   while IFS= read -r owner; do args+=(--pool-owner-stake-verification-key-file "${owner}"); done < <(jq -r '.[].vkey' <<< "${CNTOOLS_POOL_REG_OWNERS}")
