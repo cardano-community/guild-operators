@@ -85,7 +85,11 @@ for cli in 11.3.1.0 11.5.0.0 11.2.3.0 ""; do
 done
 
 # --- CNTools maps both networks everywhere it maps a network ---------------------
+# The transaction helpers read CNTools's one table of networks.
+eval "$(grep -E '^CNTOOLS_TRANSACTION_NETWORKS=' "${ROOT_DIR}/scripts/common-helper-scripts/cntools/lib/transaction.sh")"
+[[ -n "${CNTOOLS_TRANSACTION_NETWORKS:-}" ]] || fail "CNTools no longer defines CNTOOLS_TRANSACTION_NETWORKS"
 for spec in \
+  lib/transaction.sh:cntools_transaction_network_magic \
   lib/transaction.sh:cntools_transaction_network_arguments_into \
   lib/wallet-address.sh:cntools_wallet_address_network_arguments \
   lib/wallet-query-transport.sh:cntools_wallet_query_network_arguments \
@@ -104,6 +108,7 @@ for spec in dijkstra:6:86400 musashi:164:21600; do
   arguments=()
   cntools_transaction_network_arguments_into arguments "${network}" || fail "${network} has no transaction magic"
   assert_eq "${arguments[*]}" "--testnet-magic ${magic}" "${network} transaction magic"
+  assert_eq "$(cntools_transaction_network_magic "${network}")" "${magic}" "${network} transaction package magic"
   cntools_wallet_address_network_arguments || fail "${network} has no address magic"
   assert_eq "${CNTOOLS_WALLET_ADDRESS_NETWORK_ARGS[*]}" "--testnet-magic ${magic}" "${network} address magic"
   cntools_wallet_query_network_arguments || fail "${network} has no query magic"
