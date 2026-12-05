@@ -1,9 +1,9 @@
 {
   "committee": {
     "members": {
-      "keyHash-05af229dbbca7476e58911b5d261c4a8893e278a3da4c113cf36d596": 293,
-      "keyHash-58104d23f4d80b24a6e0b90d365b1d118ce874e5a8cee71b1b7ceade": 293,
-      "keyHash-db06f928b6ab05a2195e92dbec341fe85a9414b87b7564b7127ba0df": 293
+      "keyHash-21c0c48654312224293490b698db19726ffdd26802ae11018ba4a49b": 293,
+      "keyHash-c8ad2efdde0c1e2895c1bfa854a115ecacf853486e63495696e2e7bc": 293,
+      "keyHash-ffd2e7c70062c071eac91469facf1736e522633da4507a6b8f3dded8": 293
     },
     "threshold": {
       "denominator": 3,
@@ -17,7 +17,7 @@
       "dataHash": "2a61e2f4b63442978140c77a70daab3961b22b12b63b13949a390c097214d1c5",
       "url": "ipfs://bafkreiazhhawe7sjwuthcfgl3mmv2swec7sukvclu3oli7qdyz4uhhuvmy"
     },
-    "script": "e3172285605e502bde008a7efe2b2eec516958b7bae911947a5c9373"
+    "script": "fa24fb305126805cf2164c161d852a0e7330cf988f1fe558cf7d4a64"
   },
   "dRepActivity": 20,
   "dRepDeposit": 500000000,
