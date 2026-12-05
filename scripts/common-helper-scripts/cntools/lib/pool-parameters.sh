@@ -167,33 +167,96 @@ cntools_pool_relay_private_into() {
   printf -v "${prp_output}" '%s' "${prp_note}"
 }
 
-cntools_pool_relay_valid() {
-  local json="$1" kind='' dns='' ip='' canonical='' LC_ALL=C
-  jq -e 'type == "object" and
-    (if .type == "dns" then keys == ["dns","port","type"] and (.dns|type == "string")
-     elif .type == "srv" then keys == ["dns","type"] and (.dns|type == "string")
-     elif .type == "ip" then keys == ["ipv4","ipv6","port","type"] and (.ipv4|type == "string") and (.ipv6|type == "string")
-     else false end) and (.type == "srv" or (.port|type == "number" and . >= 1 and . <= 65535 and floor == .))' <<< "${json}" >/dev/null || return 1
-  kind="$(jq -r .type <<< "${json}")"
-  if [[ "${kind}" == dns || "${kind}" == srv ]]; then
-    dns="$(jq -r .dns <<< "${json}")"
-    cntools_pool_relay_dns_valid "${dns}" "${kind}" || return 1
+# One line per relay: "relay.example.com:3001", "1.2.3.4 / ::1:3001", "srv · SRV".
+CNTOOLS_POOL_RELAY_TEXT_JQ='(if .type == "ip" then [.ipv4,.ipv6]|map(select(length>0))|join(" / ") else .dns end) +
+  (if .port != null then ":"+(.port|tostring) else " · SRV" end)'
+
+# One relay as text, also for a record that is not a relay CNTools can read.
+cntools_pool_relay_text_into() {
+  local rti_output="$1" rti_text=''
+  rti_text="$(jq -r "try (${CNTOOLS_POOL_RELAY_TEXT_JQ} | gsub(\"[[:cntrl:]]\"; \" \")) catch \"an unreadable relay\"" <<< "$2" 2>/dev/null)" ||
+    rti_text='an unreadable relay'
+  printf -v "${rti_output}" '%s' "${rti_text}"
+}
+
+# A value from a setting, safe to quote in a message: control characters
+# become spaces and a long value is shortened.
+cntools_pool_problem_value_into() {
+  local ppv_output="$1" ppv_value="${2//[[:cntrl:]]/ }"
+  (( ${#ppv_value} <= 64 )) || ppv_value="${ppv_value:0:63}…"
+  printf -v "${ppv_output}" '%s' "${ppv_value}"
+}
+
+# Why a relay cannot go into a registration, in words for the operator; empty
+# when it can. cntools_pool_relay_valid and the settings review both use it.
+cntools_pool_relay_problem_into() {
+  local rpi_output="$1" rpi_json="$2" rpi_kind='' rpi_value='' rpi_ipv4='' rpi_ipv6='' rpi_canonical='' rpi_reason='' LC_ALL=C
+  rpi_kind="$(jq -r 'if type == "object" and (.type == "dns" or .type == "srv" or .type == "ip") then .type else "" end' <<< "${rpi_json}" 2>/dev/null)" || rpi_kind=''
+  if [[ -z "${rpi_kind}" ]]; then
+    rpi_reason='it is not a DNS, SRV or IP relay'
+  elif ! jq -e 'if .type == "dns" then keys == ["dns","port","type"] and (.dns|type == "string")
+      elif .type == "srv" then keys == ["dns","type"] and (.dns|type == "string")
+      else keys == ["ipv4","ipv6","port","type"] and (.ipv4|type == "string") and (.ipv6|type == "string") end' <<< "${rpi_json}" >/dev/null 2>&1; then
+    rpi_reason='its record is incomplete'
+  elif [[ "${rpi_kind}" != srv ]] && ! jq -e '.port|type == "number" and . >= 1 and . <= 65535 and floor == .' <<< "${rpi_json}" >/dev/null 2>&1; then
+    rpi_reason='the port must be a whole number from 1 to 65,535'
+  elif [[ "${rpi_kind}" == ip ]]; then
+    rpi_ipv4="$(jq -r .ipv4 <<< "${rpi_json}")"; rpi_ipv6="$(jq -r .ipv6 <<< "${rpi_json}")"
+    if [[ -z "${rpi_ipv4}" && -z "${rpi_ipv6}" ]]; then
+      rpi_reason='it has no IP address'
+    elif [[ -n "${rpi_ipv4}" ]] && ! cntools_pool_relay_ipv4_valid "${rpi_ipv4}"; then
+      cntools_pool_problem_value_into rpi_value "${rpi_ipv4}"
+      if [[ "${rpi_ipv4}" == *\"* ]]; then rpi_reason="the IPv4 address ${rpi_value} contains quote marks"
+      else rpi_reason="the IPv4 address ${rpi_value} is not valid"; fi
+    elif [[ -n "${rpi_ipv6}" ]] && ! cntools_pool_ipv6_into rpi_canonical "${rpi_ipv6}"; then
+      cntools_pool_problem_value_into rpi_value "${rpi_ipv6}"
+      if [[ "${rpi_ipv6}" == *\"* ]]; then rpi_reason="the IPv6 address ${rpi_value} contains quote marks"
+      else rpi_reason="the IPv6 address ${rpi_value} is not valid"; fi
+    fi
   else
-    ip="$(jq -r .ipv4 <<< "${json}")"
-    [[ -z "${ip}" ]] || cntools_pool_relay_ipv4_valid "${ip}" || return 1
-    ip="$(jq -r .ipv6 <<< "${json}")"
-    [[ -z "${ip}" ]] || cntools_pool_ipv6_into canonical "${ip}" || return 1
-    [[ -n "${ip}" || "$(jq -r .ipv4 <<< "${json}")" != '' ]] || return 1
+    rpi_value="$(jq -r .dns <<< "${rpi_json}")"
+    if ! cntools_pool_relay_dns_valid "${rpi_value}" "${rpi_kind}"; then
+      cntools_pool_problem_value_into rpi_value "${rpi_value}"
+      rpi_reason="the ${rpi_kind^^} name ${rpi_value:-(empty)} is not valid: use at most 64 characters of letters, digits, hyphens and dots"
+      [[ "${rpi_kind}" != srv ]] || rpi_reason+=' (underscores are allowed)'
+    fi
   fi
+  printf -v "${rpi_output}" '%s' "${rpi_reason}"
+}
+
+cntools_pool_relay_valid() {
+  local prv_problem=''
+  cntools_pool_relay_problem_into prv_problem "$1" && [[ -z "${prv_problem}" ]]
+}
+
+# Why pool metadata cannot go into a registration; empty when it can (none
+# at all is fine).
+cntools_pool_metadata_problem_into() {
+  local mpi_output="$1" mpi_json="$2" mpi_url='' mpi_reason='' LC_ALL=C
+  if [[ "${mpi_json}" != null ]]; then
+    if ! jq -e 'type == "object" and keys == ["hash","url"]' <<< "${mpi_json}" >/dev/null 2>&1; then
+      mpi_reason='the metadata record is incomplete'
+    elif ! jq -e '.url|type == "string" and length > 0' <<< "${mpi_json}" >/dev/null; then
+      mpi_reason='the metadata URL is missing'
+    elif ! jq -e '.hash|type == "string" and length > 0' <<< "${mpi_json}" >/dev/null; then
+      mpi_reason='the metadata hash is missing'
+    elif ! jq -e '.hash|test("^[0-9a-f]{64}$")' <<< "${mpi_json}" >/dev/null; then
+      mpi_reason='the metadata hash is not 64 lowercase hexadecimal characters'
+    else
+      mpi_url="$(jq -r .url <<< "${mpi_json}")"
+      if [[ ! "${mpi_url}" =~ ^https?://[^[:space:][:cntrl:]]+$ ]]; then
+        mpi_reason='the metadata URL must start with http:// or https:// and contain no spaces'
+      elif (( ${#mpi_url} > 128 )); then
+        mpi_reason="the metadata URL has ${#mpi_url} characters; at most 128 are allowed"
+      fi
+    fi
+  fi
+  printf -v "${mpi_output}" '%s' "${mpi_reason}"
 }
 
 cntools_pool_metadata_valid() {
-  local json="$1" url='' LC_ALL=C
-  [[ "${json}" != null ]] || return 0
-  jq -e 'type == "object" and keys == ["hash","url"] and
-    (.hash|type == "string" and test("^[0-9a-f]{64}$")) and (.url|type == "string")' <<< "${json}" >/dev/null || return 1
-  url="$(jq -r .url <<< "${json}")"
-  [[ "${url}" =~ ^https?://[^[:space:][:cntrl:]]+$ && ${#url} -le 128 ]]
+  local pmv_problem=''
+  cntools_pool_metadata_problem_into pmv_problem "$1" && [[ -z "${pmv_problem}" ]]
 }
 
 CNTOOLS_POOL_METADATA_MAX_BYTES=512
@@ -265,4 +328,63 @@ cntools_pool_parameters_json() {
     --argjson owners "${owners}" --argjson relays "${relays}" --argjson metadata "${CNTOOLS_POOL_REG_METADATA}" '
     {poolId:$pool,vrf:$vrf,pledge:($pledge|tonumber),cost:($cost|tonumber),margin:$margin,
      accountAddress:{credential:{keyHash:$reward},network:$network},owners:$owners,relays:$relays,metadata:$metadata}'
+}
+
+# Every reason the pool settings cannot be registered, one line each, naming
+# the setting and how to fix it. It prints nothing exactly when
+# cntools_pool_parameters_json accepts the settings, so keep the two in step.
+cntools_pool_parameters_problems() {
+  local ppp_value='' ppp_minimum='' ppp_label='' ppp_relay='' ppp_text='' ppp_reason='' ppp_index=0
+  cntools_pool_parameter_uint "${CNTOOLS_POOL_REG_PLEDGE}" ||
+    printf '%s\n' 'Pledge: not a valid ADA amount. Choose Pledge to enter it again.'
+  if ! cntools_pool_parameter_uint "${CNTOOLS_POOL_REG_COST}"; then
+    printf '%s\n' 'Fixed cost: not a valid ADA amount. Choose Fixed cost to enter it again.'
+  elif ! cntools_uint_greater_equal "${CNTOOLS_POOL_REG_COST}" "${CNTOOLS_POOL_REG_MIN_COST}"; then
+    printf "Fixed cost: %s is below this network's minimum of %s. Choose Fixed cost to raise it.\n" \
+      "$(cntools_number_format_lovelace "${CNTOOLS_POOL_REG_COST}")" "$(cntools_number_format_lovelace "${CNTOOLS_POOL_REG_MIN_COST}")"
+  fi
+  if ! cntools_pool_margin_number "${CNTOOLS_POOL_REG_MARGIN}" >/dev/null 2>&1; then
+    printf '%s\n' 'Margin: not a valid percentage. Choose Margin to enter it again.'
+  elif ! cntools_pool_margin_meets_minimum "${CNTOOLS_POOL_REG_MARGIN}" "${CNTOOLS_POOL_REG_MIN_MARGIN:-0}"; then
+    ppp_value="$(cntools_pool_margin_percent "${CNTOOLS_POOL_REG_MARGIN}")" || ppp_value='?'
+    ppp_minimum="$(cntools_pool_margin_percent "${CNTOOLS_POOL_REG_MIN_MARGIN:-0}")" || ppp_minimum='?'
+    printf "Margin: %s %% is below this network's minimum of %s %%. Choose Margin to raise it.\n" "${ppp_value}" "${ppp_minimum}"
+  fi
+  if [[ -z "${CNTOOLS_POOL_REG_REWARD_HASH}" ]]; then
+    printf '%s\n' 'Reward account: none selected. Choose Reward account.'
+  elif [[ ! "${CNTOOLS_POOL_REG_REWARD_HASH}" =~ ^[0-9a-f]{56}$ ]]; then
+    printf '%s\n' 'Reward account: not a valid stake key hash. Choose Reward account to select it again.'
+  elif [[ -z "${CNTOOLS_POOL_REG_REWARD_VKEY}" ]]; then
+    ppp_label="${CNTOOLS_POOL_REG_REWARD_LABEL}"
+    [[ -n "${ppp_label}" && "${ppp_label}" != "${CNTOOLS_POOL_REG_REWARD_HASH}" ]] || ppp_label="Unknown account · ${CNTOOLS_POOL_REG_REWARD_HASH}"
+    printf 'Reward account (%s): its public key is not here. Choose Reward account to select its wallet or stake public key.\n' "${ppp_label}"
+  fi
+  jq -r '
+    def owner_name: if (.label // "") == "" or .label == .hash then "Unknown owner · " + (.hash | tostring) else .label end;
+    if type != "array" then "Owners: the owner list cannot be read. Choose Owners and add them again."
+    elif length == 0 then "Owners: none selected. Choose Owners, then Add owner."
+    else
+      (if (map(if type == "object" then .hash else null end) | unique | length) != length
+       then "Owners: an owner is listed twice. Choose Owners and remove the extra entry." else empty end),
+      (to_entries[] | (.key + 1 | tostring) as $number | .value |
+        if type != "object" then "Owner \($number): the record cannot be read. Choose Owners and remove it."
+        elif (.hash | type == "string" and test("^[0-9a-f]{56}$")) | not then "Owner \($number): not a valid stake key hash. Choose Owners and remove it."
+        elif (.vkey | type == "string" and length > 0) | not then
+          "Owner \($number) (\(owner_name)): its public key is not here. Choose Owners, select it and Supply public key, or remove it."
+        else empty end)
+    end' <<< "${CNTOOLS_POOL_REG_OWNERS}" 2>/dev/null ||
+    printf '%s\n' 'Owners: the owner list cannot be read. Choose Owners and add them again.'
+  cntools_pool_metadata_problem_into ppp_reason "${CNTOOLS_POOL_REG_METADATA}"
+  [[ -z "${ppp_reason}" ]] || printf 'Metadata: %s. Choose Metadata to enter it again.\n' "${ppp_reason}"
+  if ! jq -e 'type == "array"' <<< "${CNTOOLS_POOL_REG_RELAYS}" >/dev/null 2>&1; then
+    printf '%s\n' 'Relays: the relay list cannot be read. Choose Relays and add them again.'
+  else
+    while IFS= read -r ppp_relay; do
+      ppp_index=$((ppp_index+1))
+      cntools_pool_relay_problem_into ppp_reason "${ppp_relay}"
+      [[ -n "${ppp_reason}" ]] || continue
+      cntools_pool_relay_text_into ppp_text "${ppp_relay}"
+      printf 'Relay %s (%s): %s. Choose Relays, remove it and add it again.\n' "${ppp_index}" "${ppp_text}" "${ppp_reason}"
+    done < <(jq -c '.[]' <<< "${CNTOOLS_POOL_REG_RELAYS}")
+  fi
 }

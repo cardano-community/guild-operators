@@ -283,7 +283,7 @@ cntools_transaction_package_prepare_hardware_into() {
   ' "${package_file}" > "${staged_file}" || return 1
   cntools_transaction_package_structure_valid "${staged_file}" || {
     cntools_transaction_set_error \
-      "The hardware-prepared transaction package failed validation."
+      "The hardware-prepared transaction package failed validation. Rejected: ${CNTOOLS_TRANSACTION_PACKAGE_PROBLEMS:-unknown}."
     return 1
   }
   cntools_transaction_package_load "${staged_file}" || {

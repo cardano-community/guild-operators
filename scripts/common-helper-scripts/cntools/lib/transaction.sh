@@ -4,6 +4,12 @@
 
 CNTOOLS_TRANSACTION_SCHEMA="org.cardano-community.cntools.transaction"
 CNTOOLS_TRANSACTION_SCHEMA_VERSION=1
+# Every network CNTools builds transactions for, with the magic a package
+# records (null for mainnet). The CLI network arguments, the package
+# validator and the package picker all read this table.
+CNTOOLS_TRANSACTION_NETWORKS='{"mainnet":null,"guild":141,"preprod":1,"preview":2,"dijkstra":6,"musashi":164}'
+# Why the last package check failed: the parts it rejected, comma-separated.
+CNTOOLS_TRANSACTION_PACKAGE_PROBLEMS=''
 CNTOOLS_TRANSACTION_MAX_BODY_BYTES=4194304
 CNTOOLS_TRANSACTION_MAX_WITNESS_BYTES=524288
 CNTOOLS_TRANSACTION_MAX_PACKAGE_BYTES=16777216
@@ -810,28 +816,18 @@ cntools_transaction_network_arguments_into() {
 
   [[ "${_cntools_output_name}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 2
   local -n _cntools_output_ref="${_cntools_output_name}"
+  local _cntools_magic=""
   _cntools_output_ref=()
-  case "${_cntools_network}" in
-    mainnet) _cntools_output_ref=(--mainnet) ;;
-    guild) _cntools_output_ref=(--testnet-magic 141) ;;
-    preprod) _cntools_output_ref=(--testnet-magic 1) ;;
-    preview) _cntools_output_ref=(--testnet-magic 2) ;;
-    dijkstra) _cntools_output_ref=(--testnet-magic 6) ;;
-    musashi) _cntools_output_ref=(--testnet-magic 164) ;;
-    *) return 1 ;;
-  esac
+  _cntools_magic="$(cntools_transaction_network_magic "${_cntools_network}")" || return 1
+  if [[ "${_cntools_magic}" == null ]]; then _cntools_output_ref=(--mainnet)
+  else _cntools_output_ref=(--testnet-magic "${_cntools_magic}"); fi
 }
 
+# The magic a package records for a network: a number, or null for mainnet.
 cntools_transaction_network_magic() {
-  case "${1:-${CNTOOLS_NETWORK:-}}" in
-    mainnet) printf 'null\n' ;;
-    guild) printf '141\n' ;;
-    preprod) printf '1\n' ;;
-    preview) printf '2\n' ;;
-    dijkstra) printf '6\n' ;;
-    musashi) printf '164\n' ;;
-    *) return 1 ;;
-  esac
+  [[ -n "${1:-${CNTOOLS_NETWORK:-}}" ]] || return 1
+  jq -nr --argjson networks "${CNTOOLS_TRANSACTION_NETWORKS}" --arg name "${1:-${CNTOOLS_NETWORK:-}}" \
+    'if $networks | has($name) then $networks[$name] | tostring else error("unknown network") end' 2>/dev/null
 }
 
 cntools_transaction_envelope_kind_into() {
@@ -2046,16 +2042,23 @@ cntools_transaction_package_body_matches_metadata() {
   }
 }
 
+# Checks a package's structure. On failure, CNTOOLS_TRANSACTION_PACKAGE_PROBLEMS
+# names the parts that were rejected ("network dijkstra", "signing").
 cntools_transaction_package_structure_valid() {
   local package_file="${1:-}"
   local allow_pending_assembly="${2:-N}"
+  local problems=""
 
   case "${allow_pending_assembly}" in Y|N) ;; *) return 2 ;; esac
+  CNTOOLS_TRANSACTION_PACKAGE_PROBLEMS=""
 
   cntools_transaction_file_safe \
-    "${package_file}" "${CNTOOLS_TRANSACTION_MAX_PACKAGE_BYTES}" || return 1
-  jq -e --arg schema "${CNTOOLS_TRANSACTION_SCHEMA}" \
+    "${package_file}" "${CNTOOLS_TRANSACTION_MAX_PACKAGE_BYTES}" || {
+    CNTOOLS_TRANSACTION_PACKAGE_PROBLEMS="file missing, unreadable, oversized or unsafe"; return 1;
+  }
+  problems="$(jq -rs --arg schema "${CNTOOLS_TRANSACTION_SCHEMA}" \
     --argjson schema_version "${CNTOOLS_TRANSACTION_SCHEMA_VERSION}" \
+    --argjson networks "${CNTOOLS_TRANSACTION_NETWORKS}" \
     --argjson allow_pending_assembly \
       "$([[ "${allow_pending_assembly}" == "Y" ]] && printf true || printf false)" '
     def clean($maximum):
@@ -2082,28 +2085,31 @@ cntools_transaction_package_structure_valid() {
          (.type | test("^(TxBody|Tx)[[:space:]]+.+Era$"))
        elif $kind == "witness" then (.type | test("^TxWitness[[:space:]]+.+Era$"))
        else (.type | test("^Tx[[:space:]]+.+Era$")) end);
-    type == "object" and
-    keys == ["createdAt", "intent", "network", "schema", "schemaVersion",
-             "signedTransaction", "signing", "transaction", "validity"] and
-    .schema == $schema and .schemaVersion == $schema_version and
-    (.createdAt | clean(40)) and
-    (.network | type == "object" and keys == ["magic", "name"] and
-      ((.name == "mainnet" and .magic == null) or
-       (.name == "guild" and .magic == 141) or
-       (.name == "preprod" and .magic == 1) or
-       (.name == "preview" and .magic == 2))) and
-    (.intent | type == "object" and keys == ["description", "kind", "summary"] and
+    # A check passes only with exactly one true; one that fails, gives no
+    # answer or cannot be evaluated names its part.
+    def check($part; condition):
+      if [try condition catch false] == [true] then empty else $part end;
+    if length != 1 then "not a single JSON document" else .[0] |
+    if type != "object" then "not a JSON object" else
+    check("fields"; keys == ["createdAt", "intent", "network", "schema", "schemaVersion",
+             "signedTransaction", "signing", "transaction", "validity"]),
+    check("schema"; .schema == $schema and .schemaVersion == $schema_version),
+    check("createdAt"; .createdAt | clean(40)),
+    check("network " + (try (.network.name | tostring | gsub("[[:cntrl:]]"; " ") | .[0:40]) catch "?");
+      .network | type == "object" and keys == ["magic", "name"] and
+      (.name | type == "string" and IN($networks | keys[])) and .magic == $networks[.name]),
+    check("intent"; .intent | type == "object" and keys == ["description", "kind", "summary"] and
       (.kind | clean(80)) and
       (.description | type == "string" and length <= 240 and
         (test("[\u0000-\u001f\u007f]") | not)) and
-      (.summary | type == "object" and safe_summary)) and
-    (.validity | type == "object" and keys == ["invalidBefore", "invalidHereafter"] and
-      all(.[]; . == null or (type == "number" and floor == . and . >= 0))) and
-    (.transaction | type == "object" and
+      (.summary | type == "object" and safe_summary)),
+    check("validity"; .validity | type == "object" and keys == ["invalidBefore", "invalidHereafter"] and
+      all(.[]; . == null or (type == "number" and floor == . and . >= 0))),
+    check("transaction"; .transaction | type == "object" and
       keys == ["body", "hardwarePrepared", "id"] and
       (.id | hex(64)) and (.hardwarePrepared | type == "boolean") and
-      (.body | envelope("body"))) and
-    (.signing | . as $signing |
+      (.body | envelope("body"))),
+    check("signing"; .signing | . as $signing |
       type == "object" and
       keys == ["assurance", "changeKeys", "nativeScripts", "required", "witnesses"] and
       ($signing.assurance == "exact" or $signing.assurance == "manual") and
@@ -2174,17 +2180,22 @@ cntools_transaction_package_structure_valid() {
         any($signing.required[];
           .keyId == $witness.keyId and
           (.preferredKind == "either" or
-           .preferredKind == $witness.kind))))) and
+           .preferredKind == $witness.kind))))),
     # Keep this binding inside its own parentheses: from jq 1.8 on, a binding
-    # takes the whole operator expression before it, so without them
-    # "... and (count) as $missing" would bind the result of every check above.
-    ((([.signing.required[].keyId] - [.signing.witnesses[].keyId]) | length) as $missing |
+    # takes the whole operator expression before it.
+    check("signed transaction"; ((([.signing.required[].keyId] - [.signing.witnesses[].keyId]) | length) as $missing |
       (.signedTransaction == null or (.signedTransaction | envelope("signed"))) and
       (if .signedTransaction == null then
          $missing > 0 or $allow_pending_assembly
        else $missing == 0
-       end))
-  ' "${package_file}" >/dev/null 2>&1
+       end)))
+    end end
+  ' "${package_file}" 2>/dev/null)" || problems="${problems:-not valid JSON}"
+  [[ -n "${problems}" ]] || return 0
+  CNTOOLS_TRANSACTION_PACKAGE_PROBLEMS="${problems//$'\n'/, }"
+  ! declare -F cntools_transaction_log >/dev/null 2>&1 ||
+    cntools_transaction_log ERROR "Transaction package check failed file=${package_file##*/} parts=${CNTOOLS_TRANSACTION_PACKAGE_PROBLEMS}"
+  return 1
 }
 
 cntools_transaction_package_hardware_groups_valid() {
@@ -2409,7 +2420,7 @@ cntools_transaction_package_load() {
   if ! cntools_transaction_package_structure_valid \
       "${package_file}" "${allow_pending_assembly}"; then
     cntools_transaction_set_error \
-      "The selected file is not a valid CNTools transaction package."
+      "The selected file is not a valid CNTools transaction package. Rejected: ${CNTOOLS_TRANSACTION_PACKAGE_PROBLEMS:-unknown}."
     return 1
   fi
   cntools_transaction_package_credentials_valid \
@@ -2634,7 +2645,7 @@ cntools_transaction_package_create_staged_into() {
     ' > "${_cntools_staged_file}" || return 1
   cntools_transaction_package_structure_valid \
     "${_cntools_staged_file}" Y || {
-    cntools_transaction_set_error "The generated transaction package failed validation."
+    cntools_transaction_set_error "The generated transaction package failed validation. Rejected: ${CNTOOLS_TRANSACTION_PACKAGE_PROBLEMS:-unknown}."
     return 1
   }
   _cntools_witness_count="$(cntools_transaction_plan_witness_count)" || return 1
@@ -2651,8 +2662,9 @@ cntools_transaction_package_create_staged_into() {
     _cntools_staged_file="${_cntools_complete_file}"
   fi
   cntools_transaction_package_load "${_cntools_staged_file}" || {
+    # Keep the load check's reason; it says what was rejected.
     cntools_transaction_set_error \
-      "The generated transaction package failed final semantic validation."
+      "The generated transaction package failed final semantic validation.${CNTOOLS_TRANSACTION_ERROR:+ ${CNTOOLS_TRANSACTION_ERROR}}"
     return 1
   }
   _cntools_output_ref="${_cntools_staged_file}"
