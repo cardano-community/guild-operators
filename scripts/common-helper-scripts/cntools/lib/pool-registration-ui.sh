@@ -47,16 +47,16 @@ cntools_pool_registration_initial_label() {
     '($labels[$hash] // "") as $known | if $known == "" or $known == $hash then "Unknown " + $noun + " · " + $hash else $known end'
 }
 
-# One line per relay: "relay.example.com:3001", "1.2.3.4 / ::1:3001", "srv · SRV".
-CNTOOLS_POOL_RELAY_TEXT_JQ='(if .type == "ip" then [.ipv4,.ipv6]|map(select(length>0))|join(" / ") else .dns end) +
-  (if .port != null then ":"+(.port|tostring) else " · SRV" end)'
-
+# A relay CNTools cannot register reads "<relay> · not accepted: <reason>".
 cntools_pool_registration_relay_rows() {
-  local relay_text='' index=0
-  while IFS= read -r relay_text; do
+  local relay='' relay_text='' problem='' index=0
+  while IFS= read -r relay; do
     index=$((index+1))
-    cntools_table_pair "Relay ${index}" "${relay_text}" identifier
-  done < <(jq -r ".[] | ${CNTOOLS_POOL_RELAY_TEXT_JQ}" <<< "${CNTOOLS_POOL_REG_RELAYS}")
+    cntools_pool_relay_text_into relay_text "${relay}"
+    cntools_pool_relay_problem_into problem "${relay}"
+    if [[ -n "${problem}" ]]; then cntools_table_pair "Relay ${index}" "${relay_text} · not accepted: ${problem}" warning
+    else cntools_table_pair "Relay ${index}" "${relay_text}" identifier; fi
+  done < <(jq -c '.[]' <<< "${CNTOOLS_POOL_REG_RELAYS}" 2>/dev/null)
   (( index != 0 )) || cntools_table_pair Relays 'None · private pool' muted
 }
 
@@ -67,7 +67,7 @@ cntools_pool_registration_change_value() {
 }
 
 cntools_pool_registration_rows() {
-  local record='' index=0 margin='' owner_count='' hash='' state='' role='' changes='' retiring='' deposit='' bls='' bls_role=''
+  local record='' index=0 margin='' owner_count='' hash='' state='' role='' changes='' retiring='' deposit='' bls='' bls_role='' problem=''
   local old_pledge='' old_cost='' old_margin='' old_reward='' old_metadata=''
   margin="$(cntools_pool_margin_percent "${CNTOOLS_POOL_REG_MARGIN}")" || return 1
   owner_count="$(jq length <<< "${CNTOOLS_POOL_REG_OWNERS}")"
@@ -92,7 +92,11 @@ cntools_pool_registration_rows() {
   [[ -z "${retiring}" ]] || cntools_table_pair Retirement "Cancels the retirement scheduled for epoch $(cntools_number_format "${retiring}")" warning
   cntools_table_pair Pledge "$(cntools_pool_registration_change_value "${old_pledge}" "$(cntools_number_format_lovelace "${CNTOOLS_POOL_REG_PLEDGE}")")" number
   cntools_pool_stake_pledge_row
-  cntools_table_pair 'Fixed cost' "$(cntools_pool_registration_change_value "${old_cost}" "$(cntools_number_format_lovelace "${CNTOOLS_POOL_REG_COST}")")" number
+  if cntools_uint_greater_equal "${CNTOOLS_POOL_REG_COST}" "${CNTOOLS_POOL_REG_MIN_COST}"; then
+    cntools_table_pair 'Fixed cost' "$(cntools_pool_registration_change_value "${old_cost}" "$(cntools_number_format_lovelace "${CNTOOLS_POOL_REG_COST}")")" number
+  else
+    cntools_table_pair 'Fixed cost' "$(cntools_pool_registration_change_value "${old_cost}" "$(cntools_number_format_lovelace "${CNTOOLS_POOL_REG_COST}")") · below the network minimum of $(cntools_number_format_lovelace "${CNTOOLS_POOL_REG_MIN_COST}")" warning
+  fi
   if cntools_pool_margin_meets_minimum "${CNTOOLS_POOL_REG_MARGIN}" "${CNTOOLS_POOL_REG_MIN_MARGIN:-0}"; then
     cntools_table_pair Margin "$(cntools_pool_registration_change_value "${old_margin}" "${margin} %")" number
   else
@@ -103,6 +107,8 @@ cntools_pool_registration_rows() {
     state=''; role=identifier
     cntools_pool_stake_state_into state role "${CNTOOLS_POOL_REG_REWARD_HASH}" reward || return 1
     cntools_table_pair 'Reward account' "$(cntools_pool_registration_record_label "${record}" account)${CNTOOLS_POOL_REG_REWARD_ADDRESS:+ · ${CNTOOLS_POOL_REG_REWARD_ADDRESS}}${state:+ · ${state}}" "${role}"
+    [[ -n "${CNTOOLS_POOL_REG_REWARD_VKEY}" ]] ||
+      cntools_table_pair 'Public key' 'Required · choose Reward account to select its wallet or stake public key' warning
     [[ -z "${old_reward}" || "${old_reward}" == "${CNTOOLS_POOL_REG_REWARD_HASH}" ]] ||
       cntools_table_pair 'Reward account · before' "$(cntools_pool_registration_initial_label "${old_reward}" account)" muted
   else
@@ -124,8 +130,10 @@ cntools_pool_registration_rows() {
   [[ "${changes}" != *Relays* ]] || cntools_table_pair 'Relays · before' "$(jq -r "[.relays[] | ${CNTOOLS_POOL_RELAY_TEXT_JQ}] |
     if length == 0 then \"None\" else join(\", \") end" <<< "${CNTOOLS_POOL_REG_BASELINE}")" muted
   if [[ "${CNTOOLS_POOL_REG_METADATA}" == null ]]; then cntools_table_pair Metadata None muted
-  else cntools_table_pair 'Metadata URL' "$(jq -r .url <<< "${CNTOOLS_POOL_REG_METADATA}")" identifier
-    cntools_table_pair 'Metadata hash' "$(jq -r .hash <<< "${CNTOOLS_POOL_REG_METADATA}")" identifier
+  else cntools_table_pair 'Metadata URL' "$(jq -r '.url // "None" | tostring | gsub("[[:cntrl:]]"; " ")' <<< "${CNTOOLS_POOL_REG_METADATA}" 2>/dev/null)" identifier
+    cntools_table_pair 'Metadata hash' "$(jq -r '.hash // "None" | tostring | gsub("[[:cntrl:]]"; " ")' <<< "${CNTOOLS_POOL_REG_METADATA}" 2>/dev/null)" identifier
+    cntools_pool_metadata_problem_into problem "${CNTOOLS_POOL_REG_METADATA}"
+    [[ -z "${problem}" ]] || cntools_table_pair Metadata "Not accepted · ${problem}" warning
   fi
   [[ "${changes}" != *Metadata* ]] || cntools_table_pair 'Metadata · before' "${old_metadata}" muted
   deposit="${CNTOOLS_POOL_REG_POOL_DEPOSIT:-${CNTOOLS_WALLET_REGISTER_DEPOSIT}}"
@@ -320,6 +328,19 @@ cntools_pool_registration_edit_metadata() {
   cntools_pool_metadata_wizard
 }
 
+# Done is refused while the settings cannot be registered. Name every setting
+# that blocks it and how to fix it; the rows above are marked too.
+cntools_pool_registration_problems_warn() {
+  local prw_problems='' prw_line='' prw_message='Fix these settings first:'
+  prw_problems="$(cntools_pool_parameters_problems)" || prw_problems=''
+  while IFS= read -r prw_line; do
+    [[ -z "${prw_line}" ]] || prw_message+=$'\n'"• ${prw_line}"
+  done <<< "${prw_problems}"
+  [[ -n "${prw_problems}" ]] || prw_message='These pool settings cannot be registered. Review each setting.'
+  cntools_transaction_log WARN "Pool settings refused: ${prw_problems//$'\n'/ | }"
+  cntools_ui_render_status warn "${prw_message}"
+}
+
 # The Pool settings menu. From the review ("review"), Esc returns to it like
 # Done; before the first review Esc cancels. 'Cancel transaction' always cancels.
 # Validation warnings need no Enter: the next redraw repeats them.
@@ -338,9 +359,7 @@ cntools_pool_registration_edit_settings() {
     status=0
     case "${choice}" in
       Done)
-        if ! cntools_pool_parameters_json >/dev/null; then
-          cntools_ui_render_status warn 'Complete the reward public key and every owner public key, and use a cost at or above the protocol minimum. Review relays and metadata.'; continue
-        fi
+        if ! cntools_pool_parameters_json >/dev/null; then cntools_pool_registration_problems_warn; continue; fi
         # A Modify that changes nothing (and cancels no retirement) only pays a fee.
         cntools_pool_registration_changes_into changes || return 2
         if [[ -n "${CNTOOLS_POOL_REG_BASELINE}" && -z "${changes}" && -z "$(jq -r '.retirement // ""' <<< "${CNTOOLS_POOL_REG_STATE}")" ]]; then

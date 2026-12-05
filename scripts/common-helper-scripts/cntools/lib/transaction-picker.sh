@@ -20,11 +20,12 @@ cntools_transaction_picker_catalog() {
   for file in "${directory}/"*.json "${directory}/"*/*.json; do
     cntools_transaction_file_safe "${file}" || continue
     cntools_filesystem_mtime_into mtime "${file}" || continue
-    metadata="$(jq -ers --arg schema "${CNTOOLS_TRANSACTION_SCHEMA}" --arg mode "${mode}" --arg network "${CNTOOLS_NETWORK:-}" '
+    metadata="$(jq -ers --arg schema "${CNTOOLS_TRANSACTION_SCHEMA}" --arg mode "${mode}" --arg network "${CNTOOLS_NETWORK:-}" \
+      --argjson networks "${CNTOOLS_TRANSACTION_NETWORKS}" '
       def clean: type=="string" and length>0 and length<=80 and (test("[\u0000-\u001f\u007f-\u009f]")|not);
       select(length==1) | .[0] |
       select(type=="object" and .schema==$schema and
-        (.intent.kind|clean) and (.network.name|IN("mainnet","preview","preprod","guild")) and
+        (.intent.kind|clean) and (.network.name|type=="string" and IN($networks|keys[])) and
         (.transaction.id|type=="string" and test("^[0-9a-f]{64}$")) and
         (.signing.required|type=="array" and length<=128) and
         (.signing.witnesses|type=="array" and length<=128)) |
