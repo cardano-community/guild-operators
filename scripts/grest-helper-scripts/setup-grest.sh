@@ -350,14 +350,33 @@ SGVERSION=v1.5.0-wip
     printf "[Re]Installing pg_cardano extension..\n"
     pushd ~/tmp >/dev/null || err_exit
     ARCH=$(uname -m)
-    pgcardano_asset_url="https://share.koios.rest/api/public/dl/xFdZDfM4/bin/pg_cardano_linux_${ARCH}_v1.2.0.tar.gz"
+    if [ -z "${ARCH##*aarch64*}" ]; then
+      pgcardano_binary=linux_arm64.tar.gz
+    else
+      pgcardano_binary=linux_amd64.tar.gz
+    fi
+    # The share holds the pg_cardano release files under the names they have on GitHub
+    pgcardano_asset_url="https://share.koios.rest/api/public/dl/xFdZDfM4/bin/pg_cardano_v1.2.3_${pgcardano_binary}"
     if curl -sL -f -m ${CURL_TIMEOUT} -o pg_cardano.tar.gz "${pgcardano_asset_url}"; then
       tar xf pg_cardano.tar.gz &>/dev/null && rm -f pg_cardano.tar.gz
       pushd pg_cardano >/dev/null || err_exit
       [[ -f install.sh ]] || err_exit "pg_cardano tar downloaded but install.sh script not found after attempting to extract package!"
-      ./install.sh >/dev/null 2>&1 || err_exit "pg_cardano: Execution of install.sh script failed!"
+      # install.sh copies the new library over the installed one. A session that has the installed one loaded then fails
+      # and takes PostgreSQL down with it, so move that file away first: such sessions keep it until they end.
+      pgcardano_lib="$(pg_config --pkglibdir)/pg_cardano.so"
+      [[ -f "${pgcardano_lib}" ]] && sudo mv -f "${pgcardano_lib}" "${pgcardano_lib}.old"
+      if ! ./install.sh >/dev/null 2>&1; then
+        [[ -f "${pgcardano_lib}.old" ]] && sudo mv -f "${pgcardano_lib}.old" "${pgcardano_lib}"
+        err_exit "pg_cardano: Execution of install.sh script failed!"
+      fi
+      sudo rm -f "${pgcardano_lib}.old"
+    else
+      # Stop here: carrying on would re-create the extension from the files already installed, as if the update had worked
+      err_exit "Could not download ${pgcardano_asset_url}"
     fi
     psql -qtAX -d ${PGDATABASE} -c "DROP EXTENSION IF EXISTS pg_cardano;CREATE EXTENSION pg_cardano;" >/dev/null
+    # Sessions opened before the update keep the old library, and PostgREST keeps its sessions open: restart it if it runs
+    sudo systemctl try-restart "${CNODE_VNAME}-postgrest.service" 2>/dev/null || true
   }
 
   deploy_haproxy() {
