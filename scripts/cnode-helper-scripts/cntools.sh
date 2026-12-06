@@ -6046,8 +6046,8 @@ function main {
               while IFS= read -r -d '' file; do # unlock files to make sure restore is successful
                 unlockFile "${file}"
               done < <(find "${dest_path}" -mindepth 1 -maxdepth 1 -type f -print0 2>/dev/null)
-              println ACTION "cp -rf ${item} $(dirname "${dest_path}")"
-              if ! stdout=$(cp -rf "${item}" "$(dirname "${dest_path}")" 2>&1); then println ERROR "${FG_RED}ERROR${NC}: during retore copy:\n${stdout}" && waitToProceed && continue; fi
+              println ACTION "cp -Rf ${item} $(dirname "${dest_path}")"
+              if ! stdout=$(cp -Rf "${item}" "$(dirname "${dest_path}")" 2>&1); then println ERROR "${FG_RED}ERROR${NC}: during retore copy:\n${stdout}" && waitToProceed && continue; fi
             done
             println "Backup ${FG_LGRAY}$(basename "${backup_file}")${NC} successfully restored!"
             ;;
