@@ -154,6 +154,24 @@ LEIOS="input-output-hk/ouroboros-leios"
 MUSASHI_OVERLAY="${REPO}/files/node-implementations/cnode/networks/musashi.json"
 DIJKSTRA_OVERLAY="${REPO}/files/node-implementations/cnode/networks/dijkstra.json"
 
+# Musashi follows the newest Leios release. Pinned by hand instead, the tool
+# keeps the pin to the release the book names.
+pin_musashi() {
+  jq_edit "${MUSASHI_OVERLAY}" '
+    del(.github, .channel, .assets) |
+    .releaseTag = "rc-2026w44" | .version = "11.2.0.164" |
+    .artifacts = {
+      "linux-x86_64": {
+        url: "https://github.com/input-output-hk/ouroboros-leios/releases/download/rc-2026w44/cardano-node-leios-x86_64-linux.tar.gz",
+        sha256: ("e" * 64)
+      },
+      "linux-aarch64": {
+        url: "https://github.com/input-output-hk/ouroboros-leios/releases/download/rc-2026w44/cardano-node-leios-aarch64-linux.tar.gz",
+        sha256: ("3" * 64)
+      }
+    }'
+}
+
 # Nothing new upstream means nothing changes, even though the book's tracing,
 # paths, consensus mode, bootstrap peers and checkpoints hash differ from the
 # repository's.
@@ -242,13 +260,43 @@ reset_fixtures
 rm -f "${PUBLIC_BOOK}/mainnet/checkpoints.json"
 expect_refusal mainnet "could not read checkpoints.json"
 
-# A new Leios build: node and tag come from the release the book names. The
-# archive's own CLI is not used: every network runs the shared cardano-cli pin.
+# A new Leios build: Musashi follows the newest release, so only the config
+# changes, and GitHub is not asked about the release the book names.
 reset_fixtures
 book_requires leios "11.3.0.200-rc-2026w99"
-fake_release "${LEIOS}" rc-2026w99 11.3.0.200 11.5.0.0 "${MUSASHI_X86}" "${MUSASHI_ARM}"
 summary="${TEST_ROOT}/summary.md"
 bash "${TOOL}" musashi --summary "${summary}" || fail "musashi update failed"
+cmp -s "${MUSASHI_OVERLAY}" "${ROOT_DIR}/files/node-implementations/cnode/networks/musashi.json" ||
+  fail "musashi's overlay changed, although it follows the newest release"
+config="${REPO}/files/configs/cnode/musashi/config.json"
+[[ "$(jq -r '.MinNodeVersion' "${config}")" == "11.3.0.200-rc-2026w99" ]] || fail "config not updated"
+[[ "$(jq -r '.TraceOptionNodeName' "${config}")" == "cnode" ]] || fail "Guild's node name was lost"
+[[ "$(jq -cS '.TraceOptions' "${config}")" == "$(jq -cS '.TraceOptions' "${ROOT_DIR}/files/configs/cnode/musashi/config.json")" ]] ||
+  fail "Guild's tracing was lost"
+[[ "$(jq -r '.ShelleyGenesisFile' "${config}")" == "/opt/cardano/cnode/files/shelley-genesis.json" ]] || fail "paths are not absolute"
+[[ "$(jq -cS '.localRoots' "${REPO}/files/configs/cnode/musashi/topology.json")" == \
+   "$(jq -cS '.localRoots' "${ROOT_DIR}/files/configs/cnode/musashi/topology.json")" ]] || fail "Guild's local roots were lost"
+grep -qF "network files" "${summary}" || fail "summary is not about musashi's network files"
+grep -qF "11.3.0.200-rc-2026w99" "${summary}" || fail "summary does not name the book's minimum node"
+grep -qF "newest" "${summary}" || fail "summary does not say musashi installs the newest release"
+grep -qF "| Release |" "${summary}" && fail "summary proposes a release for musashi"
+grep -qF "Respin" "${summary}" && fail "a release with the same genesis is not a respin"
+before="$(checkout_hash)"
+bash "${TOOL}" musashi | grep -qF "follows the newest ${LEIOS} release" || fail "second musashi run should be up to date"
+[[ "$(checkout_hash)" == "${before}" ]] || fail "second musashi run changed the checkout"
+
+# The book drops MinNodeVersion: Musashi doesn't need it.
+reset_fixtures
+jq_edit "${BOOK}/leios/config.json" 'del(.MinNodeVersion)'
+bash "${TOOL}" musashi --summary "${summary}" || fail "musashi needed MinNodeVersion"
+
+# Pinned by hand: node and tag come from the release the book names. The
+# archive's own CLI is not used: every network runs the shared cardano-cli pin.
+reset_fixtures
+pin_musashi
+book_requires leios "11.3.0.200-rc-2026w99"
+fake_release "${LEIOS}" rc-2026w99 11.3.0.200 11.5.0.0 "${MUSASHI_X86}" "${MUSASHI_ARM}"
+bash "${TOOL}" musashi --summary "${summary}" || fail "pinned musashi update failed"
 [[ "$(jq -r '.releaseTag' "${MUSASHI_OVERLAY}")" == "rc-2026w99" ]] || fail "tag not recorded"
 [[ "$(jq -r '.version' "${MUSASHI_OVERLAY}")" == "11.3.0.200" ]] || fail "node version not recorded"
 jq -e '.companions | has("cardano-cli") | not' "${MUSASHI_OVERLAY}" >/dev/null || fail "musashi pins the archive's cli"
@@ -282,6 +330,19 @@ bash "${TOOL}" musashi --summary "${summary}" || fail "respin update failed"
 grep -qF "Respin" "${summary}" || fail "respin was not flagged"
 grep -qF "delete its \`db\` folder" "${summary}" || fail "respin has no operator steps"
 
+# After a respin the slots start again, so the new chain's snapshot replaces the
+# old chain's although its slot is lower.
+reset_fixtures
+jq_edit "${BOOK}/leios/shelley-genesis.json" '.systemStart = "2030-01-01T00:00:00Z"'
+jq_edit "${BOOK}/leios/peer-snapshot.json" '.Point.blockPointSlot = 5000 | .Point.blockPointHash = ("b" * 64)'
+(( $(jq -r '.Point.blockPointSlot' "${REPO}/files/configs/cnode/musashi/peer-snapshot.json") > 5000 )) ||
+  fail "the fixture snapshot must be at a higher slot than the respun one"
+bash "${TOOL}" musashi --summary "${summary}" || fail "respin with the new chain's snapshot failed"
+[[ "$(jq -cS . "${REPO}/files/configs/cnode/musashi/peer-snapshot.json")" == "$(jq -cS . "${BOOK}/leios/peer-snapshot.json")" ]] ||
+  fail "a respin kept the old chain's snapshot"
+grep -qF "replaces the old chain's" "${summary}" || fail "summary does not explain the lower snapshot slot"
+genesis_ready musashi
+
 # Dijkstra: the release comes from cardano-node, no CLI is pinned, and the
 # nested config keeps Guild's tracing.
 reset_fixtures
@@ -300,20 +361,24 @@ grep -qF "db-sync" "${summary}" || fail "summary hides the manual db-sync step"
 
 # Refusals, each leaving the checkout as it was.
 reset_fixtures
+pin_musashi
 book_requires leios "11.3.0.200-rc-2026w99"
 expect_refusal musashi "has no release rc-2026w99"
 
 reset_fixtures
+pin_musashi
 book_requires leios "11.3.0.200-rc-2026w99"
 fake_release "${LEIOS}" rc-2026w99 11.3.0.999 11.5.0.0 "${MUSASHI_X86}" "${MUSASHI_ARM}"
 expect_refusal musashi "but release rc-2026w99 reports 11.3.0.999"
 
 reset_fixtures
+pin_musashi
 book_requires leios "11.3.0.200-rc-2026w99"
 fake_release "${LEIOS}" rc-2026w99 11.3.0.200 11.5.0.0 "wrong-name.tar.gz" "${MUSASHI_ARM}"
 expect_refusal musashi "has no asset ${MUSASHI_X86}"
 
 reset_fixtures
+pin_musashi
 book_requires leios "11.3.0.200-rc-2026w99"
 fake_release "${LEIOS}" rc-2026w99 11.3.0.200 11.5.0.0 "${MUSASHI_X86}" "${MUSASHI_ARM}"
 release="${API}/repos/${LEIOS}/releases/tags/rc-2026w99"
@@ -321,6 +386,7 @@ jq 'del(.assets[].digest)' "${release}" > "${release}.next" && mv -f "${release}
 expect_refusal musashi "no sha256 digest"
 
 reset_fixtures
+pin_musashi
 book_requires leios "11.3.0.200-rc-2026w99"
 fake_release "${LEIOS}" rc-2026w99 11.3.0.200 11.5.0.0 "${MUSASHI_X86}" "${MUSASHI_ARM}"
 release="${API}/repos/${LEIOS}/releases/tags/rc-2026w99"
@@ -328,10 +394,12 @@ jq '.assets[].digest = ("sha256:" + ("0" * 64))' "${release}" > "${release}.next
 expect_refusal musashi "does not match GitHub's published digest"
 
 reset_fixtures
+pin_musashi
 book_requires leios "11.3.0"
 expect_refusal musashi "expected a Leios build"
 
 reset_fixtures
+pin_musashi
 jq 'del(.MinNodeVersion)' "${BOOK}/leios/config.json" > "${BOOK}/leios/config.next"
 mv -f "${BOOK}/leios/config.next" "${BOOK}/leios/config.json"
 expect_refusal musashi "has no MinNodeVersion"

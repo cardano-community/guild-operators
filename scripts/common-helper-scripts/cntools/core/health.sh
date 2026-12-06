@@ -60,7 +60,15 @@ cntools_health_reference_slot() {
       byron_slot_ms=20000
       ;;
     dijkstra|musashi)
+      # These networks start again at a respin, so their start is the
+      # deployment's genesis. Without one, the start each had in December 2026.
       byron_start=1792281600
+      [[ "${network}" != musashi ]] || byron_start=1796256000
+      if [[ -n "${CNTOOLS_SHELLEY_GENESIS:-}" && -f "${CNTOOLS_SHELLEY_GENESIS}" && ! -L "${CNTOOLS_SHELLEY_GENESIS}" ]]; then
+        byron_start="$(jq -er '.systemStart | sub("[.][0-9]+Z$"; "Z") | fromdateiso8601 | floor' \
+          "${CNTOOLS_SHELLEY_GENESIS}" 2>/dev/null)" || return 1
+        [[ "${byron_start}" =~ ^[0-9]+$ ]] || return 1
+      fi
       transition_epoch=0
       byron_epoch_length=4320
       byron_slot_ms=20000

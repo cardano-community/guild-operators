@@ -303,13 +303,21 @@ digest published with its selected GitHub release asset.
 
 `-n dijkstra` and `-n musashi` deploy software the other networks don't use, for
 testing the upcoming Dijkstra hard fork and the Ouroboros Leios prototype. Each
-pins its versions in `files/node-implementations/cnode/networks/<network>.json`,
+sets its versions in `files/node-implementations/cnode/networks/<network>.json`,
 which only overrides entries in `release.json`.
 
 | Network | Magic | cardano-node | cardano-cli | cardano-db-sync |
 | --- | --- | --- | --- | --- |
 | [dijkstra](https://book.world.dev.cardano.org/adv-dijkstra.html) | 6 | 11.2.0 (pre-release) | 11.7.0.0, the shared pin | `dijkstra-0-0` CI build, which reports 13.8.0.0 |
-| [musashi](https://book.world.dev.cardano.org/adv-musashi.html) | 164 | Leios `rc-2026w44`, which reports 11.2.0.164 | 11.7.0.0, the shared pin | None published |
+| [musashi](https://book.world.dev.cardano.org/adv-musashi.html) | 164 | The newest [Leios release](https://github.com/input-output-hk/ouroboros-leios/releases) | 11.7.0.0, the shared pin | None published |
+
+Musashi's Leios builds roll about weekly, so its node is not pinned: `-s d`
+installs the newest Leios release each time, checked against the SHA-256 digest
+GitHub publishes for it. The release tag, such as `rc-2026w49a`, shows in the
+deployment output, and the binary reports its version, such as 11.3.0.164. A
+release that needs a respin only works once the network has respun and your
+deployment has the new config files, so read the release notes before you
+update.
 
 The overlays pin no cardano-cli: like every other network, both use the
 `release.json` companion. The Leios archive holds only the node and an older
@@ -326,11 +334,12 @@ released (see [Dijkstra era](../Scripts/cntools-common.md#dijkstra-era)). When
 `bls.skey` is in the folder of `POOL_NAME`, `cnode.sh` starts the node with
 `--shelley-bls-key`, if the node release has that option.
 
-These networks deploy from `alpha` unless you pass `-b`. Their pins
+These networks deploy from `alpha` unless you pass `-b`. Their config files
 change often, so a scheduled job, `pins.yml`, watches what each network requires and
-proposes a pull request for a person to merge: it reads `MinNodeVersion` from the
-book's config, updates the overlay and config with `files/tools/update-network-pins.sh`,
-and checks the result on a real node. A changed genesis is flagged as a respin. You
+proposes a pull request for a person to merge: it updates the config, genesis files and
+peer snapshot with `files/tools/update-network-pins.sh`, and on Dijkstra also the node
+pin, read from `MinNodeVersion` in the book's config. It then checks the result on a
+real node. A changed genesis is flagged as a respin. You
 get an update by redeploying, and nothing changes on its own. db-sync on Dijkstra and
 the Dijkstra CLI stay manual, as nothing upstream names them. You can also run the tool
 by hand:

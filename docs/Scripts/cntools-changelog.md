@@ -6,6 +6,10 @@ All notable CNTools release changes are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [14.2.2] - Unreleased
+#### Fixed
+- On Musashi, every slot CNTools works out from the time was 46 days, about 3.97 million slots, ahead after the network's respin on 2026-12-04: the node's sync status, transaction validity, KES periods and timelocks. CNTools had the network's first start date built in. On Dijkstra and Musashi it now reads the start from the deployment's Shelley genesis, so a respin no longer breaks it.
+
 ## [14.2.1] - Unreleased
 #### Fixed
 - Every transaction on Dijkstra and Musashi was refused. The transaction package check accepted only mainnet, guild, preprod and preview, so building a transaction there ended with "The generated transaction package failed validation". Before 14.1.1 with jq 1.8 the same packages failed later, with "failed final semantic validation". One table of networks now serves the CLI network arguments, the package check and the Sign and Submit lists. A refused package also says which parts were rejected, for example "Rejected: network dijkstra", in the message and the log.

@@ -7,11 +7,14 @@
 # the book, copied into this repository, and always runs GenesisMode without
 # bootstrap peers. The guild network is not handled here: it stays in PraosMode.
 #
-# The pre-release networks (dijkstra, musashi) also take their config, genesis
-# files and node release from the book. MinNodeVersion in the book's config
-# names the release the network runs, so a release it doesn't run yet is never
-# picked up. On mainnet, preprod and preview only the network data changes: the
-# config and the node pins there are Guild's own.
+# The pre-release networks (dijkstra, musashi) also take their config and
+# genesis files from the book. A network whose overlay pins its node takes the
+# release from the book too: MinNodeVersion in the book's config names the
+# release the network runs, so a release it doesn't run yet is never picked up.
+# Musashi's overlay says "latest" instead, because its Leios builds roll weekly:
+# deployments install the newest release, and this tool leaves the node alone.
+# On mainnet, preprod and preview only the network data changes: the config and
+# the node pins there are Guild's own.
 #
 # Nothing in the repository changes unless every step succeeds. The working
 # tree is left for a person, or the pins workflow, to review. Running it twice
@@ -93,7 +96,15 @@ fetch "${BOOK_URL}/topology.json" "${STAGE}/book/topology.json" ||
 jq -e . "${STAGE}/book/config.json" >/dev/null || die "the book's config is not valid JSON"
 jq -e . "${STAGE}/book/topology.json" >/dev/null || die "the book's topology is not valid JSON"
 
-if [[ "${KIND}" == "prerelease" ]]; then
+FOLLOWS_LATEST="N"
+if [[ "${KIND}" == "prerelease" && "$(jq -r '.version' "${OVERLAY}")" == "latest" ]]; then
+  FOLLOWS_LATEST="Y"
+fi
+
+if [[ "${KIND}" == "prerelease" && "${FOLLOWS_LATEST}" == "Y" ]]; then
+  # Only shown in the summary: deployments install the newest release.
+  MIN_NODE_VERSION="$(jq -r '.MinNodeVersion // "nothing"' "${STAGE}/book/config.json")"
+elif [[ "${KIND}" == "prerelease" ]]; then
   MIN_NODE_VERSION="$(jq -er '.MinNodeVersion // empty' "${STAGE}/book/config.json")" ||
     die "the book's ${NETWORK} config has no MinNodeVersion, so it doesn't say which release to pin"
 
@@ -117,6 +128,9 @@ if [[ "${KIND}" == "prerelease" ]]; then
   esac
   [[ "${VERSION}" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]] || die "unexpected node version '${VERSION}'"
   [[ "${TAG}" =~ ^[A-Za-z0-9._-]+$ ]] || die "unexpected release tag '${TAG}'"
+fi
+
+if [[ "${KIND}" == "prerelease" ]]; then
 
   # ---- genesis files, and anything else the config points at -------------------
   genesis_files() {
@@ -179,8 +193,12 @@ OLD_ULAS="$(jq -r '.useLedgerAfterSlot // "none"' "${CONFIG_DIR}/topology.json")
 SNAPSHOT="${STAGE}/book/peer-snapshot.json"
 ULAS="${BOOK_ULAS}"
 SNAPSHOT_NOTE=""
-# A book that went back to an older snapshot is not followed.
-if [[ "${OLD_SLOT}" =~ ^[0-9]+$ && "${OLD_ULAS}" =~ ^[0-9]+$ ]] &&
+# A book that went back to an older snapshot is not followed. After a respin the
+# slots start again, so the old chain's snapshot is no use, whatever its slot.
+if [[ ${#GENESIS_CHANGED[@]} -gt 0 ]]; then
+  [[ "${OLD_SLOT}" =~ ^[0-9]+$ ]] && (( OLD_SLOT > $(snapshot_slot "${SNAPSHOT}") )) &&
+    SNAPSHOT_NOTE="The genesis changed, so the book's snapshot of the new chain replaces the old chain's, although its slot is lower."
+elif [[ "${OLD_SLOT}" =~ ^[0-9]+$ && "${OLD_ULAS}" =~ ^[0-9]+$ ]] &&
    (( OLD_SLOT > $(snapshot_slot "${SNAPSHOT}") )); then
   SNAPSHOT="${OLD_SNAPSHOT}"
   ULAS="${OLD_ULAS}"
@@ -286,10 +304,10 @@ stage_if_changed "${STAGE}/topology.json" "topology.json"
 
 # ---- binaries -------------------------------------------------------------------
 PIN_CHANGED="N"
-if [[ "${KIND}" == "prerelease" ]]; then
+SHARED_CLI="$(jq -r '.companions["cardano-cli"].version // "unknown"' "${ROOT}/files/node-implementations/cnode/release.json")"
+if [[ "${KIND}" == "prerelease" && "${FOLLOWS_LATEST}" == "N" ]]; then
   OLD_TAG="$(jq -r '.releaseTag // "unknown"' "${OVERLAY}")"
   OLD_VERSION="$(jq -r '.version // "unknown"' "${OVERLAY}")"
-  SHARED_CLI="$(jq -r '.companions["cardano-cli"].version // "unknown"' "${ROOT}/files/node-implementations/cnode/release.json")"
   RELEASE_URL="https://github.com/${REPOSITORY}/releases/tag/${TAG}"
   cp "${OVERLAY}" "${STAGE}/overlay.json"
 
@@ -352,7 +370,9 @@ for name in ${CONFIG_REMOVED[@]+"${CONFIG_REMOVED[@]}"}; do
 done
 
 if [[ "${PIN_CHANGED}" == "N" && ${#CONFIG_CHANGED[@]} -eq 0 && ${#CONFIG_REMOVED[@]} -eq 0 ]]; then
-  if [[ "${KIND}" == "prerelease" ]]; then
+  if [[ "${FOLLOWS_LATEST}" == "Y" ]]; then
+    printf '%s is up to date: it follows the newest %s release, peer snapshot at slot %s.\n' "${NETWORK}" "${REPOSITORY}" "${NEW_SLOT}"
+  elif [[ "${KIND}" == "prerelease" ]]; then
     printf '%s is up to date: release %s, cardano-node %s, peer snapshot at slot %s.\n' "${NETWORK}" "${TAG}" "${VERSION}" "${NEW_SLOT}"
   else
     printf '%s is up to date: peer snapshot at slot %s.\n' "${NETWORK}" "${NEW_SLOT}"
@@ -361,7 +381,11 @@ if [[ "${PIN_CHANGED}" == "N" && ${#CONFIG_CHANGED[@]} -eq 0 && ${#CONFIG_REMOVE
 fi
 
 {
-  if [[ "${KIND}" == "prerelease" ]]; then
+  if [[ "${FOLLOWS_LATEST}" == "Y" ]]; then
+    printf '## %s network files\n\n' "${NETWORK}"
+    printf 'The book names `%s` as the minimum node. Deployments install the newest [%s release](https://github.com/%s/releases), so no node is pinned here.\n\n' \
+      "${MIN_NODE_VERSION}" "${REPOSITORY}" "${REPOSITORY}"
+  elif [[ "${KIND}" == "prerelease" ]]; then
     printf '## %s pins\n\n' "${NETWORK}"
     printf 'The book now requires `%s`.\n\n' "${MIN_NODE_VERSION}"
     printf '| | Now | Proposed |\n| --- | --- | --- |\n'

@@ -2916,7 +2916,13 @@ dispatcher_layout_check_cnode() {
   [[ -n "${cli_binary}" && -x "${cli_binary}" ]] &&
     cli_version="$(dispatcher_layout_tool_version "${cli_binary}")"
 
-  BINARY_LAYOUT_NOTES+=("cardano-node ${node_version:-unknown}, needs at least ${minimum_node}")
+  if [[ "${minimum_node}" = "latest" ]]; then
+    # The network follows the newest node release (Musashi), so no version is too old.
+    BINARY_LAYOUT_NOTES+=("cardano-node ${node_version:-unknown}; this network follows the newest release")
+    minimum_node="${node_version:-unknown}"
+  else
+    BINARY_LAYOUT_NOTES+=("cardano-node ${node_version:-unknown}, needs at least ${minimum_node}")
+  fi
   BINARY_LAYOUT_NOTES+=("cardano-cli ${cli_version:-not found}, needs at least ${minimum_cli}")
 
   # An override keeps winning after a download, so it cannot be fixed with -s d.
