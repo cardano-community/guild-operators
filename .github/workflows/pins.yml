@@ -8,7 +8,8 @@ name: Network pins
 #
 # An update is tested from a candidate branch first. The proposal branch and its
 # pull request change only after that test passes, and the candidate branch is
-# deleted either way.
+# deleted either way. An update the proposal branch already holds is not tested
+# or proposed again, so a proposal a person closed without merging stays closed.
 
 on:
   workflow_dispatch:
@@ -59,24 +60,37 @@ jobs:
           git diff --cached --quiet HEAD -- "${paths[@]}" || changed=true
           printf 'changed=%s\n' "${changed}" >> "${GITHUB_OUTPUT}"
           printf 'paths=%s\n' "${paths[*]}" >> "${GITHUB_OUTPUT}"
-      - name: Compare with the open proposal
+      - name: Compare with the proposal branch
         id: compare
         if: steps.update.outputs.changed == 'true'
         env:
           PIN_PATHS: ${{ steps.update.outputs.paths }}
         run: |
           read -r -a paths <<< "${PIN_PATHS}"
-          # The open pull request's branch changes only after a test passes, so an
-          # update it already holds needs no new test run.
-          head="$(gh pr list --head "${PROPOSAL}" --base "${PINS_BRANCH}" --state open \
-            --json headRefOid --jq '.[0].headRefOid // empty')"
+          # The proposal branch moves only to a commit that passed the test, so an
+          # update it already holds was tested and proposed before. Its pull request
+          # is either still open, or a person closed it without merging; a closed
+          # one stays closed until the network publishes something new.
           propose=true
-          if [[ -n "${head}" ]]; then
+          rc=0
+          head="$(git ls-remote --exit-code --heads origin "refs/heads/${PROPOSAL}")" || rc=$?
+          if (( rc == 0 )); then
+            head="${head%%[[:space:]]*}"
             git fetch --quiet origin "${head}"
             if git diff --cached --quiet "${head}" -- "${paths[@]}"; then
               propose=false
-              printf 'The open proposal for %s already holds this update.\n' "${NETWORK}"
+              pr="$(gh pr list --head "${PROPOSAL}" --base "${PINS_BRANCH}" --state open \
+                --json url --jq '.[0].url // empty' || true)"
+              if [[ -n "${pr}" ]]; then
+                printf 'The open proposal, %s, already holds this update.\n' "${pr}"
+              else
+                printf '%s already holds this update, so it was tested and proposed before, and its pull request was closed without merging. It stays closed until %s publishes something new.\n' \
+                  "${PROPOSAL}" "${NETWORK}"
+              fi
             fi
+          elif (( rc != 2 )); then
+            # 2 means there is no proposal branch yet.
+            exit "${rc}"
           fi
           printf 'propose=%s\n' "${propose}" >> "${GITHUB_OUTPUT}"
       - name: Push the update to the candidate branch
@@ -140,7 +154,7 @@ jobs:
           elif [[ "${UPDATE_OUTCOME}" == "failure" ]]; then
             reason="Reading what ${NETWORK} publishes failed, so no update was tested or proposed."
           elif [[ "${COMPARE_OUTCOME}" == "failure" ]]; then
-            reason="Comparing the update with the open proposal failed, so it was not tested or proposed."
+            reason="Comparing the update with ${PROPOSAL} failed, so it was not tested or proposed."
           elif [[ "${CANDIDATE_OUTCOME}" == "failure" ]]; then
             reason="Pushing the update to ${CANDIDATE} failed, so it was not tested or proposed."
           elif [[ "${SMOKE_OUTCOME}" == "failure" ]]; then
