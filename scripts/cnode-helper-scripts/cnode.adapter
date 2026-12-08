@@ -303,7 +303,10 @@ node_adapter_init() {
   NODE_METRICS_HOST="${PROM_HOST}"
   NODE_METRICS_PORT="${PROM_PORT}"
   NODE_METRICS_PATH="/metrics"
-  NODE_SERVICE="${CNODE_VNAME}.service"
+  # Keep the service name env resolved: the deployment's serviceName (without
+  # .service), or GUILD_NODE_SERVICE_OVERRIDE on a setup without a manifest.
+  NODE_SERVICE="${NODE_SERVICE:-${CNODE_VNAME}}"
+  NODE_SERVICE="${NODE_SERVICE%.service}.service"
   node_adapter_refresh_process >/dev/null 2>&1 || true
 
   common_select_network || return 1
