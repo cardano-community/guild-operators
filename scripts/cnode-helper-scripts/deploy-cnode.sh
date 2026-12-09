@@ -911,6 +911,19 @@ cnode_deploy_verify_binary_version() {
     grep -Fxq "${expected_version}"
 }
 
+# The version a binary reports, such as 11.3.0.164 from
+# "cardano-node 11.3.0.164 - linux-x86_64 - ghc-9.6".
+cnode_deploy_binary_version() {
+  local binary="$1"
+  local version_output
+
+  [[ -f "${binary}" && ! -L "${binary}" && -x "${binary}" ]] || return 1
+  version_output="$("${binary}" --version 2>&1 | head -n 1)" || return 1
+  [[ "${version_output}" =~ ^[^[:space:]]+[[:space:]]+([0-9]+([.][0-9]+){1,3})([[:space:]]|$) ]] ||
+    return 1
+  printf '%s\n' "${BASH_REMATCH[1]}"
+}
+
 cnode_deploy_validate_release_metadata() {
   local manifest="$1"
 
@@ -948,6 +961,32 @@ cnode_deploy_validate_release_metadata() {
         (startswith("^") and endswith("$")) or
         (startswith("\\A") and endswith("\\z"))
       );
+    # The newest release of .github, its archive picked by .assets.
+    def latest_source:
+      (.github |
+        type == "string" and
+        test("\\A[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\\z")) and
+      ((.channel // "stable") == "stable" or
+        (.channel // "stable") == "any") and
+      (.assets | type == "object" and length > 0) and
+      ((.assets | keys) - ["linux-aarch64", "linux-x86_64"] | length == 0) and
+      all(.assets[]; anchored_selector);
+    # The node is a pinned archive, or with "latest" the newest release, which
+    # a network whose builds roll weekly follows (Musashi).
+    def primary_node:
+      if .version == "latest" then
+        (has("artifacts") | not) and
+        (has("releaseTag") | not) and
+        latest_source and
+        (.assets | keys == ["linux-aarch64", "linux-x86_64"])
+      else
+        (has("github") or has("assets") or has("channel") | not) and
+        ((has("releaseTag") | not) or (.releaseTag | release_tag)) and
+        (.version | concrete_version) and
+        has("artifacts") and
+        (.artifacts | keys == ["linux-aarch64", "linux-x86_64"]) and
+        (.artifacts | artifact_map)
+      end;
     def tool:
       . as $tool |
       ($tool.version | type == "string") and
@@ -956,15 +995,7 @@ cnode_deploy_validate_release_metadata() {
           (($tool | keys) -
             ["assets", "channel", "github", "minimumVersion", "version"] |
             length == 0) and
-          ($tool.github |
-            type == "string" and
-            test("\\A[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\\z")) and
-          (($tool.channel // "stable") == "stable" or
-            ($tool.channel // "stable") == "any") and
-          ($tool.assets | type == "object" and length > 0) and
-          (($tool.assets | keys) -
-            ["linux-aarch64", "linux-x86_64"] | length == 0) and
-          all($tool.assets[]; anchored_selector)
+          ($tool | latest_source)
         else
           (($tool | keys) -
             ["artifacts", "minimumVersion", "version"] | length == 0) and
@@ -988,8 +1019,7 @@ cnode_deploy_validate_release_metadata() {
       (.repository | strict_https) and
       (.version | concrete_version) and
       (.ref | safe_ref);
-    ((keys - ["releaseTag"]) == [
-      "artifacts",
+    ((keys - ["artifacts", "assets", "channel", "github", "releaseTag"]) == [
       "build",
       "companions",
       "implementation",
@@ -998,12 +1028,9 @@ cnode_deploy_validate_release_metadata() {
       "tools",
       "version"
     ]) and
-    ((has("releaseTag") | not) or (.releaseTag | release_tag)) and
+    primary_node and
     .schemaVersion == 1 and
     .implementation == "cnode" and
-    (.version | concrete_version) and
-    (.artifacts | keys == ["linux-aarch64", "linux-x86_64"]) and
-    (.artifacts | artifact_map) and
     (.companions | has("cardano-address") and has("cardano-cli")) and
     ((.companions | keys) - [
       "cardano-address",
@@ -1153,21 +1180,29 @@ cnode_deploy_version_at_least() {
   fi
 }
 
-cnode_deploy_resolve_latest_tool() {
-  local component="$1"
-  local architecture="$2"
+# Resolve the newest release of a component the manifest follows with "latest":
+# the node itself ($1 = primary) or a tool ($1 = tools).
+cnode_deploy_resolve_latest() {
+  local section="$1"
+  local component="$2"
+  local architecture="$3"
   local manifest="${CNODE_RELEASE_MANIFEST:-${NODE_HOME}/files/cnode-release.json}"
-  local channel repository selector
+  local spec channel repository selector
   local api_url api_config="" response_file resolved_line digest expected_url
 
-  channel="$(jq -er --arg tool "${component}" \
-    '.tools[$tool].channel // "stable"' "${manifest}")" ||
+  if [[ "${section}" == "primary" ]]; then
+    spec='.'
+  else
+    spec='.[$section][$component]'
+  fi
+  channel="$(jq -er --arg section "${section}" --arg component "${component}" \
+    "${spec}"' | .channel // "stable"' "${manifest}")" ||
     err_exit "Could not read latest-release channel for ${component}."
-  repository="$(jq -er --arg tool "${component}" \
-    '.tools[$tool].github' "${manifest}")" ||
+  repository="$(jq -er --arg section "${section}" --arg component "${component}" \
+    "${spec}"' | .github' "${manifest}")" ||
     err_exit "Could not read GitHub repository for ${component}."
-  selector="$(jq -er --arg tool "${component}" --arg arch "${architecture}" \
-    '.tools[$tool].assets[$arch]' \
+  selector="$(jq -er --arg section "${section}" --arg component "${component}" \
+    --arg arch "${architecture}" "${spec}"' | .assets[$arch]' \
     "${manifest}")" ||
     err_exit "No latest ${component} artifact selector is defined for ${architecture}."
   [[ "${repository}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] ||
@@ -1264,8 +1299,18 @@ cnode_deploy_resolve_latest_tool() {
   CNODE_RESOLVED_SHA256="${digest#sha256:}"
 }
 
+cnode_deploy_resolve_latest_tool() {
+  cnode_deploy_resolve_latest "tools" "$1" "$2"
+}
+
 cnode_deploy_resolve_primary() {
-  cnode_deploy_resolve_snapshot "primary" "cardano-node" "$1"
+  local manifest="${CNODE_RELEASE_MANIFEST:-${NODE_HOME}/files/cnode-release.json}"
+
+  if [[ "$(jq -r '.version' "${manifest}")" == "latest" ]]; then
+    cnode_deploy_resolve_latest "primary" "cardano-node" "$1"
+  else
+    cnode_deploy_resolve_snapshot "primary" "cardano-node" "$1"
+  fi
 }
 
 cnode_deploy_resolve_companion() {
@@ -1457,7 +1502,8 @@ cnode_deploy_release_overlay_path() {
 
 # Write the release metadata for this network: release.json, plus the entries a
 # pre-release network pins differently from its overlay. A null entry removes a
-# component the network has no build of.
+# component the network has no build of. An overlay whose node is "latest"
+# replaces release.json's node archives with the release to follow.
 cnode_deploy_render_release_metadata() {
   local destination="$1"
   local overlay rendered
@@ -1471,7 +1517,11 @@ cnode_deploy_render_release_metadata() {
     return 1
   }
   if cnode_deploy_fetch "$(cnode_deploy_release_overlay_path)" "${overlay}" &&
-     jq -s '(.[0] * .[1]) | .companions |= with_entries(select(.value != null))' \
+     jq -s '
+       (.[0] * .[1]) |
+       .companions |= with_entries(select(.value != null)) |
+       if .version == "latest" then del(.artifacts) else . end
+     ' \
        "${destination}" "${overlay}" > "${rendered}" &&
      mv -f -- "${rendered}" "${destination}"; then
     rm -f -- "${overlay}"
@@ -1518,10 +1568,11 @@ cnode_deploy_extract_binary() {
 }
 
 # Download cardano-node, cardano-cli, cardano-db-sync, bech32 and cardano-submit-api.
-# The node and CLI archives are selected from the same pinned, checksum-verified
-# release metadata format used by the Dingo and Amaru profiles.
+# The node and CLI archives are selected from the same checksum-verified release
+# metadata format used by the Dingo and Amaru profiles. The node is pinned, or on
+# Musashi the newest Leios release, verified against GitHub's digest.
 download_cnodebins() {
-  local architecture staging_dir binary
+  local architecture staging_dir binary node_mode node_tag
   local node_version cli_version address_version dbsync_version support_version
   local support_archive="cnode.tar.gz" cli_archive="ccli.tar.gz"
   local install_dbsync="N"
@@ -1543,10 +1594,18 @@ download_cnodebins() {
 
   pushd "${staging_dir}" >/dev/null ||
     err_exit "Could not enter cnode binary staging directory."
+  CNODE_RESOLVED_MODE=""
   cnode_deploy_resolve_primary "${architecture}"
   node_version="${CNODE_RESOLVED_VERSION}"
+  node_mode="${CNODE_RESOLVED_MODE:-pinned}"
+  node_tag=""
+  [[ "${node_mode}" != "latest" ]] || node_tag="${CNODE_RESOLVED_TAG:-}"
   support_version="${node_version}"
-  log_progress "Downloading cardano-node" "${CARDANO_NODE_VERSION}"
+  if [[ "${node_mode}" == "latest" ]]; then
+    log_progress "Downloading cardano-node" "${node_tag}, the newest release"
+  else
+    log_progress "Downloading cardano-node" "${CARDANO_NODE_VERSION}"
+  fi
   cnode_deploy_download_resolved_artifact "cnode.tar.gz"
   # Leios archives carry only the node and an older CLI, so a pinned mainline
   # release supplies bech32 and the submit API there. Every network installs
@@ -1566,6 +1625,14 @@ download_cnodebins() {
   [[ -f cardano-node ]] || err_exit "cardano-node archive downloaded, but binary 'cardano-node' was not found after extraction."
   [[ -f cardano-submit-api ]] || err_exit "cardano-node archive downloaded, but binary 'cardano-submit-api' was not found after extraction."
   [[ -f bech32 ]] || err_exit "cardano-node archive downloaded, but binary 'bech32' was not found after extraction."
+  # A release tag such as rc-2026w49a is no version: the binary says which it is.
+  if [[ "${node_mode}" == "latest" ]]; then
+    chmod 0755 cardano-node ||
+      err_exit "Could not set executable permissions on staged binary: cardano-node"
+    node_version="$(cnode_deploy_binary_version ./cardano-node)" ||
+      err_exit "cardano-node from release ${node_tag} does not report its version."
+    [[ "${support_archive}" != "cnode.tar.gz" ]] || support_version="${node_version}"
+  fi
 
   cnode_deploy_resolve_companion "cardano-cli" "${architecture}"
   cli_version="${CNODE_RESOLVED_VERSION}"
@@ -1638,7 +1705,7 @@ download_cnodebins() {
   popd >/dev/null || true
   rm -rf -- "${staging_dir}"
 
-  log_ok "Deployed cardano-node" "${node_version}"
+  log_ok "Deployed cardano-node" "${node_version}${node_tag:+, release ${node_tag}}"
   log_ok "Deployed cardano-cli" "${cli_version}"
   log_ok "Deployed cardano-submit-api" "${support_version}"
   log_ok "Deployed bech32" "${support_version}"

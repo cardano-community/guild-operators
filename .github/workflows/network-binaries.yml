@@ -1,6 +1,6 @@
 name: Network binaries
 
-# The binaries the pre-release networks pin, on both supported architectures.
+# The binaries the pre-release networks install, on both supported architectures.
 
 on:
   workflow_dispatch:
@@ -20,3 +20,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash files/tests/network-binaries.sh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

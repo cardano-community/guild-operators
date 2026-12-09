@@ -52,13 +52,28 @@ assert_eq "$(jq -er '.companions["cardano-db-sync"].version' "${RELEASE}")" "13.
 [[ "$(jq -er '.artifacts["linux-x86_64"].url' "${RELEASE}")" == */cardano-node/releases/download/11.2.0/* ]] ||
   fail "Dijkstra node comes from the 11.2.0 release"
 
+# Musashi follows the newest Leios release instead of pinning one.
 render_release musashi
-assert_eq "$(jq -er '.version' "${RELEASE}")" "11.2.0.164" "Musashi node"
+assert_eq "$(jq -er '.version' "${RELEASE}")" "latest" "Musashi node"
+assert_eq "$(jq -er '.github' "${RELEASE}")" "input-output-hk/ouroboros-leios" "Musashi node comes from the Leios releases"
+assert_eq "$(jq -er '.channel' "${RELEASE}")" "any" "Musashi takes Leios pre-releases too"
+jq -e 'has("artifacts") or has("releaseTag") | not' "${RELEASE}" >/dev/null ||
+  fail "Musashi kept a pinned node archive"
+musashi_selects() { # $1 = architecture, $2 = release asset name
+  jq -en --arg arch "$1" --arg name "$2" \
+    'input.assets[$arch] as $selector | $name | test($selector)' "${RELEASE}" >/dev/null
+}
+musashi_selects linux-x86_64 cardano-node-leios-x86_64-linux.tar.gz ||
+  fail "Musashi does not pick the Leios x86_64 archive"
+musashi_selects linux-aarch64 cardano-node-leios-aarch64-linux.tar.gz ||
+  fail "Musashi does not pick the Leios aarch64 archive"
+! musashi_selects linux-x86_64 cardano-node-leios-x86_64-linux.sha256 ||
+  fail "Musashi picks the checksum file as an archive"
+! musashi_selects linux-aarch64 cardano-node-leios-aarch64-darwin.tar.gz ||
+  fail "Musashi picks the macOS archive"
 assert_eq "$(jq -er '.companions["cardano-cli"].version' "${RELEASE}")" "11.7.0.0" "Musashi cli"
 assert_eq "$(jq -er '.companions | has("cardano-db-sync")' "${RELEASE}")" "false" "Musashi has no db-sync build"
 assert_eq "$(jq -er '.companions["cardano-node-support"].version' "${RELEASE}")" "11.2.0" "Musashi support tools"
-[[ "$(jq -er '.artifacts["linux-aarch64"].url' "${RELEASE}")" == */ouroboros-leios/releases/download/rc-*/* ]] ||
-  fail "Musashi node comes from a Leios release"
 assert_eq "$(jq -c '.tools' "${RELEASE}")" "$(jq -c '.tools' "${BASE_RELEASE}")" "tools stay in release.json"
 
 # A missing overlay must not silently deploy the mainnet build.
@@ -115,7 +130,17 @@ for spec in dijkstra:6:86400 musashi:164:21600; do
   assert_eq "${CNTOOLS_WALLET_NETWORK_ARGS[*]}" "--testnet-magic ${magic}" "${network} query magic"
   genesis="${ROOT_DIR}/files/configs/cnode/${network}/shelley-genesis.json"
   start="$(jq -er '.systemStart | fromdateiso8601' "${genesis}")"
+  CNTOOLS_SHELLEY_GENESIS="${genesis}"
   assert_eq "$(cntools_health_reference_slot "${network}" "$((start + 1000))")" "1000" "${network} slot from its start"
+  # A respin starts the network again: the deployment's genesis says when.
+  respun="${TEST_ROOT}/${network}-respun-shelley-genesis.json"
+  jq '.systemStart = "2031-02-03T04:05:06.000Z"' "${genesis}" > "${respun}"
+  CNTOOLS_SHELLEY_GENESIS="${respun}"
+  # 2031-02-03T04:05:06Z is 1927857906.
+  assert_eq "$(cntools_health_reference_slot "${network}" "$((1927857906 + 1000))")" "1000" "${network} slot after a respin"
+  CNTOOLS_SHELLEY_GENESIS=""
+  [[ "$(cntools_health_reference_slot "${network}" "$((start + 1000))")" =~ ^[0-9]+$ ]] ||
+    fail "${network} has no slot without a genesis file"
   assert_eq "$(jq -er '.epochLength' "${genesis}")" "${epoch_length}" "${network} epoch length"
   first_slot=""
   CNTOOLS_SHELLEY_GENESIS=""
@@ -124,8 +149,10 @@ for spec in dijkstra:6:86400 musashi:164:21600; do
   # A slot converts back to its time, though these networks started after the conversion's old reference date.
   slot_time=""
   cntools_timestamp_datetime_into() { printf -v "$1" '%s' "$2"; }
+  CNTOOLS_SHELLEY_GENESIS="${genesis}"
   cntools_slot_datetime_into slot_time 1000 || fail "${network} has no slot time"
   assert_eq "${slot_time}" "$((start + 1000))" "${network} slot time"
+  CNTOOLS_SHELLEY_GENESIS=""
 done
 for network in mainnet guild preprod preview; do
   CNTOOLS_NETWORK="${network}"
@@ -221,10 +248,11 @@ cnode_deploy_download_resolved_artifact() {
   work="$(mktemp -d "${TEST_ROOT}/archive.XXXXXX")"
   case "${CNODE_RESOLVED_URL}" in
     */ouroboros-leios/*)
-      fake_binary "${work}/bin/cardano-node" cardano-node "${CNODE_RESOLVED_VERSION}"
+      fake_binary "${work}/bin/cardano-node" cardano-node "${LEIOS_NODE}"
       fake_binary "${work}/bin/cardano-cli" cardano-cli "${LEIOS_CLI}"
       tar czf "${destination}" -C "${work}" bin/cardano-node bin/cardano-cli
       LEIOS_DOWNLOADS=$((LEIOS_DOWNLOADS + 1))
+      LEIOS_URL="${CNODE_RESOLVED_URL}"
       ;;
     */cardano-node/releases/*)
       fake_binary "${work}/bin/cardano-node" cardano-node "${CNODE_RESOLVED_VERSION}"
@@ -254,6 +282,42 @@ cnode_deploy_download_resolved_artifact() {
 
 cnode_deploy_architecture() { printf 'linux-x86_64'; }
 
+# GitHub's release list for Leios, newest first: a draft that must be skipped,
+# the newest published release, and an older one.
+leios_release() { # $1 = tag, $2 = draft
+  jq -n --arg tag "$1" --argjson draft "$2" '{
+    tag_name: $tag, draft: $draft, prerelease: true,
+    assets: [
+      "cardano-node-leios-x86_64-linux.tar.gz",
+      "cardano-node-leios-x86_64-linux.sha256",
+      "cardano-node-leios-aarch64-linux.tar.gz",
+      "cardano-node-leios-aarch64-darwin.tar.gz"
+    ] | map({
+      name: .,
+      browser_download_url: "https://github.com/input-output-hk/ouroboros-leios/releases/download/\($tag)/\(.)",
+      digest: ("sha256:" + ("a" * 64))
+    })
+  }'
+}
+LEIOS_RELEASES="$(jq -s . <(leios_release rc-2026w99a true) <(leios_release rc-2026w99 false) <(leios_release rc-2026w98 false))"
+
+# Only the GitHub release list may be fetched: every download is faked above.
+curl() {
+  local output="" url=""
+  while (( $# )); do
+    case "$1" in
+      -o|--output) output="$2"; shift 2 ;;
+      -m|--max-time|--config|--connect-timeout) shift 2 ;;
+      -*) shift ;;
+      *) url="$1"; shift ;;
+    esac
+  done
+  cat > /dev/null
+  [[ "${url}" == "https://api.github.com/repos/input-output-hk/ouroboros-leios/releases?per_page=20" ]] ||
+    fail "unexpected request ${url}"
+  printf '%s\n' "${LEIOS_RELEASES}" > "${output}"
+}
+
 install_network() { # $1 = network; leaves the result in HOME
   HOME="${TEST_ROOT}/$1-home"
   NODE_HOME="${TEST_ROOT}/$1-node"
@@ -262,7 +326,10 @@ install_network() { # $1 = network; leaves the result in HOME
   TMPDIR="${TEST_ROOT}"
   CNODE_SKIP_DBSYNC_DOWNLOAD="N"
   LEIOS_DOWNLOADS=0
+  LEIOS_URL=""
+  LEIOS_NODE="11.9.0.164" # what the newest Leios release reports
   LEIOS_CLI="11.3.1.0" # the Leios archive's own CLI, which must not be installed
+  CURL_TIMEOUT=60
   render_release "$1"
   cp "${RELEASE}" "${NODE_HOME}/files/cnode-release.json"
   download_cnodebins
@@ -281,7 +348,10 @@ reports cardano-submit-api 11.2.0
 reports bech32 11.2.0
 
 install_network musashi
-reports cardano-node 11.2.0.164
+reports cardano-node 11.9.0.164
+assert_eq "${LEIOS_URL}" \
+  "https://github.com/input-output-hk/ouroboros-leios/releases/download/rc-2026w99/cardano-node-leios-x86_64-linux.tar.gz" \
+  "Musashi installs the newest published Leios release"
 reports cardano-cli 11.7.0.0
 reports cardano-submit-api 11.2.0
 reports bech32 11.2.0

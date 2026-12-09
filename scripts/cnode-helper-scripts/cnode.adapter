@@ -181,6 +181,9 @@ node_adapter_init() {
   cli_version="$("${CCLI}" version | head -1 | cut -d' ' -f2)"
   minimum_versions="$(cnode_adapter_minimum_versions)" || return 1
   IFS=$'\t' read -r minimum_node_version minimum_cli_version <<< "${minimum_versions}"
+  # A network that follows the newest node release (Musashi) names no node
+  # version to compare with.
+  [[ "${minimum_node_version}" != "latest" ]] || minimum_node_version="${node_version}"
   if ! versionCheckNode "${minimum_node_version}" "${node_version}" ||
      ! versionCheckNode "${minimum_cli_version}" "${cli_version}"; then
     printf "\nGuild scripts require at least cardano-node %s ('%s' found) and cardano-cli %s ('%s' found), comparing major.minor.patch.\n" \
