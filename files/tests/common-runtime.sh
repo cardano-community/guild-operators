@@ -661,6 +661,60 @@ run_cnode_metrics_url_tests() (
   fi
 )
 
+# node_adapter_init keeps the service name env resolved (issue #1964): a
+# deployment passes its bare serviceName, a setup without a manifest may name
+# its own unit through GUILD_NODE_SERVICE_OVERRIDE.
+run_cnode_service_name_tests() (
+  local node_root="${TEST_ROOT}/cnode-service-name"
+  local fake_bin="${node_root}/bin"
+  local given expected
+
+  mkdir -p "${node_root}/files" "${fake_bin}"
+  printf '#!/usr/bin/env bash\necho "cardano-node 11.2.1 - linux-x86_64 - ghc-9.6"\n' \
+    > "${fake_bin}/cardano-node"
+  printf '#!/usr/bin/env bash\n[[ $1 == version ]] && echo "cardano-cli 11.7.0.0 - linux-x86_64 - ghc-9.6" || echo 0000\n' \
+    > "${fake_bin}/cardano-cli"
+  chmod +x "${fake_bin}/cardano-node" "${fake_bin}/cardano-cli"
+  jq -n '{schemaVersion: 1, implementation: "cnode", version: "11.2.1",
+    companions: {"cardano-cli": {version: "11.7.0.0"}}}' \
+    > "${node_root}/files/cnode-release.json"
+  jq -n '{ByronGenesisFile: "byron.json", ShelleyGenesisFile: "shelley.json",
+    AlonzoGenesisFile: "alonzo.json", ConwayGenesisFile: "conway.json"}' \
+    > "${node_root}/files/config.json"
+  for given in byron shelley alonzo conway; do
+    printf '{}\n' > "${node_root}/files/${given}.json"
+  done
+
+  # shellcheck source=/dev/null
+  . "${REPO_ROOT}/scripts/common-helper-scripts/lib/node-api.library"
+  # shellcheck source=/dev/null
+  . "${REPO_ROOT}/scripts/cnode-helper-scripts/cnode.adapter"
+  versionCheckNode() { return 0; }
+  check_valid_host() { return 0; }
+  check_valid_port() { return 0; }
+  common_select_network() { return 0; }
+
+  while IFS='|' read -r given expected; do
+    (
+      NODE_HOME="${node_root}" CNODE_HOME="${node_root}" CNODE_VNAME="cnode"
+      CNODEBIN="${fake_bin}/cardano-node" CCLI="${fake_bin}/cardano-cli"
+      CONFIG="${node_root}/files/config.json" SOCKET="${node_root}/node.socket"
+      PROM_HOST="127.0.0.1" PROM_PORT="12798" CNODE_PORT="6000"
+      NODE_SERVICE="${given}"
+      set +u
+      node_adapter_init monitor >/dev/null ||
+        fail "cnode monitor init failed for service '${given}'"
+      assert_eq "${NODE_SERVICE}" "${expected}" \
+        "cnode service name from '${given}'"
+    )
+  done <<'EOF'
+|cnode.service
+cnode|cnode.service
+cardano-node|cardano-node.service
+cardano-node.service|cardano-node.service
+EOF
+)
+
 run_exact_update_tests() (
   local update_root="${TEST_ROOT}/exact-update"
   local fake_bin="${update_root}/bin"
@@ -1384,6 +1438,7 @@ run_env_manifest_fail_closed_tests
 run_exponent_tests
 run_glive_helper_tests
 run_cnode_metrics_url_tests
+run_cnode_service_name_tests
 run_exact_update_tests
 run_bundle_transaction_tests
 
