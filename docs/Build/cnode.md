@@ -290,7 +290,7 @@ Later deployments preserve the operator's existing `CNODE_PORT` setting unless
 the common environment is explicitly replaced with `-s s`.
 
 The current manifest was verified against the official
-[cardano-node 11.1.3 release](https://github.com/IntersectMBO/cardano-node/releases/tag/11.1.3)
+[cardano-node 11.2.1 release](https://github.com/IntersectMBO/cardano-node/releases/tag/11.2.1)
 and
 [cardano-cli 11.7.0.0 release](https://github.com/IntersectMBO/cardano-cli/releases/tag/cardano-cli-11.7.0.0),
 using their published GitHub release-asset digests.
