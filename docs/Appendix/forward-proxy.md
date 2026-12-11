@@ -274,7 +274,7 @@ upgrade.
 | CNTools | Koios; the pool's metadata URL, any host, when you register or modify a pool; governance metadata URLs, and for `ipfs://` links the gateways in Settings → IPFS Gateways (`gateway.pinata.cloud`, `ipfs.filebase.io` unless changed); `api.projectcatalyst.io` (Catalyst); GitHub releases of fzf and gum, when CNTools installs them; `raw.githubusercontent.com` (updates, CIP-0094 polls) |
 | gLiveView | Koios; `ip-api.com` over plain HTTP (peer locations), so it needs `http_proxy`; `api.github.com` (update check) |
 | Telegram alerts (`TG_BOT_TOKEN` set) | `api.telegram.org` |
-| `setup-grest.sh` | `raw.githubusercontent.com`, `api.github.com`, `github.com` (PostgREST), `www.haproxy.org` over plain HTTP (HAProxy source), `share.koios.rest` (pg_cardano), `api.koios.rest` (API specification) |
+| `setup-grest.sh` | `raw.githubusercontent.com`, `api.github.com`, `github.com` (PostgREST), `www.haproxy.org` over plain HTTP (HAProxy source), `share.koios.rest` (pg_cardano, pool metadata fetcher), `api.koios.rest` (API specification) |
 | gRest cron jobs and `grest-poll.sh` | `github.com` (Token Registry), `raw.githubusercontent.com` (pool groups), `api.koios.rest` (API specification) |
 | `setup_mon.sh` (legacy monitoring) | `github.com` (Prometheus, node_exporter), `dl.grafana.com`, `raw.githubusercontent.com` (dashboards) |
 | Docker image build | Debian package mirrors, plus the `guild-deploy.sh` hosts above |

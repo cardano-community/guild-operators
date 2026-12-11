@@ -1,11 +1,76 @@
 # Koios gRest Changelog
 
 !!! note "Historical archive"
-    This page preserves Guild Operators' embedded Koios release history
-    through `1.3.2`. It is not the current deployment selector. The current
-    `setup-grest.sh` pins Koios artifacts `v1.4.2`; inspect that script and the
-    [upstream Koios artifacts releases](https://github.com/cardano-community/koios-artifacts/releases)
-    for the active release.
+    This page preserves Guild Operators' embedded Koios release history. It is not the current deployment selector: `setup-grest.sh` pins the Koios artifacts release it deploys. Inspect that script and the [upstream Koios artifacts releases](https://github.com/cardano-community/koios-artifacts/releases) for the active release.
+
+## [1.5.0-rc] - For all networks.
+
+Release candidate for the Dijkstra era. It adds direct deposit and BLS key data, replaces db-sync's off-chain pool metadata fetcher with `koios-pool-meta-fetcher`, and rewrites `/tx_info` to decode the stored transaction CBOR. Existing response fields are kept.
+
+## New endpoints added:
+- `/account_direct_deposits` - Direct deposit history for given stake addresses
+- `/pool_bls_coverage` - BLS key coverage of active stake for given pools
+
+### Data Input/Output Changes:
+- Output - `/account_info` - Add `direct_deposit`; direct deposits are counted in the account balance and `rewards_available` is kept
+- Output - `/account_txs`, `/account_update_history` - Include direct deposits
+- Output - `/pool_info`, `/pool_registrations`, `/pool_updates` - Add `bls_key`, `bls_key_pop` and the current registration's `deposit`
+- Output - `/pool_list`, `/pool_info`, `/pool_metadata` - Off-chain metadata now comes from `grest.pool_offchain_metadata`, filled by `koios-pool-meta-fetcher`
+- Output - `/tx_info` - Add Dijkstra deposits, balance intervals, `guards`, `required_guards`, BLS keys and `parent_tx_hash`; the transaction body is decoded from `tx_cbor` with pg_cardano
+- Output - `/tx_cbor`, `/block_txs`, `/block_tx_info` - Add `parent_tx_hash`/sub-transaction fields
+- Output - `/blocks`, `/block_info` - Add `has_leios_cert` and `sub_tx_count`
+- Output - `/epoch_params`, `/param_updates` - Add Dijkstra, Leios and Peras protocol parameters
+- Output - `/genesis` - Add `dijkstragenesis`
+
+### Deprecations:
+- None
+
+### Retirements:
+- None
+
+### Chores:
+- Add `koios-pool-meta-fetcher` and `grest.pool_offchain_metadata`; the pool endpoints no longer read `public.off_chain_pool_data`
+- Support db-sync's Dijkstra tables (CIP-118 sub-transactions, direct deposits, BLS keys), which require the `dijkstra-0-0` db-sync build
+- Rewrite `/tx_info` around pg_cardano 1.3.0's transaction decoder [#431]
+
+[#431]: https://github.com/cardano-community/koios-artifacts/pull/431
+
+## [1.4.3] - For all networks.
+
+Patch release over v1.4.2. It fixes the `*_txs` block lookup and the `address_outputs` boundary, adds `valid_contract` to the CBOR endpoints, and includes the fixes and performance work that do not depend on Dijkstra.
+
+## New endpoints added:
+- None
+
+### Data Input/Output Changes:
+- Output - `/account_info` - `total_balance` includes proposal refunds, and cached accounts return proposal refunds as `proposal_refund` instead of treasury payouts
+- Output - `/account_txs` - Include transactions that only withdraw rewards for the stake address
+- Output - `/param_updates` - Add the Conway protocol parameters
+- Output - `/genesis` - Add `conwaygenesis`
+- Output - `/plutus_script_list` - Include Plutus V3 and later scripts
+- Output - `/tx_cbor`, `/block_tx_cbor`, `/block_tx_info` - Add `valid_contract` [#414]
+- Output - `/address_outputs` - `_after_block_height` is inclusive; the block lookup uses `block_no` [#430] [#432]
+
+### Deprecations:
+- None
+
+### Retirements:
+- None
+
+### Chores:
+- Fix the block lookup in `account_txs`, `address_txs`, `credential_txs` and `address_outputs`, and optimise `asset_txs` [#430]
+- Add indexes for `tx_out`, voting procedures, DRep/committee registrations, redeemers and `delegation_vote`, and drop `idx_tx_out_address_id` [#430]
+- Optimise the pool info, totals, address info, pool delegators and governance queries, and turn JIT off for `authenticator`
+- Read the CIP-88 pool key registration from the verified bytes in `pool_calidus_keys`
+- Fix the pool history and pool info caches, including the pool retirement trigger
+- Fix account balances and the Plutus V3 script listing [#426]
+- Correct the `address_list` operation ID, the `proposal_refund` field name, the `proto_major`/`proto_minor` descriptions, the pool status enum and the script type/redeemer enums in the specification
+- Remove leftover guild references from the specification and test tooling
+
+[#414]: https://github.com/cardano-community/koios-artifacts/issues/414
+[#426]: https://github.com/cardano-community/koios-artifacts/pull/426
+[#430]: https://github.com/cardano-community/koios-artifacts/issues/430
+[#432]: https://github.com/cardano-community/koios-artifacts/pull/432
 
 ## [1.3.2] - For all networks.
 

@@ -10,13 +10,14 @@
 #CRON_SCRIPTS_DIR="${CNODE_HOME}/scripts/cron-scripts"   # Folder to hold cron job scripts
 #CRON_DIR="/etc/cron.d"                                  # Cron job deployment folders
 #PGDATABASE="cexplorer"                                  # Name of Postgres database used for deployment
+#PGSOCKET="/var/run/postgresql"                          # Postgres unix socket directory used by the pool metadata fetcher
 #HAPROXY_CFG="${CNODE_HOME}/files/haproxy.cfg"           # Location of HAProxy config file
 
 ######################################
 # Do NOT modify code below           #
 ######################################
 
-SGVERSION=v1.5.0-wip
+SGVERSION=v1.5.0rc
 
 ######## Functions ########
   usage() {
@@ -213,27 +214,32 @@ SGVERSION=v1.5.0-wip
     [[ -z "${CRON_SCRIPTS_DIR}" ]] && CRON_SCRIPTS_DIR="${CNODE_HOME}/scripts/cron-scripts"
     [[ -z "${CRON_DIR}" ]] && CRON_DIR="/etc/cron.d"
     [[ -z "${PGDATABASE}" ]] && PGDATABASE="cexplorer"
+    [[ -z "${PGSOCKET}" ]] && PGSOCKET="/var/run/postgresql"
     [[ -z "${HAPROXY_CFG}" ]] && HAPROXY_CFG="${CNODE_HOME}/files/haproxy.cfg"
-    # A pre-release network runs a db-sync with tables the released SQL doesn't read,
-    # so it follows the koios-artifacts branch built for it.
-    case ${NWMAGIC} in
-      6) SGVERSION="dijkstra" ;;
-    esac
     [[ -z "${DB_SCRIPTS_URL}" ]] && DB_SCRIPTS_URL="https://raw.githubusercontent.com/${G_ACCOUNT}/koios-artifacts/${SGVERSION}/files/grest/rpc/db-scripts"
     DOCS_URL="https://cardano-community.github.io/guild-operators"
     [[ -z "${PGPASSFILE}" ]] && export PGPASSFILE="${CNODE_HOME}"/priv/.pgpass
-    # Fail over only to a public Koios instance on the same network. Others, such
-    # as dijkstra, have none, so they get an error instead of another network's data.
+    # Fail over only to a public Koios instance on the same network, so that a
+    # network without one gets an error instead of another network's data.
     case ${NWMAGIC} in
       764824073)  KOIOS_SRV="api.koios.rest" ;;
       1) KOIOS_SRV="preprod.koios.rest" ;;
       2) KOIOS_SRV="preview.koios.rest" ;;
+      6) KOIOS_SRV="dijkstra.koios.rest" ;;
       141) KOIOS_SRV="guild.koios.rest" ;;
       *) KOIOS_SRV="" ;;
     esac
     # The API definition is the same on every network.
     KOIOS_SPEC_SRV="${KOIOS_SRV:-api.koios.rest}"
     API_DOCS_URL="https://${KOIOS_SPEC_SRV}"
+    # The metadata fetcher validates this name at startup.
+    case ${NWMAGIC} in
+      764824073) META_FETCHER_NETWORK="mainnet" ;;
+      1) META_FETCHER_NETWORK="preprod" ;;
+      2) META_FETCHER_NETWORK="preview" ;;
+      6) META_FETCHER_NETWORK="dijkstra" ;;
+      *) META_FETCHER_NETWORK="" ;;
+    esac
   }
 
   parse_args() {
@@ -261,6 +267,10 @@ SGVERSION=v1.5.0-wip
     mkdir -p ~/tmp
     [[ ! $(id -u authenticator 2>/dev/null) ]] && sudo useradd authenticator -d /home/authenticator -m
     [[ ! $(id -nG authenticator 2>/dev/null | grep -q "${USER}") ]] && sudo usermod -a -G "${USER}" authenticator
+    # The fetcher connects with peer auth as this role, so the OS user must match it.
+    [[ ! $(getent group grest_owner 2>/dev/null) ]] && sudo groupadd grest_owner
+    [[ ! $(id -u grest_owner 2>/dev/null) ]] && sudo useradd grest_owner -d /home/grest_owner -m -g grest_owner
+    [[ ! $(id -nG grest_owner 2>/dev/null | grep -q "${USER}") ]] && sudo usermod -a -G "${USER}" grest_owner
     [[ ! -d /home/authenticator/.local/bin ]] && sudo mkdir -p /home/authenticator/.local/bin
     [[ -d /opt/cardano/cnode/priv ]] && [[ "$(stat -c '%a' /opt/cardano/cnode/priv | tr -d \ )" -lt 750 ]] && sudo chmod 750 "${CNODE_HOME}"/priv
     [[ -f /opt/cardano/cnode/priv/grest.conf ]] && [[ "$(stat -c '%a' /opt/cardano/cnode/priv/grest.conf | tr -d \ )" -lt 640 ]] && sudo chmod 640 "${CNODE_HOME}"/priv/grest.conf
@@ -356,7 +366,7 @@ SGVERSION=v1.5.0-wip
       pgcardano_binary=linux_amd64.tar.gz
     fi
     # The share holds the pg_cardano release files under the names they have on GitHub
-    pgcardano_asset_url="https://share.koios.rest/api/public/dl/xFdZDfM4/bin/pg_cardano_v1.2.3_${pgcardano_binary}"
+    pgcardano_asset_url="https://share.koios.rest/api/public/dl/xFdZDfM4/bin/pg_cardano_v1.3.0_${pgcardano_binary}"
     if curl -sL -f -m ${CURL_TIMEOUT} -o pg_cardano.tar.gz "${pgcardano_asset_url}"; then
       tar xf pg_cardano.tar.gz &>/dev/null && rm -f pg_cardano.tar.gz
       pushd pg_cardano >/dev/null || err_exit
@@ -377,6 +387,101 @@ SGVERSION=v1.5.0-wip
     psql -qtAX -d ${PGDATABASE} -c "DROP EXTENSION IF EXISTS pg_cardano;CREATE EXTENSION pg_cardano;" >/dev/null
     # Sessions opened before the update keep the old library, and PostgREST keeps its sessions open: restart it if it runs
     sudo systemctl try-restart "${CNODE_VNAME}-postgrest.service" 2>/dev/null || true
+  }
+
+  deploy_pool_meta_fetcher_systemd() {
+    printf "  Pool Metadata Fetcher Service\n"
+    sudo bash -c "cat <<-EOF > /etc/systemd/system/${CNODE_VNAME}-pool-meta-fetcher.service
+			[Unit]
+			Description=Koios pool metadata fetcher
+			After=network-online.target postgresql.service
+			Wants=network-online.target
+
+			[Service]
+			Type=simple
+			User=grest_owner
+			Group=grest_owner
+			Restart=on-failure
+			RestartSec=10
+			LimitNOFILE=65536
+			NoNewPrivileges=true
+			PrivateDevices=true
+			PrivateTmp=true
+			ExecStart=/usr/local/bin/pool-meta-fetcher --config ${CNODE_HOME}/priv/pool-meta-fetcher.yaml
+			ExecReload=/bin/kill -HUP \\\$MAINPID
+			SyslogIdentifier=koios-pool-meta-fetcher
+
+			[Install]
+			WantedBy=multi-user.target
+			EOF"
+    sudo systemctl daemon-reload
+    sudo systemctl enable ${CNODE_VNAME}-pool-meta-fetcher.service >/dev/null 2>&1
+  }
+
+  # Description : Installs koios-pool-meta-fetcher, which fills grest.pool_offchain_metadata.
+  #             : pool_info, pool_list and pool_metadata read that table instead of public.off_chain_pool_data.
+  deploy_pool_meta_fetcher() {
+    printf "[Re]Installing koios-pool-meta-fetcher..\n"
+    if [[ -z "${META_FETCHER_NETWORK}" ]]; then
+      printf "  Skipping: koios-pool-meta-fetcher has no network name for magic %s.\n" "${NWMAGIC}"
+      return 0
+    fi
+    setup_pool_meta_fetcher_grants
+    deploy_pool_meta_fetcher_binary
+    deploy_pool_meta_fetcher_config
+    [[ -f /etc/systemd/system/${CNODE_VNAME}-pool-meta-fetcher.service ]] || deploy_pool_meta_fetcher_systemd
+    sudo systemctl restart ${CNODE_VNAME}-pool-meta-fetcher.service
+  }
+
+  # Description : Downloads the prebuilt koios-pool-meta-fetcher for this host's architecture.
+  deploy_pool_meta_fetcher_binary() {
+    local binary_url bin_dir bin_path arch
+
+    printf "  Installing koios-pool-meta-fetcher binary..\n"
+    arch="$(uname -m)"
+    if [ -z "${arch##*aarch64*}" ]; then
+      binary_url="https://share.koios.rest/api/public/dl/xFdZDfM4/bin/pool-meta-fetcher_${SGVERSION}_linux_arm64.tar.gz"
+    else
+      binary_url="https://share.koios.rest/api/public/dl/xFdZDfM4/bin/pool-meta-fetcher_${SGVERSION}_linux_amd64.tar.gz"
+    fi
+    bin_dir="${HOME}/tmp/pool-meta-fetcher-bin"
+    pushd ~/tmp >/dev/null || err_exit
+    if ! curl -sL -f -m 300 -o pool-meta-fetcher.tar.gz "${binary_url}"; then
+      err_exit "Could not download ${binary_url}"
+    fi
+    rm -rf "${bin_dir}" && mkdir -p "${bin_dir}"
+    tar -xzf pool-meta-fetcher.tar.gz -C "${bin_dir}" || err_exit "Could not unpack ${binary_url}"
+    rm -f pool-meta-fetcher.tar.gz
+    bin_path="$(find "${bin_dir}" -maxdepth 2 -type f -name pool-meta-fetcher -print -quit)"
+    [[ -n "${bin_path}" ]] || err_exit "${binary_url} did not contain a pool-meta-fetcher binary"
+    sudo install -m 0755 "${bin_path}" /usr/local/bin/pool-meta-fetcher || err_exit "Could not install pool-meta-fetcher"
+    popd >/dev/null || err_exit
+  }
+
+  # Description : Writes the fetcher config once; later runs keep the operator's edits.
+  deploy_pool_meta_fetcher_config() {
+    local config_file="${CNODE_HOME}/priv/pool-meta-fetcher.yaml"
+
+    [[ -f "${config_file}" ]] && return 0
+    # pgx defaults an empty URL host to /tmp, so name the socket explicitly.
+    printf 'database_url: "postgres://grest_owner@/%s?host=%s"\nnetwork_name: %s\nschema_name: grest\nfetch:\n  enabled: true\nhealth:\n  listen_addr: 127.0.0.1\n' \
+      "${PGDATABASE}" "${PGSOCKET}" "${META_FETCHER_NETWORK}" | sudo tee "${config_file}" >/dev/null
+    sudo chown "${USER}":"${USER}" "${config_file}"
+    sudo chmod 640 "${config_file}"
+  }
+
+  # Description : Grants the fetcher's role the chain tables it reads and the schema objects it writes.
+  #             : CREATE on grest is for golang-migrate's schema_migrations table.
+  setup_pool_meta_fetcher_grants() {
+    local output
+
+    ! output=$(psql "${PGDATABASE}" -v ON_ERROR_STOP=1 -q -c '
+      DO $$ BEGIN CREATE ROLE grest_owner NOLOGIN; EXCEPTION WHEN DUPLICATE_OBJECT THEN NULL; END $$;
+      ALTER ROLE grest_owner LOGIN;
+      GRANT USAGE, CREATE ON SCHEMA grest TO grest_owner;
+      GRANT USAGE ON SCHEMA public TO grest_owner;
+      GRANT SELECT ON public.pool_update, public.pool_hash, public.pool_metadata_ref, public.epoch_param TO grest_owner;
+    ' 2>&1) && err_exit "${output}"
   }
 
   deploy_haproxy() {
@@ -618,6 +723,7 @@ SGVERSION=v1.5.0-wip
 			[Install]
 			WantedBy=multi-user.target
 			EOF"
+    if [[ -x /usr/local/bin/pool-meta-fetcher ]]; then deploy_pool_meta_fetcher_systemd; fi
     sudo systemctl daemon-reload && sudo systemctl enable ${CNODE_VNAME}-postgrest.service ${CNODE_VNAME}-haproxy.service ${CNODE_VNAME}-grest_exporter.service >/dev/null 2>&1
     printf "  Done!! Please ensure to all [re]start services above!\n"
   }
@@ -665,6 +771,7 @@ SGVERSION=v1.5.0-wip
   # Description : Fully reset the grest node from the database POV.
   reset_grest() {
     local tr_dir="${HOME}/git/${CNODE_VNAME}-token-registry"
+    sudo systemctl stop ${CNODE_VNAME}-pool-meta-fetcher.service 2>/dev/null || true
     sudo systemctl stop ${CNODE_VNAME}-postgrest.service
     [[ -d "${tr_dir}" ]] && rm -rf "${tr_dir}"
     recreate_grest_schema
@@ -694,6 +801,12 @@ SGVERSION=v1.5.0-wip
     check_db_status
     if [[ $? -eq 1 ]]; then
       err_exit "Please wait for Cardano DBSync to populate PostgreSQL DB at least until Alonzo fork, and then re-run this setup script with the -q flag."
+    fi
+
+    # v1.5.0rc reads CIP-118 and BLS fields that only the Dijkstra-enabled db-sync has.
+    if [[ "$(psql "${PGDATABASE}" -qtAX -c "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'public' AND ((table_name = 'tx' AND column_name = 'parent_tx_id') OR (table_name = 'pool_update' AND column_name = 'bls_key') OR (table_name = 'direct_deposit' AND column_name = 'tx_id'))" 2>/dev/null)" != "3" ]]; then
+      printf "  \e[33mWARNING\e[0m: db-sync lacks the Dijkstra columns this release reads (tx.parent_tx_id, pool_update.bls_key, direct_deposit).\n"
+      printf "           Some RPC functions will fail to deploy or run; use the dijkstra-0-0 db-sync build.\n"
     fi
 
     printf "  Downloading DBSync RPC functions from Guild Operators GitHub store...\n"
@@ -751,6 +864,6 @@ SGVERSION=v1.5.0-wip
     check_db_status || err_exit "Please wait for Cardano DBSync to populate PostgreSQL DB at least until Alonzo fork, and then re-run this setup script with the -r flag."
     remove_all_grest_cron_jobs; reset_grest; deploy_pgcardano_ext
   fi
-  if [[ "${DB_QRY_UPDATES}" == "Y" ]]; then remove_all_grest_cron_jobs; setup_db_basics; deploy_query_updates; update_grest_version; fi
+  if [[ "${DB_QRY_UPDATES}" == "Y" ]]; then remove_all_grest_cron_jobs; setup_db_basics; deploy_query_updates; update_grest_version; deploy_pool_meta_fetcher; fi
   pushd -0 >/dev/null || err_exit
   dirs -c

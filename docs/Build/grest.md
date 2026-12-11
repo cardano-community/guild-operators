@@ -43,12 +43,7 @@ Ensure that you can connect to PostgreSQL using the command above (quit with
 deploys the Koios query bundle pinned in that script.
 
 !!! note "Release selection"
-    The current setup script pins Koios artifacts `v1.4.2`. Its `-b` option
-    selects and persists a Guild Operators source branch in
-    `${CNODE_HOME}/.deployment.json`; it does not select a Koios artifact
-    release. PostgREST `v14.10`, HAProxy `3.2.21`, and `pg_cardano` `1.2.3`
-    are also constants owned by `setup-grest.sh`; they are not entries in the
-    cnode release manifest.
+    The setup script pins the Koios artifacts release it deploys. Its `-b` option selects and persists a Guild Operators source branch in `${CNODE_HOME}/.deployment.json`; it does not select a Koios artifact release. PostgREST, HAProxy, and `pg_cardano` versions are also constants owned by `setup-grest.sh`; they are not entries in the cnode release manifest. Inspect that script and the [upstream Koios artifacts releases](https://github.com/cardano-community/koios-artifacts/releases) for the active versions.
 
 The implemented command syntax is:
 
@@ -105,6 +100,10 @@ The default ports used will make haproxy instance available at port 8053 or 8453
 !!! info "Reminder"
 
     Once you've successfully deployed the grest instance, it will deploy certain cron jobs that will ensure the relevant cache tables are updated periodically. Until these have finished (especially on first run, when it could take an hour or so on mainnet), your instance will likely not pass any tests from `grest-poll.sh`, but that's expected.
+
+!!! note "Pool metadata fetcher"
+
+    `-q` also installs `koios-pool-meta-fetcher`, the daemon that fills `grest.pool_offchain_metadata`. `pool_info`, `pool_list` and `pool_metadata` read that table instead of `public.off_chain_pool_data`. It runs as the `grest_owner` OS/DB user from `${CNODE_VNAME}-pool-meta-fetcher.service`, using `${CNODE_HOME}/priv/pool-meta-fetcher.yaml` (created on first run and not overwritten later). It is installed on mainnet, preprod, preview and dijkstra; until its first fetch cycle completes, the pool metadata fields are empty.
 
 ### Enable TLS on HAProxy {: id="tls"}
 
