@@ -160,7 +160,7 @@ implementation can expose a different subset.
 | Role | A badge under the name: `RELAY` on blue, or `BLOCK PRODUCER` on gold. The compact layout starts its top line with the same badge. cnode and Dingo derive producer mode from the live forging metric; Amaru from the operational-certificate gauges that only a block producer exports. Without colours the badge reads `[RELAY]` or `[BLOCK PRODUCER]`. |
 | Implementation and version | The node implementation, and the version reported by the running process or its build metric. |
 | Network and up | The configured network, and the elapsed time for the current node process, not host uptime. The seconds are left out when the line would not fit the rail. |
-| Sync | The tip gap, or the sync phase while the node reports one. |
+| Sync | The tip gap, or the sync phase while the node reports one. Red whatever the gap while the node [does not follow the chain](#a-node-that-lost-the-chain). |
 | Peers | Outgoing and incoming connections as the node counts them. |
 | Blocks | How long the last block took to arrive. |
 | KES, Op cert | On a producer: remaining KES periods, and the certificate counters on disk and on chain. |
@@ -269,6 +269,10 @@ details the validation recorded:
 ✗ missed         Tue 17 20:41:07   74,467        —  node woke late
 ✓ confirmed      Tue 17 21:10:52   76,252  131,940  forged in 0.11 s
 ```
+
+`node was cut off from the network` stands beside a block Amaru forged while no
+blocks from other pools reached it: `? no result` until the node follows the
+chain again, then usually `ghosted`.
 
 A slot battle note says whose VRF output was lower, the value cardano-node
 compares to break the tie; the lower one wins unless the next leader built on
@@ -605,12 +609,14 @@ gLiveView checks:
 | The node starting, with its phase and how far it is | Info |
 | No metrics from the node, or its process not running | Error |
 | Metrics port taken: the metrics on the node's port come from another node that started earlier, or the node logged that it could not open the port. Give each deployment its own `PrometheusSimple` port | Error |
-| `config.json` sets a consensus mode the running node did not start in, such as `GenesisMode` after `guild-deploy.sh -s u`, or `config.json` changed after the node started. Both need a restart; a reload does not change them | Warning |
+| `config.json` sets a consensus mode the running node did not start in, such as `GenesisMode` after `guild-deploy.sh -s u`. It needs a restart; a reload does not change it | Warning |
+| Restart for new config: a file the node reads only when it starts changed after the start. That is `config.json` on cardano-node, `scripts/amaru.env` on Amaru, peers included, and `files/dingo.yaml` and `scripts/dingo.env` on Dingo | Warning |
 | `topology.json` or the peer snapshot changed after the node started, and its log shows no reload since: `cnode.sh systemd reload` | Warning |
 | No node socket a minute after the node is ready, so CNTools and `cardano-cli` cannot reach it; names the node's own `--socket-path` when it differs from `SOCKET` in `env` | Warning |
 | Genesis mode: five minutes in PreSyncing, with the big ledger peers active and needed | Warning |
 | An alert the node raises | Error |
-| No outgoing peers five minutes after the node started | Error |
+| No outgoing peers five minutes after the node started. Amaru can also fetch blocks over a connection a peer opened to it, so while it has incoming peers the notice waits until too few blocks arrive | Error |
+| Not following chain: the tip is over 600 slots behind the clock, and fewer than three blocks joined the node's chain in five minutes. See [A node that lost the chain](#a-node-that-lost-the-chain) | Error |
 | KES periods left, on a producer | Warning at 15 or fewer, error at 5 or fewer |
 | Operational certificate counter on disk neither equal to the chain's nor one higher | Error |
 | Pledge not met, or pool retired, from Koios | Error |
@@ -631,6 +637,27 @@ up. Below the notices the Notices page lists the last 200 events since
 gLiveView started, newest first; `Tab` puts the focus on the list to scroll it.
 The [Node & network page](#node-network-page) shows the consensus mode the node
 started in and its Genesis state.
+
+### A node that lost the chain
+
+The tip gap alone does not say that a node is in trouble: it is just as wide
+while a node syncs. So gLiveView also counts the blocks that join the node's
+chain. The network makes one every 20 seconds on average, about 15 in five
+minutes, and a node that syncs adds far more. "Not following chain" comes up
+when fewer than three arrived in five minutes and the gap is in the red, over
+600 slots. On a node that ran fine, that is ten minutes after its last block; on
+one that gLiveView has just started to watch, it takes the first five minutes.
+By chance neither happens: a healthy chain practically never goes 600 slots
+without a block.
+
+The notice does not come up while the node starts, replays its ledger or
+reports a sync phase, or while cardano-node waits in Genesis pre-syncing, which
+has its own notice. It clears once three new blocks arrive within five minutes,
+so a node that catches up loses it at once, however far behind it still is. One
+new block is not enough: a block producer without peers goes on forging, and
+each block it makes closes the gap for a few minutes although the network never
+sees it. While the notice is up, the gap is red and the status reads
+`Not following` even then.
 
 ## Peer analysis
 

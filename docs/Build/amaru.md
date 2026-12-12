@@ -454,6 +454,18 @@ again on every run, and decides them once Koios answers; `validate <epoch>`
 checks older ones. Running the service keeps this rare, since it decides each
 slot within minutes, while the journal and the chain database still have it.
 
+The chain database holds the node's own best chain, which is the network's only
+while the node follows it. A block producer that lost its peers goes on
+forging, and every block it makes is the new tip of a chain only it has. So
+nothing is decided while the chain has fewer than three blocks in its last 300
+slots, where the network makes about 15: the service logs that the node is cut
+off, leaves the slots at `leader`, and keeps what the journal says about each
+forged block with the reason `isolated`. Once the node follows the chain again
+it decides them, in older epochs too; a block that only the node's own chain had
+becomes `ghosted` with that reason. `validate all` and `validate <epoch>` stop
+with an error meanwhile. Before a block is `confirmed`, Koios must have it too
+when it answers.
+
 A slot is decided `CONFIRM_SLOT_CNT` slots after it passed (600 by default),
 and a forged block once `CONFIRM_BLOCK_CNT` blocks are built on it (15 by
 default). Both are user variables of the script. What the journal said is

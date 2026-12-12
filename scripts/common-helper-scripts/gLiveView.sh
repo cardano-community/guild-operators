@@ -26,7 +26,7 @@
 # Do NOT modify code below           #
 ######################################
 
-GLV_VERSION=v2.1.0
+GLV_VERSION=v2.2.0
 
 PARENT="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
 
@@ -780,6 +780,15 @@ glv_data_init() {
   D_TOPO_NOLOG=N
   D_START_SEEN=0
   D_RECONF_PID=''
+  # Whether blocks still reach the node's chain: the count since D_FEED_AT, Y
+  # in D_FEED_SLOW when too few came, and in D_STALLED when the tip is far
+  # behind as well.
+  D_FEED_PID=''
+  D_FEED_AT=''
+  D_FEED_SEEN=0
+  D_FEED_BLOCK=0
+  D_FEED_SLOW=''
+  D_STALLED=''
   GLV_LAUNCH_LINES=()
   GLV_LAUNCH_EVENTS=()
   glv_notices_load
@@ -854,7 +863,7 @@ glv_data_event() {
 # Notices that need the node's metrics stay while it is away, so that a
 # restart does not clear and raise them again. The node's own notice has its
 # "node lost" and "node back" events already.
-GLV_NOTICE_NEEDS_NODE=' alert kes opcert pool peers restart release mithril-reg '
+GLV_NOTICE_NEEDS_NODE=' alert kes opcert pool peers stall restart release mithril-reg '
 GLV_NOTICE_QUIET=' node '
 
 # glv_notice <id> <error|warning|info> <title> <text> [key]: raises a notice or
@@ -1110,7 +1119,7 @@ glv_notices_node() {
 # glv_notices_check: raises what the collected figures call for and clears
 # the rest. Thresholds are the ones the panels colour by.
 glv_notices_check() {
-  local text colour names them when restart service="${NODE_SERVICE%.service}"
+  local text colour names them when restart peers='' service="${NODE_SERVICE%.service}"
   N_RAISED=()
   glv_notices_node
   if [[ -n "${D_PID}" && "${D_STAGE}" != starting ]]; then
@@ -1175,10 +1184,34 @@ glv_notices_check() {
     if node_metric_has node_alert && [[ -n "${node_alert:-}" ]]; then
       glv_notice alert error "Alert: ${node_alert}" "${D_IMPL} reports a problem: ${node_alert}." "alert|${node_alert}"
     fi
-    if node_metric_has conn_outgoing && [[ "${conn_outgoing:-}" == 0 ]] &&
-       glv_is_int "${D_UPTIME}" && (( D_UPTIME >= 300 )); then
+    if node_metric_has conn_outgoing; then
+      # Amaru can also fetch blocks over a connection a peer opened to it, so
+      # with incoming peers it counts once too few blocks arrive.
+      if [[ "${conn_outgoing:-}" == 0 ]] &&
+         { ! node_metric_has conn_incoming || [[ "${conn_incoming:-0}" == 0 || "${D_FEED_SLOW}" == Y ]]; }; then
+        peers="no outgoing connection"
+      fi
+    elif node_metric_has conn_total && [[ "${conn_total:-}" == 0 ]]; then
+      peers="no connection to any peer"
+    fi
+    if [[ -n "${peers}" ]] && glv_is_int "${D_UPTIME}" && (( D_UPTIME >= 300 )); then
+      names="its topology"
+      [[ "${NODE_IMPLEMENTATION:-}" != amaru ]] || names="its peers (AMARU_PEER in scripts/amaru.env)"
       glv_notice peers error "No outgoing peers" \
-        "${D_IMPL} has no outgoing connection, so it receives no new blocks. Check its topology and that the host can reach the network."
+        "${D_IMPL} has ${peers}, so it receives no new blocks. Check ${names} and that the host can reach the network."
+    fi
+    if [[ "${D_STALLED}" == Y ]]; then
+      text="Fewer than ${GLV_FEED_BLOCKS} blocks joined the node's chain in $((GLV_FEED_SECONDS / 60)) minutes"
+      if glv_is_int "${D_BLOCK_EVERY:-}"; then text+=", while the network makes one every ${D_BLOCK_EVERY} s on average"; fi
+      text+=", so ${D_IMPL} does not follow it."
+      if glv_is_int "${D_TIP_GAP}" && (( D_TIP_GAP > 600 )); then
+        glv_fmt_span when "$((D_TIP_GAP * ${SLOT_LENGTH:-1}))"
+        text+=" Its tip is ${when} old."
+      fi
+      [[ "${D_ROLE}" != Core ]] ||
+        text+=" The blocks it makes meanwhile extend a chain only this node has, and are lost."
+      text+=" Check its connections on the Peers page (3) and that this host reaches its peers, then its log: journalctl -u ${service} -n 100"
+      glv_notice stall error "Not following chain" "${text}"
     fi
     if [[ "${D_ROLE}" == Core ]]; then
       if node_metric_has remaining_kes_periods; then
@@ -1384,6 +1417,43 @@ glv_data_watch() {
     else glv_data_event "sync done" "${D_LAST_PHASE}"; fi
     D_LAST_PHASE="${phase}"
   fi
+}
+
+# glv_data_feed: whether blocks still reach the node's chain. A network makes
+# a block every 20 s on average, about 15 in five minutes, so a node that
+# follows it, or catches up with it, always adds three in that time. One that
+# does not, with its tip gap in the red as well, has lost the chain. The gap
+# alone cannot tell: it is as wide on a node that syncs, and a producer without
+# peers goes on forging, where each block of its own closes the gap for some
+# minutes. So only three new blocks within five minutes end it.
+GLV_FEED_SECONDS=300
+GLV_FEED_BLOCKS=3
+glv_data_feed() {
+  local colour
+  # A node that starts, or restores its ledger, shows that instead.
+  if [[ "${D_STAGE}" == starting || "${D_FEED_PID}" != "${D_PID}" ]] ||
+     { node_metric_has sync_phase && [[ -n "${sync_phase:-}" ]]; }; then
+    D_FEED_PID="${D_PID}"; D_FEED_AT=''; D_FEED_SLOW=''; D_STALLED=''
+  fi
+  [[ "${D_OK}" == Y && "${D_STAGE}" == ready ]] && node_metric_has blocknum && glv_is_int "${blocknum:-}" || return 0
+  # The count starts at the first read, and again after a break in the reads.
+  if [[ -z "${D_FEED_AT}" ]] || (( D_COLLECTED_AT - D_FEED_SEEN >= GLV_FEED_SECONDS )); then
+    D_FEED_AT="${D_COLLECTED_AT}"; D_FEED_BLOCK="${blocknum}"
+  fi
+  D_FEED_SEEN="${D_COLLECTED_AT}"
+  # A switch to another chain drops blocks before it adds new ones.
+  (( blocknum >= D_FEED_BLOCK )) || D_FEED_BLOCK="${blocknum}"
+  if (( blocknum - D_FEED_BLOCK >= GLV_FEED_BLOCKS )); then
+    D_FEED_AT="${D_COLLECTED_AT}"; D_FEED_BLOCK="${blocknum}"
+    D_FEED_SLOW=''; D_STALLED=''
+  elif (( D_COLLECTED_AT - D_FEED_AT >= GLV_FEED_SECONDS )); then
+    D_FEED_AT="${D_COLLECTED_AT}"; D_FEED_BLOCK="${blocknum}"
+    D_FEED_SLOW=Y
+  fi
+  # A node that waits in Genesis pre-syncing has its own notice.
+  [[ "${D_FEED_SLOW}" == Y && "${D_GSM}" != 0 ]] || return 0
+  glv_gap_colour colour
+  [[ "${colour}" != C_DANGER ]] || D_STALLED=Y
 }
 
 # ── the node's life: its service, its start, and what it runs with ──────────
@@ -1841,16 +1911,41 @@ glv_data_stage_events() {
   D_STAGE_SHOWN="${D_STAGE}"
 }
 
+# glv_files_since_start <names variable> <time variable> <file>...: the files
+# changed after the node started, and when the last of them was. A file written
+# while the process came up was read by it; two seconds of slack keep that from
+# counting as a change.
+glv_files_since_start() {
+  local -n _since_names="$1" _since_at="$2"
+  local _since_file _since_mtime
+  _since_names=''
+  _since_at=''
+  shift 2
+  glv_is_int "${D_START_AT}" || return 0
+  for _since_file in "$@"; do
+    [[ -n "${_since_file}" && -f "${_since_file}" ]] || continue
+    _since_mtime="$(stat -c %Y -- "${_since_file}" 2>/dev/null)" || continue
+    (( _since_mtime > D_START_AT + 2 )) || continue
+    _since_names+="${_since_names:+ }${_since_file##*/}"
+    [[ -n "${_since_at}" ]] && (( _since_at >= _since_mtime )) || _since_at="${_since_mtime}"
+  done
+}
+
 # glv_data_running_config: what the node would run with if it started now,
 # against what it started with. config.json is read only at the start; the
-# topology and the peer snapshot again on SIGHUP, which the node logs.
+# topology and the peer snapshot again on SIGHUP, which the node logs. Amaru
+# and Dingo name the files they read only at the start in their adapters.
 glv_data_running_config() {
-  local config="${NODE_CONFIG:-${CONFIG:-}}" topology snapshot='' checkpoints='' file mtime newest dir line
-  local -a reconf=() topo=()
+  local config="${NODE_CONFIG:-${CONFIG:-}}" topology snapshot='' checkpoints='' dir
+  local -a files=()
   D_RECONF_FILES=''; D_RECONF_AT=''; D_TOPO_FILES=''; D_TOPO_AT=''
   D_CONF_MODE=''; D_CONF_MIN_BIG=''
-  # cardano-node's own files; Dingo and Amaru are configured otherwise.
-  node_has topology_file || return 0
+  if ! node_has topology_file; then
+    declare -F node_adapter_start_files >/dev/null || return 0
+    mapfile -t files < <(node_adapter_start_files 2>/dev/null)
+    glv_files_since_start D_RECONF_FILES D_RECONF_AT "${files[@]}"
+    return 0
+  fi
   [[ -n "${config}" && -r "${config}" ]] && command -v jq >/dev/null 2>&1 || return 0
   { IFS= read -r D_CONF_MODE; IFS= read -r D_CONF_MIN_BIG; IFS= read -r snapshot; IFS= read -r checkpoints; } < <(jq -r '
     (.Configuration.Consensus // .) as $consensus |
@@ -1868,34 +1963,16 @@ glv_data_running_config() {
   elif [[ -n "${snapshot}" && "${snapshot}" != /* ]]; then
     snapshot="${dir}/${snapshot}"
   fi
-  # A file written while the process came up was read by it; two seconds of
-  # slack keep that from counting as a change.
-  for file in "${config}" "${checkpoints}"; do
-    [[ -n "${file}" && -f "${file}" ]] || continue
-    mtime="$(stat -c %Y -- "${file}" 2>/dev/null)" || continue
-    (( mtime > D_START_AT + 2 )) || continue
-    reconf+=("${file##*/}")
-    [[ -n "${D_RECONF_AT}" ]] && (( D_RECONF_AT >= mtime )) || D_RECONF_AT="${mtime}"
-  done
-  D_RECONF_FILES="${reconf[*]}"
-  newest=''
-  for file in "${topology}" "${snapshot}"; do
-    [[ -n "${file}" && -f "${file}" ]] || continue
-    mtime="$(stat -c %Y -- "${file}" 2>/dev/null)" || continue
-    (( mtime > D_START_AT + 2 )) || continue
-    topo+=("${file##*/}")
-    [[ -n "${newest}" ]] && (( newest >= mtime )) || newest="${mtime}"
-  done
-  if (( ${#topo[@]} == 0 )); then
+  glv_files_since_start D_RECONF_FILES D_RECONF_AT "${config}" "${checkpoints}"
+  glv_files_since_start D_TOPO_FILES D_TOPO_AT "${topology}" "${snapshot}"
+  if [[ -z "${D_TOPO_FILES}" ]]; then
     D_TOPO_SEEN=''; D_TOPO_RELOADED=N; D_TOPO_KNOWN=N
     return 0
   fi
-  D_TOPO_FILES="${topo[*]}"
-  D_TOPO_AT="${newest}"
   # Was there a reload since the newest change? The node logs a line for each
   # SIGHUP. The journal is searched on from where the last search ended.
-  if [[ "${D_TOPO_SEEN}" != "${newest}" ]]; then
-    D_TOPO_SEEN="${newest}"; D_TOPO_RELOADED=N; D_TOPO_KNOWN=N; D_TOPO_CHECKED="${newest}"
+  if [[ "${D_TOPO_SEEN}" != "${D_TOPO_AT}" ]]; then
+    D_TOPO_SEEN="${D_TOPO_AT}"; D_TOPO_RELOADED=N; D_TOPO_KNOWN=N; D_TOPO_CHECKED="${D_TOPO_AT}"
   fi
   [[ "${D_TOPO_RELOADED}" == N ]] || return 0
   if [[ -z "${NODE_SERVICE:-}" ]] || ! command -v journalctl >/dev/null 2>&1; then
@@ -3463,6 +3540,7 @@ glv_data_collect() {
     glv_data_running_config
     D_RECONF_PID="${D_PID}"
   fi
+  glv_data_feed
   glv_reload_job_poll
   if [[ "${D_ROLE}" == Core ]] && (( D_COLLECTED_AT - D_KES_AT >= 60 )); then
     D_KES_AT="${D_COLLECTED_AT}"
@@ -3624,14 +3702,20 @@ glv_status() {
   elif [[ -n "${D_TIP_GAP}" ]] && (( D_TIP_GAP > 120 )); then
     glv_slots gap "${D_TIP_GAP}"
     _status_text="${gap} behind"; _status_colour="${C_WARN}"
+    [[ "${D_STALLED:-}" != Y ]] || _status_colour="${C_DANGER}"
+  elif [[ "${D_STALLED:-}" == Y ]]; then
+    _status_text="Not following"; _status_colour="${C_DANGER}"
   else
     _status_text="In sync"; _status_colour="${C_OK}"
   fi
 }
 
+# The bands of the tip gap: green to 120 slots, amber to 600, red above. A node
+# that lost the chain is red whatever its gap, see glv_data_feed.
 glv_gap_colour() {
   local -n _gap_out="$1"
   if [[ -z "${D_TIP_GAP}" ]]; then _gap_out=C_MUTED
+  elif [[ "${D_STALLED:-}" == Y ]]; then _gap_out=C_DANGER
   elif (( D_TIP_GAP <= 120 )); then _gap_out=C_OK
   elif (( D_TIP_GAP <= 600 )); then _gap_out=C_WARN
   else _gap_out=C_DANGER; fi
@@ -6328,7 +6412,11 @@ glv_block_note() {
         1) _bn_note+=", their VRF lower" ;;
         0) _bn_note+=", our VRF lower" ;;
       esac ;;
-    ghosted) [[ "${_bn_reason}" != fork ]] || _bn_note="built on a block that lost a fork" ;;
+    ghosted|leader)
+      case "${_bn_reason}" in
+        fork) _bn_note="built on a block that lost a fork" ;;
+        isolated) _bn_note="node was cut off from the network" ;;
+      esac ;;
     unknown)
       case "${_bn_reason}" in
         no_koios) _bn_note="not decided: no Koios to ask" ;;
@@ -6619,7 +6707,7 @@ glv_view_production() {
         unknown) ui_putw "${C_WARN}" 16 "? unknown"; colour="${C_WARN}" ;;
         leader)
           if [[ "${D_RESULTS}" == Y ]]; then
-            ui_putw "${C_WARN}" 16 "? no result"; colour="${C_WARN}"; text="not checked yet"
+            ui_putw "${C_WARN}" 16 "? no result"; colour="${C_WARN}"; text="${text:-not checked yet}"
           else
             ui_putw "${C_MUTED}" 16 "· passed"; colour="${C_MUTED}"; text="no block results recorded"
           fi ;;
@@ -7312,7 +7400,7 @@ glv_help_rail() {
   fi
   glv_help_add "Sync" \
     "How far the node's tip is behind the slot the wall clock is in. While the node reports a sync phase, such as a ledger replay, the line shows its progress instead." \
-    "Under 120 slots. Amber up to 600, red above." "${value}" "${level}"
+    "Under 120 slots. Amber up to 600, red above, and red whatever the gap while the notice Not following chain is up." "${value}" "${level}"
   value=''; level=''
   if node_metric_has conn_outgoing && node_metric_has conn_incoming; then
     value="${conn_outgoing} out · ${conn_incoming} in"; level=ok
@@ -7990,7 +8078,7 @@ glv_help_notices() {
   glv_help_add "x Acknowledge" \
     "Takes the warnings and info listed now out of the side rail and the count beside Notices. The page still lists them, marked acknowledged. gLiveView remembers this in gLiveView.sh.notices beside the script."
   glv_help_add "What is checked" \
-    "The node: stopped, failed or restarting (with the last error in its log), starting (info, with how far it is), no metrics or not running, an alert it raises, no outgoing peers five minutes after the start. Its files: config.json changed after the start, or a consensus mode the running node did not start in (restart it), topology.json or the peer snapshot changed and not reloaded since (cnode.sh systemd reload), and no node socket a minute after the start. Genesis mode: five minutes in PreSyncing. A block producer: KES periods (error at 5 or fewer, warning at 15 or fewer), the operational certificate counter, and from Koios the pledge, retirement and saturation. The deployment: files a refresh kept although the release changes them (guild-deploy.sh -s u updates them), the disk (warning at 90 %, error at 95 %), a binary replaced while the node runs (a warning for a new version, info for the same one installed again), and a release pin the node does not run yet."
+    "The node: stopped, failed or restarting (with the last error in its log), starting (info, with how far it is), no metrics or not running, an alert it raises, no outgoing peers five minutes after the start, and not following the chain: its tip is over 600 slots behind, and fewer than ${GLV_FEED_BLOCKS} blocks joined its chain in $((GLV_FEED_SECONDS / 60)) minutes. A node that syncs adds far more. The notice clears with ${GLV_FEED_BLOCKS} new blocks in $((GLV_FEED_SECONDS / 60)) minutes, because a producer without peers still makes a block of its own now and then, which closes the gap for a while. Its files: a file it reads only at the start changed since, which is config.json on cardano-node, amaru.env on Amaru, dingo.yaml and dingo.env on Dingo, or a consensus mode the running node did not start in (restart it), topology.json or the peer snapshot changed and not reloaded since (cnode.sh systemd reload), and no node socket a minute after the start. Genesis mode: five minutes in PreSyncing. A block producer: KES periods (error at 5 or fewer, warning at 15 or fewer), the operational certificate counter, and from Koios the pledge, retirement and saturation. The deployment: files a refresh kept although the release changes them (guild-deploy.sh -s u updates them), the disk (warning at 90 %, error at 95 %), a binary replaced while the node runs (a warning for a new version, info for the same one installed again), and a release pin the node does not run yet."
 }
 
 # glv_help_lines <panel> <width> [page]: the panel's help as typed lines in
