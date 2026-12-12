@@ -789,6 +789,7 @@ glv_data_init() {
   D_FEED_BLOCK=0
   D_FEED_SLOW=''
   D_STALLED=''
+  D_NO_OUT_AT=0 # the last read without an outgoing connection
   GLV_LAUNCH_LINES=()
   GLV_LAUNCH_EVENTS=()
   glv_notices_load
@@ -1186,10 +1187,16 @@ glv_notices_check() {
     fi
     if node_metric_has conn_outgoing; then
       # Amaru can also fetch blocks over a connection a peer opened to it, so
-      # with incoming peers it counts once too few blocks arrive.
-      if [[ "${conn_outgoing:-}" == 0 ]] &&
-         { ! node_metric_has conn_incoming || [[ "${conn_incoming:-0}" == 0 || "${D_FEED_SLOW}" == Y ]]; }; then
-        peers="no outgoing connection"
+      # with incoming peers it counts once too few blocks arrive. An Amaru that
+      # finds no common block with its peers drops and dials them again every
+      # few seconds: a minute with a connection on every read ends the notice.
+      if [[ "${conn_outgoing:-}" == 0 ]]; then
+        D_NO_OUT_AT="${D_COLLECTED_AT}"
+        if ! node_metric_has conn_incoming || [[ "${conn_incoming:-0}" == 0 || "${D_FEED_SLOW}" == Y ]]; then
+          peers="no outgoing connection"
+        fi
+      elif [[ -n "${N_LEVEL[peers]:-}" ]] && (( D_COLLECTED_AT - D_NO_OUT_AT < 60 )); then
+        peers="no outgoing connection that lasts"
       fi
     elif node_metric_has conn_total && [[ "${conn_total:-}" == 0 ]]; then
       peers="no connection to any peer"
@@ -1211,6 +1218,8 @@ glv_notices_check() {
       [[ "${D_ROLE}" != Core ]] ||
         text+=" The blocks it makes meanwhile extend a chain only this node has, and are lost."
       text+=" Check its connections on the Peers page (3) and that this host reaches its peers, then its log: journalctl -u ${service} -n 100"
+      [[ "${NODE_IMPLEMENTATION:-}" != amaru ]] ||
+        text+=". If that shows chainsync.intersect_not_found for every peer, its ledger already holds a fork of its own, and a restart does not help: stop it, move its chain and ledger folders aside and run scripts/amaru.sh bootstrap."
       glv_notice stall error "Not following chain" "${text}"
     fi
     if [[ "${D_ROLE}" == Core ]]; then
@@ -1450,8 +1459,11 @@ glv_data_feed() {
     D_FEED_AT="${D_COLLECTED_AT}"; D_FEED_BLOCK="${blocknum}"
     D_FEED_SLOW=Y
   fi
-  # A node that waits in Genesis pre-syncing has its own notice.
-  [[ "${D_FEED_SLOW}" == Y && "${D_GSM}" != 0 ]] || return 0
+  [[ "${D_FEED_SLOW}" == Y ]] || return 0
+  # A start that waits in Genesis pre-syncing has its own notice. The node also
+  # drops back to that state once its tip is 20 minutes old, so after half an
+  # hour it says nothing about the start any more.
+  if [[ "${D_GSM}" == 0 ]] && glv_is_int "${D_UPTIME}" && (( D_UPTIME < 1800 )); then return 0; fi
   glv_gap_colour colour
   [[ "${colour}" != C_DANGER ]] || D_STALLED=Y
 }

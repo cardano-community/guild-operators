@@ -294,6 +294,47 @@ If bootstrap fails after creating `chain/` or `ledger/`, inspect and move or
 remove the partial state yourself before retrying; the Guild launcher will
 never delete it.
 
+### An Amaru stuck on its own fork
+
+A block producer that loses its peers goes on forging on a chain only it has.
+At first those blocks are in memory only, and Amaru can drop them when its peers
+are back. That ends once 3k/f slots of the next epoch have passed (129,600 on
+mainnet and preprod, 25,920 on preview) with fewer than k blocks in them: Amaru
+then writes the blocks of the old epoch to its ledger, its own ones included,
+and cannot undo them. From there a restart does not help. Its peers connect and
+are dropped again within a second, with `chainsync.intersect_not_found` for each
+of them in the journal:
+
+```bash
+journalctl -u amaru -n 200 | grep intersect_not_found
+```
+
+`amaru node rollback --epoch <epoch>` takes the ledger back to the start of an
+epoch before the fork, but only with ledger snapshots of the epochs before that
+one. The shipped `AMARU_DB_LEDGER_MAX_EXTRA_SNAPSHOTS="0"` keeps none to spare,
+and Amaru then answers that too few historical epochs would be left. What
+remains is a new bootstrap:
+
+```bash
+sudo systemctl stop amaru
+```
+
+```bash
+cd /opt/cardano/amaru && mv chain chain.fork && mv ledger ledger.fork
+```
+
+```bash
+/opt/cardano/amaru/scripts/amaru.sh bootstrap
+```
+
+```bash
+sudo systemctl start amaru
+```
+
+Remove the two `.fork` folders once the node follows the chain. The blocks of
+the fork are lost, and [block validation](#block-validation) marks them
+`ghosted`.
+
 For container volumes, the launcher accepts `AMARU_STATE_ROOT` as a parent
 directory and derives `<root>/chain` and `<root>/ledger` from it. Host
 deployments leave it unset and retain the paths in `amaru.env`.

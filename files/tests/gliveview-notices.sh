@@ -275,9 +275,20 @@ D_FEED_SLOW=Y
 glv_notices_check
 assert_eq "${N_LEVEL[peers]:-}" error "incoming peers, but no blocks arrive"
 [[ "${N_TEXT[peers]}" == *"AMARU_PEER in scripts/amaru.env"* ]] || fail "Amaru finds its peers in amaru.env: ${N_TEXT[peers]}"
-conn_outgoing=1
-glv_notices_check
-assert_eq "${N_LEVEL[peers]:-}" "" "an outgoing peer clears it"
+# Peers that are dropped and dialled again every few seconds: one event, not
+# one for each time the count is seen above zero.
+events_before=${#D_EVENTS[@]}
+for ((i = 0; i < 41; i++)); do
+  D_COLLECTED_AT=$((D_COLLECTED_AT + 5)); conn_outgoing=$((i % 3 == 0 ? 0 : 1))
+  glv_notices_check
+done
+assert_eq "${N_LEVEL[peers]:-}|${#D_EVENTS[@]}" "error|${events_before}" "connections that do not last"
+[[ "${N_TEXT[peers]}" == "Amaru has no outgoing connection that lasts,"* ]] || fail "what it says of them: ${N_TEXT[peers]}"
+conn_outgoing=0; glv_notices_check
+conn_outgoing=1; D_COLLECTED_AT=$((D_COLLECTED_AT + 59)); glv_notices_check
+assert_eq "${N_LEVEL[peers]:-}" error "not a minute yet"
+D_COLLECTED_AT=$((D_COLLECTED_AT + 1)); glv_notices_check
+assert_eq "${N_LEVEL[peers]:-}" "" "a minute with an outgoing peer clears it"
 # An Amaru release without those gauges: only the number of sessions is known.
 D_FEED_SLOW=''
 METRIC=([conn_total]=1); conn_total=0
@@ -318,6 +329,10 @@ assert_eq "$(event 0)" "error|Not following chain" "the notice is an event"
 glv_status text colour
 assert_eq "${text}|${colour}" "601 slots behind|${C_DANGER}" "the status line of a stalled node"
 (( ${#N_TITLE[stall]} <= 22 )) || fail "the title does not fit the rail"
+# The same node after a restart can be stuck on its fork: what only Amaru does.
+NODE_IMPLEMENTATION=amaru glv_notices_check
+[[ "${N_TEXT[stall]}" == *"journalctl -u amaru -n 100. If that shows chainsync.intersect_not_found for every peer, "*"a restart does not help"*"run scripts/amaru.sh bootstrap." ]] ||
+  fail "what an Amaru stuck on its fork reads: ${N_TEXT[stall]}"
 # A producer without peers forges now and then. Its own block closes the gap,
 # but the node is as alone as before: the notice stays, with no event.
 events_before=${#D_EVENTS[@]}
@@ -379,6 +394,11 @@ step 5 0 1205
 D_GSM=0
 step 5 0 1210
 assert_eq "${N_LEVEL[stall]:-}" error "pre-syncing again after the chain was lost"
+# gLiveView started on it days later finds it in that state.
+follow_state
+D_GSM=0; D_GSM_SINCE="${D_COLLECTED_AT}"; D_UPTIME=777600
+step 0 0 777000; step 200 0 777200; step 100 0 777300
+assert_eq "${N_LEVEL[stall]:-}" error "pre-syncing on a node that started days ago"
 # A switch to another chain takes blocks away before it adds them, and reads
 # that stopped for a while, as on a suspended host, start the count again.
 follow_state

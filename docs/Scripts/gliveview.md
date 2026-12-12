@@ -615,7 +615,7 @@ gLiveView checks:
 | No node socket a minute after the node is ready, so CNTools and `cardano-cli` cannot reach it; names the node's own `--socket-path` when it differs from `SOCKET` in `env` | Warning |
 | Genesis mode: five minutes in PreSyncing, with the big ledger peers active and needed | Warning |
 | An alert the node raises | Error |
-| No outgoing peers five minutes after the node started. Amaru can also fetch blocks over a connection a peer opened to it, so while it has incoming peers the notice waits until too few blocks arrive | Error |
+| No outgoing peers five minutes after the node started. Amaru can also fetch blocks over a connection a peer opened to it, so while it has incoming peers the notice waits until too few blocks arrive. It clears after a minute in which every read found one, so peers that are dropped and dialled again every few seconds keep it up | Error |
 | Not following chain: the tip is over 600 slots behind the clock, and fewer than three blocks joined the node's chain in five minutes. See [A node that lost the chain](#a-node-that-lost-the-chain) | Error |
 | KES periods left, on a producer | Warning at 15 or fewer, error at 5 or fewer |
 | Operational certificate counter on disk neither equal to the chain's nor one higher | Error |
@@ -651,13 +651,18 @@ By chance neither happens: a healthy chain practically never goes 600 slots
 without a block.
 
 The notice does not come up while the node starts, replays its ledger or
-reports a sync phase, or while cardano-node waits in Genesis pre-syncing, which
-has its own notice. It clears once three new blocks arrive within five minutes,
+reports a sync phase, or while cardano-node waits in Genesis pre-syncing in the
+first half hour after its start, which has its own notice. It clears once three new blocks arrive within five minutes,
 so a node that catches up loses it at once, however far behind it still is. One
 new block is not enough: a block producer without peers goes on forging, and
 each block it makes closes the gap for a few minutes although the network never
 sees it. While the notice is up, the gap is red and the status reads
 `Not following` even then.
+
+The notice also stays after a restart that did not help. "Restart for new
+config" is gone then, because the process is newer than the file. An Amaru that
+was cut off for long cannot leave its own fork this way, see
+[An Amaru stuck on its own fork](../Build/amaru.md#an-amaru-stuck-on-its-own-fork).
 
 ## Peer analysis
 
