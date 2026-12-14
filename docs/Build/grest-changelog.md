@@ -51,6 +51,7 @@ Patch release over v1.4.2. It fixes the `*_txs` block lookup and the `address_ou
 - Output - `/blocks`, `/block_info`, `/epoch_block_protocols` - `proto_minor` is the full header value, including the CIP-0203 software tag, instead of db-sync's truncated 16-bit value (e.g. mainnet epoch 673: `-16319` becomes `16449`)
 - Output - `/tx_cbor`, `/block_tx_cbor`, `/block_tx_info` - Add `valid_contract` [#414]
 - Output - `/address_outputs` - `_after_block_height` is inclusive; the block lookup uses `block_no` [#430] [#432]
+- Output - `/script_redeemers` - Flatten the response to return redeemer objects directly instead of nesting them under `script_hash` and `redeemers`
 
 ### Deprecations:
 - None
@@ -61,6 +62,7 @@ Patch release over v1.4.2. It fixes the `*_txs` block lookup and the `address_ou
 ### Chores:
 - Fix the block lookup in `account_txs`, `address_txs`, `credential_txs` and `address_outputs`, and optimise `asset_txs` [#430]
 - Add indexes for `tx_out`, voting procedures, DRep/committee registrations, redeemers and `delegation_vote`, and drop `idx_tx_out_address_id` [#430]
+- Add `idx_redeemer_script_hash` index on `redeemer`
 - Optimise the pool info, totals, address info, pool delegators and governance queries, and turn JIT off for `authenticator`
 - Build epoch info cache updates from `epoch_finalized` and `epoch_current` instead of the `epoch` view
 - Resolve `era` from `protocol_major` alone in `/tip`, `/era_summaries`, `/block_info`, `/epoch_info`, `/epoch_params` and `/epoch_block_protocols`, and widen `proto_minor` to 64-bit in the block endpoints
