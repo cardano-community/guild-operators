@@ -27,6 +27,8 @@ cntools_pool_identity_rows() {
     cntools_table_pair 'Calidus registration' "${CNTOOLS_POOL_CALIDUS_STATUS[index]}" "${CNTOOLS_POOL_CALIDUS_ROLE[index]}"
     [[ "${detailed}" != Y || -z "${CNTOOLS_POOL_CALIDUS_ID[index]:-}" ]] ||
       cntools_table_pair 'Calidus ID' "${CNTOOLS_POOL_CALIDUS_ID[index]}" identifier
+    [[ "${detailed}" != Y || -z "${CNTOOLS_POOL_CALIDUS_PROBLEM[index]:-}" ]] ||
+      cntools_table_pair 'Calidus key problem' "${CNTOOLS_POOL_CALIDUS_PROBLEM[index]}" warning
   fi
   if [[ "${detailed}" == Y ]]; then
     for kind in kes-skey vrf-skey; do

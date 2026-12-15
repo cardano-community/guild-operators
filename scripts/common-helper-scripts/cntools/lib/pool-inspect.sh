@@ -4,19 +4,22 @@
 declare -a CNTOOLS_POOL_CHAIN_STATUS=() CNTOOLS_POOL_CHAIN_SOURCE=() CNTOOLS_POOL_CURRENT=() CNTOOLS_POOL_FUTURE=()
 declare -a CNTOOLS_POOL_RETIREMENT=() CNTOOLS_POOL_CHAIN_METADATA=()
 # Calidus registration (CIP-151 metadata, so Koios only): status text, its
-# theme role and the registered Calidus ID. Empty while not checked.
+# theme role, the registered Calidus ID, and why a local Calidus verification
+# key was not used. Empty while not checked.
 declare -a CNTOOLS_POOL_CALIDUS_STATUS=() CNTOOLS_POOL_CALIDUS_ROLE=() CNTOOLS_POOL_CALIDUS_ID=()
+declare -a CNTOOLS_POOL_CALIDUS_PROBLEM=()
 
 cntools_pool_inspect_reset() {
   local index=0
   CNTOOLS_POOL_CHAIN_STATUS=(); CNTOOLS_POOL_CHAIN_SOURCE=(); CNTOOLS_POOL_CURRENT=(); CNTOOLS_POOL_FUTURE=()
   CNTOOLS_POOL_RETIREMENT=(); CNTOOLS_POOL_CHAIN_METADATA=()
-  CNTOOLS_POOL_CALIDUS_STATUS=(); CNTOOLS_POOL_CALIDUS_ROLE=(); CNTOOLS_POOL_CALIDUS_ID=()
+  CNTOOLS_POOL_CALIDUS_STATUS=(); CNTOOLS_POOL_CALIDUS_ROLE=(); CNTOOLS_POOL_CALIDUS_ID=(); CNTOOLS_POOL_CALIDUS_PROBLEM=()
   for index in "${!CNTOOLS_POOL_NAMES[@]}"; do
     CNTOOLS_POOL_CHAIN_STATUS[index]='Not checked'; CNTOOLS_POOL_CHAIN_SOURCE[index]=''
     CNTOOLS_POOL_CURRENT[index]='{}'; CNTOOLS_POOL_FUTURE[index]='{}'
     CNTOOLS_POOL_RETIREMENT[index]=''; CNTOOLS_POOL_CHAIN_METADATA[index]='{}'
     CNTOOLS_POOL_CALIDUS_STATUS[index]=''; CNTOOLS_POOL_CALIDUS_ROLE[index]=''; CNTOOLS_POOL_CALIDUS_ID[index]=''
+    CNTOOLS_POOL_CALIDUS_PROBLEM[index]=''
   done
 }
 
@@ -189,17 +192,35 @@ cntools_pool_inspect_metadata() {
 }
 
 # The public key of a pool's Calidus verification key (normal or extended
-# envelope), read without the CLI. Empty without one; 1 when it is invalid.
+# envelope), read without the CLI. Empty without one; 1 when it is invalid,
+# with the reason in CNTOOLS_POOL_CALIDUS_LOCAL_ERROR.
 cntools_pool_calidus_local_public_into() {
-  local output="$1" index="$2" filename='' file='' cbor=''
+  local output="$1" index="$2" filename='' file='' cbor='' type=''
   printf -v "${output}" '%s' ''
+  CNTOOLS_POOL_CALIDUS_LOCAL_ERROR=''
   cntools_pool_file_name_into filename calidus-vkey || return 1
   file="${CNTOOLS_POOL_DIRECTORIES[index]}/${filename}"
   [[ -e "${file}" || -L "${file}" ]] || return 0
-  cntools_pool_public_file_safe "${file}" 65536 || return 1
-  cbor="$(jq -er 'select(.type == "PaymentVerificationKeyShelley_ed25519" or
-    .type == "PaymentExtendedVerificationKeyShelley_ed25519") | .cborHex | ascii_downcase' "${file}" 2>/dev/null)" || return 1
-  [[ "${cbor}" =~ ^5820([0-9a-f]{64})$ || "${cbor}" =~ ^5840([0-9a-f]{64})[0-9a-f]{64}$ ]] || return 1
+  cntools_pool_public_file_safe "${file}" 65536 || {
+    if [[ -L "${file}" ]]; then CNTOOLS_POOL_CALIDUS_LOCAL_ERROR="${filename} is a symbolic link"
+    elif [[ ! -f "${file}" ]]; then CNTOOLS_POOL_CALIDUS_LOCAL_ERROR="${filename} is not a regular file"
+    elif [[ ! -r "${file}" ]]; then CNTOOLS_POOL_CALIDUS_LOCAL_ERROR="${filename} cannot be read"
+    else CNTOOLS_POOL_CALIDUS_LOCAL_ERROR="${filename} is larger than a key file or sits below a symbolic link"; fi
+    return 1
+  }
+  type="$(jq -ers 'if length == 1 and (.[0] | type == "object") then .[0].type | strings else empty end' "${file}" 2>/dev/null)" || {
+    CNTOOLS_POOL_CALIDUS_LOCAL_ERROR="${filename} is not a Cardano key file (one JSON object with a type)"; return 1;
+  }
+  cbor="$(jq -r '.cborHex | strings | ascii_downcase' "${file}" 2>/dev/null)" || cbor=''
+  # The type is the file's text: shown short and without control characters.
+  type="${type//[[:cntrl:]]/}"; type="${type:0:80}"
+  case "${type}" in
+    PaymentVerificationKeyShelley_ed25519) [[ "${cbor}" =~ ^5820([0-9a-f]{64})$ ]] ;;
+    PaymentExtendedVerificationKeyShelley_ed25519_bip32) [[ "${cbor}" =~ ^5840([0-9a-f]{64})[0-9a-f]{64}$ ]] ;;
+    *)
+      CNTOOLS_POOL_CALIDUS_LOCAL_ERROR="${filename} has key type ${type}; a Calidus key is a payment verification key (PaymentVerificationKeyShelley_ed25519 or PaymentExtendedVerificationKeyShelley_ed25519_bip32)"
+      return 1 ;;
+  esac || { CNTOOLS_POOL_CALIDUS_LOCAL_ERROR="${filename} has key type ${type} but its cborHex is not a key of that type"; return 1; }
   printf -v "${output}" '%s' "${BASH_REMATCH[1]}"
 }
 
@@ -221,10 +242,13 @@ cntools_pool_inspect_calidus() {
     cntools_pool_inspect_eligible "${index}" || continue
     cntools_pool_key_state_into state "${CNTOOLS_POOL_DIRECTORIES[index]}" calidus-skey || return 1
     key=N; [[ "${state}" == Missing ]] || key=Y
+    CNTOOLS_POOL_CALIDUS_PROBLEM[index]=''
     if cntools_pool_calidus_local_public_into public "${index}"; then
       [[ -z "${public}" ]] || key=Y
     else
       key=Y; public=invalid
+      CNTOOLS_POOL_CALIDUS_PROBLEM[index]="${CNTOOLS_POOL_CALIDUS_LOCAL_ERROR:-the Calidus verification key could not be read}"
+      cntools_transaction_log WARN "Calidus pool=${CNTOOLS_POOL_NAMES[index]} local verification key not used: ${CNTOOLS_POOL_CALIDUS_PROBLEM[index]}"
     fi
     has_key["${index}"]="${key}"; local_public["${index}"]="${public}"
     pools+=("${index}")

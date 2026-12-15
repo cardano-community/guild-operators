@@ -721,8 +721,10 @@ cntools_wallet_mnemonic_create() {
     cntools_wallet_mnemonic_set_error \
       "The mnemonic derivation path could not be recorded safely."
   elif ! cntools_wallet_materialize_wallet "${stage}"; then
-    cntools_wallet_mnemonic_set_error \
-      "The public keys, addresses, or credentials could not be derived from the mnemonic signing keys."
+    local summary=""
+    cntools_wallet_material_summary_into summary \
+      "The public keys, addresses, or credentials could not be derived from the mnemonic signing keys"
+    cntools_wallet_mnemonic_set_error "${summary}"
   elif ! cntools_wallet_mnemonic_required_entries_valid "${stage}"; then
     cntools_wallet_mnemonic_set_error \
       "The derived mnemonic wallet did not pass complete artifact validation."

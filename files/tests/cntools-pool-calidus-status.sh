@@ -18,6 +18,7 @@ trap 'rm -rf "${TEST_ROOT}"' EXIT
 failures=0
 fail() { printf 'FAIL: %s\n' "$*" >&2; failures=$((failures + 1)); }
 assert_eq() { [[ "$1" == "$2" ]] || fail "$3: expected '$2', got '$1'"; }
+assert_contains() { [[ "$1" == *"$2"* ]] || fail "$3: '$2' not in '$1'"; }
 
 cntools_log() { :; }
 # shellcheck source=/dev/null
@@ -47,7 +48,8 @@ vkey "${normal}" "5820$(fill bb)" "${TEST_ROOT}/other/calidus.vkey"
 : > "${TEST_ROOT}/signing/calidus.skey"
 vkey "${normal}" "5820$(fill cc)" "${TEST_ROOT}/new/calidus.vkey"
 : > "${TEST_ROOT}/revoked/calidus.skey.gpg"
-vkey PaymentExtendedVerificationKeyShelley_ed25519 "5840$(fill ee)$(fill 99)" "${TEST_ROOT}/extended/calidus.vkey"
+# The type cardano-cli and cardano-signer (--vkey-extended) write.
+vkey PaymentExtendedVerificationKeyShelley_ed25519_bip32 "5840$(fill ee)$(fill 99)" "${TEST_ROOT}/extended/calidus.vkey"
 
 record() { # pool index, public key, registered, epoch
   jq -n --arg id "${CNTOOLS_POOL_IDS[$1]}" --arg key "$2" --argjson registered "$3" --argjson epoch "$4" '{
@@ -80,6 +82,7 @@ assert_eq "$(status 4)" "Not registered|warning|" "a local key never registered"
 assert_eq "$(status 5)" "||" "no row for a pool without Calidus"
 assert_eq "$(status 6)" "Revoked · epoch 926|warning|" "a revoked registration"
 assert_eq "$(status 7)" "Registered · this key · epoch 993|success|${calidus_id}" "an extended verification key"
+assert_eq "${CNTOOLS_POOL_CALIDUS_PROBLEM[7]}" "" "no problem for an extended verification key"
 
 cntools_pool_inspect_reset
 cntools_pool_inspect_calidus 1 4
@@ -88,7 +91,20 @@ assert_eq "$(status 1)|$(status 0)" "A different key is registered · epoch 990|
 vkey StakeVerificationKeyShelley_ed25519 "5820$(fill aa)" "${TEST_ROOT}/match/calidus.vkey"
 cntools_pool_inspect_reset; cntools_pool_inspect_calidus 0
 assert_eq "$(status 0)" "Registered · local verification key is invalid · epoch 992|warning|${calidus_id}" "an invalid local key"
+assert_contains "${CNTOOLS_POOL_CALIDUS_PROBLEM[0]}" "calidus.vkey has key type StakeVerificationKeyShelley_ed25519; a Calidus key is a payment verification key" "the reason names the file and type"
+# No such type exists: the extended name always ends in _bip32.
+vkey PaymentExtendedVerificationKeyShelley_ed25519 "5840$(fill aa)$(fill 99)" "${TEST_ROOT}/match/calidus.vkey"
+cntools_pool_inspect_reset; cntools_pool_inspect_calidus 0
+assert_eq "$(status 0)" "Registered · local verification key is invalid · epoch 992|warning|${calidus_id}" "an extended type without _bip32"
+vkey "${normal}" "5840$(fill aa)$(fill 99)" "${TEST_ROOT}/match/calidus.vkey"
+cntools_pool_inspect_reset; cntools_pool_inspect_calidus 0
+assert_contains "${CNTOOLS_POOL_CALIDUS_PROBLEM[0]}" "but its cborHex is not a key of that type" "a key of the wrong length"
+printf 'not json' > "${TEST_ROOT}/match/calidus.vkey"
+cntools_pool_inspect_reset; cntools_pool_inspect_calidus 0
+assert_contains "${CNTOOLS_POOL_CALIDUS_PROBLEM[0]}" "is not a Cardano key file" "a file that is not a key"
 vkey "${normal}" "5820$(fill aa)" "${TEST_ROOT}/match/calidus.vkey"
+cntools_pool_inspect_reset; cntools_pool_inspect_calidus 0
+assert_eq "${CNTOOLS_POOL_CALIDUS_PROBLEM[0]}" "" "the problem clears once the key is valid"
 
 jq '.[0].calidus_pub_key = ("0" * 64)' "${TEST_ROOT}/koios.json" > "${TEST_ROOT}/bad.json"
 KOIOS_FILE="${TEST_ROOT}/bad.json"

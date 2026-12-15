@@ -6,6 +6,11 @@ All notable CNTools release changes are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [14.2.3] - Unreleased
+#### Fixed
+- Pool → List and Show called a Calidus verification key in its extended form "local verification key is invalid", even when it was the registered key. CNTools looked for the type `PaymentExtendedVerificationKeyShelley_ed25519`, which no tool writes; cardano-cli, and cardano-signer with `--vkey-extended`, write `PaymentExtendedVerificationKeyShelley_ed25519_bip32`. Pool → Show now also says why a local Calidus key was not used, and so does the log.
+- A wallet whose public files could not be checked or made was refused with "The funding wallet public keys, addresses or credentials could not be prepared safely", which did not say what was wrong. CNTools now names the wallet, the file and the reason, on the screen and in the log. For example: "payment.addr holds a testnet address (addr_test1…), but this node is on mainnet", "base.addr has 3 lines", "stake.vkey has key type …, but a stake verification key belongs here", "the wallet folder is not writable (owner root, mode 755)", or the cardano-cli error. For a wrong cached address or credential, the message says that CNTools makes it again from the keys once it is moved out of the wallet folder. With more than one problem, the screen shows the first and how many more are in the log. Funds → Send to a wallet, Wallet → Show, adding a multisig participant, the stake actions, and wallet creation and import give the same reasons. Problems that left no line in the log, such as a wallet folder CNTools cannot write to, are now logged, and a wallet file CNTools cannot read no longer prints "Permission denied" over the menu.
+
 ## [14.2.2] - Unreleased
 #### Fixed
 - On Musashi, every slot CNTools works out from the time was 46 days, about 3.97 million slots, ahead after the network's respin on 2026-12-04: the node's sync status, transaction validity, KES periods and timelocks. CNTools had the network's first start date built in. On Dijkstra and Musashi it now reads the start from the deployment's Shelley genesis, so a respin no longer breaks it.

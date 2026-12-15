@@ -493,8 +493,10 @@ cntools_wallet_hardware_create() {
     cntools_wallet_hardware_set_error \
       "The hardware-wallet derivation path could not be recorded safely."
   elif ! cntools_wallet_materialize_wallet "${stage}"; then
-    cntools_wallet_hardware_set_error \
-      "The addresses or credentials could not be derived from the hardware wallet keys."
+    local summary=""
+    cntools_wallet_material_summary_into summary \
+      "The addresses or credentials could not be derived from the hardware wallet keys"
+    cntools_wallet_hardware_set_error "${summary}"
   elif ! cntools_wallet_hardware_required_entries_valid "${stage}"; then
     cntools_wallet_hardware_set_error \
       "The imported hardware wallet did not pass complete artifact validation."

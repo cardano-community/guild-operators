@@ -97,6 +97,43 @@ cntools_wallet_key_validate() {
   esac
 }
 
+# Why a key file is not the key its name says, in words ("stake.vkey" followed
+# by this). Arguments: output, file, role, form (any, normal or extended) and
+# kind (verification, the default, or signing). Empty when the matching
+# validator would accept it.
+cntools_wallet_key_problem_into() {
+  local _cntools_keyp_name="${1:-}" _cntools_keyp_file="${2:-}" _cntools_keyp_role="${3:-}"
+  local _cntools_keyp_form="${4:-any}" _cntools_keyp_kind="${5:-verification}" _cntools_keyp_type=''
+  local _cntools_keyp_form_words=''
+  [[ "${_cntools_keyp_name}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 2
+  local -n _cntools_keyp_ref="${_cntools_keyp_name}"
+  _cntools_keyp_ref=''
+  cntools_wallet_file_problem_into _cntools_keyp_ref "${_cntools_keyp_file}" 65536
+  [[ -z "${_cntools_keyp_ref}" ]] || return 0
+  if [[ "${_cntools_keyp_kind}" == signing ]]; then
+    cntools_wallet_key_signing_type "${_cntools_keyp_role}" "${_cntools_keyp_file}" _cntools_keyp_form_words && return 0
+  else
+    cntools_wallet_key_validate "${_cntools_keyp_file}" "${_cntools_keyp_role}" "${_cntools_keyp_form}" && return 0
+  fi
+  if ! cntools_wallet_key_envelope_type_into _cntools_keyp_type "${_cntools_keyp_file}"; then
+    _cntools_keyp_ref='is not a Cardano key file (one JSON object with a type and a hex cborHex)'
+    return 0
+  fi
+  # The type is the file's text: shown short and without control characters.
+  _cntools_keyp_type="${_cntools_keyp_type//[[:cntrl:]]/}"; _cntools_keyp_type="${_cntools_keyp_type:0:80}"
+  if [[ "${_cntools_keyp_kind}" == signing ]]; then
+    case "${_cntools_keyp_role}:${_cntools_keyp_type}" in
+      payment:PaymentSigningKeyShelley_ed25519|payment:PaymentExtendedSigningKeyShelley_ed25519_bip32|\
+      stake:StakeSigningKeyShelley_ed25519|stake:StakeExtendedSigningKeyShelley_ed25519_bip32|\
+      drep:DRepSigningKey_ed25519|drep:DRepExtendedSigningKey_ed25519_bip32)
+        _cntools_keyp_ref="has key type ${_cntools_keyp_type}, but its cborHex is not a key of that type"
+        return 0 ;;
+    esac
+  fi
+  case "${_cntools_keyp_form}" in normal) _cntools_keyp_form_words='non-extended ' ;; extended) _cntools_keyp_form_words='extended ' ;; esac
+  _cntools_keyp_ref="has key type ${_cntools_keyp_type}, but a ${_cntools_keyp_form_words}${_cntools_keyp_role} ${_cntools_keyp_kind} key belongs here"
+}
+
 # Newly generated non-extended keys have one exact 32-byte CBOR byte-string
 # representation. Keep this stricter contract separate from the tolerant
 # legacy-wallet readers above so existing inspection remains backwards
@@ -390,8 +427,10 @@ cntools_wallet_key_materialize_role() {
   fi
   if ! cntools_wallet_key_signing_type \
       "${role}" "${signing_file}" signing_form; then
-    cntools_wallet_material_log ERROR \
-      "Unsafe or invalid signing key retained without deriving ${verification_filename} wallet=${wallet_directory##*/}"
+    local signing_problem=""
+    cntools_wallet_key_problem_into signing_problem "${signing_file}" "${role}" any signing
+    cntools_wallet_material_problem \
+      "${verification_filename} is missing and cannot be made from ${signing_filename}: ${signing_filename} ${signing_problem:-is not a valid ${role} signing key}"
     return 1
   fi
 
@@ -426,8 +465,10 @@ cntools_wallet_key_materialize_role() {
     return $?
   fi
   if ! cntools_wallet_key_validate "${extended_file}" "${role}" extended; then
-    cntools_wallet_material_log ERROR \
-      "Derived extended verification key is invalid: ${verification_filename}"
+    local derived_problem=""
+    cntools_wallet_key_problem_into derived_problem "${extended_file}" "${role}" extended
+    cntools_wallet_material_problem \
+      "${verification_filename} was not saved: the key cardano-cli derived from ${signing_filename} ${derived_problem:-is not an extended ${role} verification key}"
     cntools_wallet_material_remove_temp "${extended_file}" || true
     return 1
   fi
