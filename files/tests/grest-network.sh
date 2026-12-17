@@ -83,7 +83,7 @@ check_network 764824073 api.koios.rest
 check_network 1 preprod.koios.rest
 check_network 2 preview.koios.rest
 check_network 141 guild.koios.rest
-check_network 6 none dijkstra
+check_network 6 dijkstra.koios.rest
 check_network 164 none
 
 if [[ "${HAPROXY_CHECK}" == "Y" ]]; then
