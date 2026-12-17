@@ -1709,12 +1709,32 @@ glv_launch_line() {
   fi
 }
 
+# glv_launch_join <array>: puts the first lines of the log, in the named
+# array, before its last ones in GLV_LAUNCH_LINES. A start with fewer lines
+# than the two reads together gives lines to both: those are kept once. Fewer
+# than 300 last lines are the whole log, which the first lines begin.
+glv_launch_join() {
+  local -n _join_first="$1"
+  local count=${#GLV_LAUNCH_LINES[@]} from line
+  [[ "${GLV_LAUNCH_LINES[-1]:-}" != '-- cursor: '* ]] || count=$((count - 1))
+  (( count >= 300 )) || return 0
+  # The last lines begin with the first ones from some line on, or with none.
+  for (( from = 0; from < ${#_join_first[@]}; from++ )); do
+    for (( line = from; line < ${#_join_first[@]}; line++ )); do
+      [[ "${_join_first[line]}" == "${GLV_LAUNCH_LINES[line - from]}" ]] || break
+    done
+    (( line < ${#_join_first[@]} )) || break
+  done
+  GLV_LAUNCH_LINES=("${_join_first[@]:0:from}" "${GLV_LAUNCH_LINES[@]}")
+}
+
 # glv_launch_read [head]: the node's log since the last read, into
 # GLV_LAUNCH_LINES. The first read starts at the process start: its first
 # lines say how it was configured, its last ones how far the start has got.
 # With head, only the first lines are read.
 glv_launch_read() {
   local last
+  local -a first=()
   GLV_LAUNCH_LINES=()
   [[ -n "${NODE_SERVICE:-}" ]] && command -v journalctl >/dev/null 2>&1 || return 1
   if [[ "${1:-}" == head ]]; then
@@ -1727,10 +1747,11 @@ glv_launch_read() {
       --after-cursor "${D_START_CURSOR}" 2>/dev/null)
   else
     [[ -n "${D_START_AT}" ]] || return 1
-    mapfile -t GLV_LAUNCH_LINES < <(journalctl -u "${NODE_SERVICE}" -o cat --no-pager -q \
+    mapfile -t first < <(journalctl -u "${NODE_SERVICE}" -o cat --no-pager -q \
       --since "@${D_START_AT}" 2>/dev/null | head -n 100)
-    mapfile -t -O "${#GLV_LAUNCH_LINES[@]}" GLV_LAUNCH_LINES < <(journalctl -u "${NODE_SERVICE}" -o cat \
+    mapfile -t GLV_LAUNCH_LINES < <(journalctl -u "${NODE_SERVICE}" -o cat \
       --no-pager -q --show-cursor --since "@${D_START_AT}" -n 300 2>/dev/null)
+    glv_launch_join first
   fi
   (( ${#GLV_LAUNCH_LINES[@]} > 0 )) || return 0
   last="${GLV_LAUNCH_LINES[-1]}"
