@@ -26,7 +26,9 @@ cntools_pool_identity_rows() {
   if [[ -n "${CNTOOLS_POOL_CALIDUS_STATUS[index]:-}" ]]; then
     cntools_table_pair 'Calidus registration' "${CNTOOLS_POOL_CALIDUS_STATUS[index]}" "${CNTOOLS_POOL_CALIDUS_ROLE[index]}"
     [[ "${detailed}" != Y || -z "${CNTOOLS_POOL_CALIDUS_ID[index]:-}" ]] ||
-      cntools_table_pair 'Calidus ID' "${CNTOOLS_POOL_CALIDUS_ID[index]}" identifier
+      cntools_table_pair 'Registered Calidus ID' "${CNTOOLS_POOL_CALIDUS_ID[index]}" identifier
+    [[ "${detailed}" != Y || -z "${CNTOOLS_POOL_CALIDUS_LOCAL_ID[index]:-}" ]] ||
+      cntools_table_pair 'Local Calidus ID' "${CNTOOLS_POOL_CALIDUS_LOCAL_ID[index]}" identifier
     [[ "${detailed}" != Y || -z "${CNTOOLS_POOL_CALIDUS_PROBLEM[index]:-}" ]] ||
       cntools_table_pair 'Calidus key problem' "${CNTOOLS_POOL_CALIDUS_PROBLEM[index]}" warning
   fi

@@ -22,12 +22,14 @@ assert_contains() { [[ "$1" == *"$2"* ]] || fail "$3: '$2' not in '$1'"; }
 
 cntools_log() { :; }
 # shellcheck source=/dev/null
-for library in number bech32 pool-id pool pool-inspect; do
+for library in number bech32 presentation table pool-id pool pool-inspect pool-ui; do
   . "${LIB}/${library}.sh" || { printf 'FAIL: cannot load %s\n' "${library}" >&2; exit 1; }
 done
 cntools_transaction_log() { :; }
 cntools_pool_public_file_safe() { [[ -f "$1" && ! -L "$1" ]]; }
 cntools_transaction_temp_file() { printf -v "$1" '%s' "$(mktemp "${TEST_ROOT}/tmp.XXXXXX")"; }
+# cardano-cli's key hash: the first 28 bytes of the key, enough to tell keys apart.
+cntools_transaction_credential_from_key_id_into() { CNTOOLS_TRANSACTION_ERROR='CLI error'; printf -v "$1" '%s' "${2:0:56}"; }
 fill() { printf "${1}%.0s" {1..32}; }
 vkey() { jq -n --arg type "$1" --arg cbor "$2" '{type:$type,description:"",cborHex:$cbor}' > "$3"; }
 
@@ -76,6 +78,17 @@ assert_eq "${KOIOS_CALLS}" 1 "one Koios request for every pool"
 calidus_id="calidus1$(printf 'q%.0s' {1..58})"
 assert_eq "$(status 0)" "Registered · this key · epoch 992|success|${calidus_id}" "the local key is registered"
 assert_eq "$(status 1)" "A different key is registered · epoch 990|warning|${calidus_id}" "another key is registered"
+other_id=""; cntools_bech32_encode_into other_id "a1$(fill bb | cut -c1-56)" calidus
+assert_eq "${CNTOOLS_POOL_CALIDUS_LOCAL_ID[1]}" "${other_id}" "the local key's Calidus ID beside the registered one"
+assert_eq "${CNTOOLS_POOL_CALIDUS_LOCAL_ID[0]}|${CNTOOLS_POOL_CALIDUS_LOCAL_ID[4]}|${CNTOOLS_POOL_CALIDUS_LOCAL_ID[7]}" "||" "no local ID when the keys match or nothing is registered"
+assert_eq "${CNTOOLS_TRANSACTION_ERROR:-}" "" "deriving the local ID leaves no transaction error"
+# Pool Show: both IDs, each with a label that says whose it is.
+cntools_pool_health_rows() { :; }
+rows="$(cntools_pool_identity_rows 1 Y | tr '\037' '|')"
+assert_contains "${rows}" "Registered Calidus ID|${calidus_id}|identifier" "Pool Show labels the registered ID"
+assert_contains "${rows}" "Local Calidus ID|${other_id}|identifier" "Pool Show shows the local ID when it differs"
+rows="$(cntools_pool_identity_rows 0 Y | tr '\037' '|')"
+[[ "${rows}" != *"Local Calidus ID"* ]] || fail "no local ID row when the registered key is the local key: ${rows}"
 assert_eq "$(status 2)" "Registered · key not in this pool folder|value|${calidus_id}" "registered without a local key"
 assert_eq "$(status 3)" "Registered · not compared, no Calidus verification key · epoch 991|value|${calidus_id}" "a signing key alone"
 assert_eq "$(status 4)" "Not registered|warning|" "a local key never registered"

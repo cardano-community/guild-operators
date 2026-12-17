@@ -4,22 +4,24 @@
 declare -a CNTOOLS_POOL_CHAIN_STATUS=() CNTOOLS_POOL_CHAIN_SOURCE=() CNTOOLS_POOL_CURRENT=() CNTOOLS_POOL_FUTURE=()
 declare -a CNTOOLS_POOL_RETIREMENT=() CNTOOLS_POOL_CHAIN_METADATA=()
 # Calidus registration (CIP-151 metadata, so Koios only): status text, its
-# theme role, the registered Calidus ID, and why a local Calidus verification
-# key was not used. Empty while not checked.
+# theme role, the registered Calidus ID, the local key's Calidus ID when another
+# key is registered, and why a local Calidus verification key was not used.
+# Empty while not checked.
 declare -a CNTOOLS_POOL_CALIDUS_STATUS=() CNTOOLS_POOL_CALIDUS_ROLE=() CNTOOLS_POOL_CALIDUS_ID=()
-declare -a CNTOOLS_POOL_CALIDUS_PROBLEM=()
+declare -a CNTOOLS_POOL_CALIDUS_LOCAL_ID=() CNTOOLS_POOL_CALIDUS_PROBLEM=()
 
 cntools_pool_inspect_reset() {
   local index=0
   CNTOOLS_POOL_CHAIN_STATUS=(); CNTOOLS_POOL_CHAIN_SOURCE=(); CNTOOLS_POOL_CURRENT=(); CNTOOLS_POOL_FUTURE=()
   CNTOOLS_POOL_RETIREMENT=(); CNTOOLS_POOL_CHAIN_METADATA=()
   CNTOOLS_POOL_CALIDUS_STATUS=(); CNTOOLS_POOL_CALIDUS_ROLE=(); CNTOOLS_POOL_CALIDUS_ID=(); CNTOOLS_POOL_CALIDUS_PROBLEM=()
+  CNTOOLS_POOL_CALIDUS_LOCAL_ID=()
   for index in "${!CNTOOLS_POOL_NAMES[@]}"; do
     CNTOOLS_POOL_CHAIN_STATUS[index]='Not checked'; CNTOOLS_POOL_CHAIN_SOURCE[index]=''
     CNTOOLS_POOL_CURRENT[index]='{}'; CNTOOLS_POOL_FUTURE[index]='{}'
     CNTOOLS_POOL_RETIREMENT[index]=''; CNTOOLS_POOL_CHAIN_METADATA[index]='{}'
     CNTOOLS_POOL_CALIDUS_STATUS[index]=''; CNTOOLS_POOL_CALIDUS_ROLE[index]=''; CNTOOLS_POOL_CALIDUS_ID[index]=''
-    CNTOOLS_POOL_CALIDUS_PROBLEM[index]=''
+    CNTOOLS_POOL_CALIDUS_PROBLEM[index]=''; CNTOOLS_POOL_CALIDUS_LOCAL_ID[index]=''
   done
 }
 
@@ -228,12 +230,26 @@ cntools_pool_calidus_status_set() {
   CNTOOLS_POOL_CALIDUS_STATUS[$1]="$2"; CNTOOLS_POOL_CALIDUS_ROLE[$1]="$3"; CNTOOLS_POOL_CALIDUS_ID[$1]="${4:-}"
 }
 
+# The Calidus ID of a public key: a1 + Blake2b-224 of the key, Bech32 calidus.
+# The hash comes from cardano-cli, so a failure leaves the ID out.
+cntools_pool_calidus_id_of_public_into() {
+  local _cntools_pcid_name="$1" _cntools_pcid_public="$2" _cntools_pcid_hash='' _cntools_pcid_error="${CNTOOLS_TRANSACTION_ERROR:-}"
+  printf -v "${_cntools_pcid_name}" '%s' ''
+  declare -F cntools_transaction_credential_from_key_id_into >/dev/null 2>&1 || return 1
+  # A view, not a transaction: a CLI failure must not leave a transaction error.
+  cntools_transaction_credential_from_key_id_into _cntools_pcid_hash "${_cntools_pcid_public}" 2>/dev/null
+  CNTOOLS_TRANSACTION_ERROR="${_cntools_pcid_error}"
+  [[ "${_cntools_pcid_hash}" =~ ^[0-9a-f]{56}$ ]] || return 1
+  cntools_bech32_encode_into "${_cntools_pcid_name}" "a1${_cntools_pcid_hash}" calidus
+}
+
 # Calidus registration of the given pools (default: all) from Koios
 # pool_calidus_keys, compared with each pool's local Calidus key. CIP-151
 # registrations are transaction metadata, not ledger state, so the node cannot
 # answer. A pool without a local key shows a status only when one is on chain.
 cntools_pool_inspect_calidus() {
   local index=0 offset=0 response='' url='' record='' state='' public='' key=N epoch='' status='' role='' ids=''
+  local local_id=''
   local -a indices=("$@") pools=() batch=()
   local -A has_key=() local_public=() records=() failed=()
   [[ "${CNTOOLS_MODE:-offline}" != offline ]] || return 0
@@ -242,7 +258,7 @@ cntools_pool_inspect_calidus() {
     cntools_pool_inspect_eligible "${index}" || continue
     cntools_pool_key_state_into state "${CNTOOLS_POOL_DIRECTORIES[index]}" calidus-skey || return 1
     key=N; [[ "${state}" == Missing ]] || key=Y
-    CNTOOLS_POOL_CALIDUS_PROBLEM[index]=''
+    CNTOOLS_POOL_CALIDUS_PROBLEM[index]=''; CNTOOLS_POOL_CALIDUS_LOCAL_ID[index]=''
     if cntools_pool_calidus_local_public_into public "${index}"; then
       [[ -z "${public}" ]] || key=Y
     else
@@ -298,7 +314,12 @@ cntools_pool_inspect_calidus() {
     if [[ "$(jq -r .registered <<< "${record}")" == true ]]; then
       if [[ "${public}" == "$(jq -r .calidus_pub_key <<< "${record}")" ]]; then status='Registered · this key'; role=success
       elif [[ "${public}" == invalid ]]; then status='Registered · local verification key is invalid'; role=warning
-      elif [[ -n "${public}" ]]; then status='A different key is registered'; role=warning
+      elif [[ -n "${public}" ]]; then
+        status='A different key is registered'; role=warning
+        # Shown beside the registered ID, so the two can be told apart.
+        cntools_pool_calidus_id_of_public_into local_id "${public}" ||
+          cntools_transaction_log WARN "Calidus pool=${CNTOOLS_POOL_NAMES[index]} local Calidus ID could not be derived"
+        CNTOOLS_POOL_CALIDUS_LOCAL_ID[index]="${local_id}"
       elif [[ "${key}" == Y ]]; then status='Registered · not compared, no Calidus verification key'; role=value
       else status='Registered · key not in this pool folder'; role=value; fi
       [[ -z "${epoch}" ]] || status+=" · epoch ${epoch}"

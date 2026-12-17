@@ -412,9 +412,7 @@ cntools_wallet_address_type_words() {
 # would accept it.
 cntools_wallet_address_problem_into() {
   local _cntools_addr_name="${1:-}" _cntools_addr_file="${2:-}" _cntools_addr_kind="${3:-}"
-  local _cntools_addr_expected='' _cntools_addr_value='' _cntools_addr_prefix='' _cntools_addr_payload=''
-  local _cntools_addr_nul='' _cntools_addr_other='' _cntools_addr_header=0 _cntools_addr_type=0 _cntools_addr_network=0
-  local _cntools_addr_wanted=''
+  local _cntools_addr_value='' _cntools_addr_nul='' _cntools_addr_format='' _cntools_addr_content=''
   local -a _cntools_addr_lines=()
   [[ "${_cntools_addr_name}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 2
   local -n _cntools_addr_ref="${_cntools_addr_name}"
@@ -433,51 +431,114 @@ cntools_wallet_address_problem_into() {
     _cntools_addr_ref="has ${#_cntools_addr_lines[@]} lines; it must hold one address on one line"; return 0
   fi
   _cntools_addr_value="${_cntools_addr_lines[0]}"
-  if [[ "${_cntools_addr_value}" == *[[:space:]]* ]]; then
-    _cntools_addr_ref='has spaces or a carriage return around the address'; return 0
+  # What an editor or a copy adds around an address. cat shows none of the
+  # hidden ones, so each is named; what is left is then checked as usual.
+  cntools_wallet_address_format_problem_into _cntools_addr_format _cntools_addr_value
+  if [[ -n "${_cntools_addr_format}" ]]; then
+    _cntools_addr_ref="has ${_cntools_addr_format}"
+    [[ -n "${_cntools_addr_value}" ]] || return 0
+    cntools_wallet_address_value_problem_into _cntools_addr_content "${_cntools_addr_value}" "${_cntools_addr_kind}"
+    [[ -z "${_cntools_addr_content}" ]] || _cntools_addr_ref+=", and it ${_cntools_addr_content}"
+    return 0
   fi
-  _cntools_addr_expected="$(cntools_wallet_address_hrp "${_cntools_addr_kind}")" || {
-    _cntools_addr_ref="cannot be checked: addresses are not known for network ${CNTOOLS_NETWORK:-unset}"; return 0;
+  cntools_wallet_address_value_problem_into _cntools_addr_content "${_cntools_addr_value}" "${_cntools_addr_kind}"
+  _cntools_addr_ref="${_cntools_addr_content}"
+}
+
+# Names what lies around or inside an address line and leaves the address
+# itself in the value, or an empty value when hidden characters remain inside.
+cntools_wallet_address_format_problem_into() {
+  local _cntools_afp_name="${1:-}" _cntools_afp_value_name="${2:-}" _cntools_afp_trimmed=''
+  local -a _cntools_afp_found=()
+  [[ "${_cntools_afp_name}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ && "${_cntools_afp_value_name}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 2
+  local -n _cntools_afp_ref="${_cntools_afp_name}" _cntools_afp_value="${_cntools_afp_value_name}"
+  _cntools_afp_ref=''
+  if [[ "${_cntools_afp_value}" == $'\xEF\xBB\xBF'* ]]; then
+    _cntools_afp_found+=('a hidden byte-order mark before the address')
+    _cntools_afp_value="${_cntools_afp_value#$'\xEF\xBB\xBF'}"
+  fi
+  if [[ "${_cntools_afp_value}" == *$'\r' ]]; then
+    _cntools_afp_found+=('a Windows line end (carriage return)')
+    _cntools_afp_value="${_cntools_afp_value%$'\r'}"
+  fi
+  _cntools_afp_trimmed="${_cntools_afp_value#"${_cntools_afp_value%%[![:space:]]*}"}"
+  _cntools_afp_trimmed="${_cntools_afp_trimmed%"${_cntools_afp_trimmed##*[![:space:]]}"}"
+  if [[ "${_cntools_afp_trimmed}" != "${_cntools_afp_value}" ]]; then
+    _cntools_afp_found+=('spaces around the address')
+    _cntools_afp_value="${_cntools_afp_trimmed}"
+  fi
+  if [[ "${_cntools_afp_value}" =~ ^\"(.*)\"$ || "${_cntools_afp_value}" =~ ^\'(.*)\'$ ]]; then
+    _cntools_afp_found+=('quotes around the address')
+    _cntools_afp_value="${BASH_REMATCH[1]}"
+  fi
+  if [[ "${_cntools_afp_value}" == *[[:space:]]* ]]; then
+    _cntools_afp_found+=('spaces inside the address')
+    _cntools_afp_value=''
+  elif [[ "${_cntools_afp_value}" == *[![:ascii:]]* || "${_cntools_afp_value}" == *[[:cntrl:]]* ]]; then
+    _cntools_afp_found+=('hidden or non-ASCII characters in the address')
+    _cntools_afp_value=''
+  fi
+  case "${#_cntools_afp_found[@]}" in
+    0) ;;
+    1) _cntools_afp_ref="${_cntools_afp_found[0]}" ;;
+    *)
+      printf -v _cntools_afp_ref '%s, ' "${_cntools_afp_found[@]:0:${#_cntools_afp_found[@]}-1}"
+      _cntools_afp_ref="${_cntools_afp_ref%, } and ${_cntools_afp_found[-1]}"
+      ;;
+  esac
+}
+
+# What is wrong with one address of a wallet's KIND; empty when it is right.
+cntools_wallet_address_value_problem_into() {
+  local _cntools_avp_name="${1:-}" _cntools_avp_value="${2:-}" _cntools_avp_kind="${3:-}"
+  local _cntools_avp_expected='' _cntools_avp_prefix='' _cntools_avp_payload=''
+  local _cntools_avp_other='' _cntools_avp_header=0 _cntools_avp_type=0 _cntools_avp_network=0
+  local _cntools_avp_wanted=''
+  [[ "${_cntools_avp_name}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 2
+  local -n _cntools_avp_ref="${_cntools_avp_name}"
+  _cntools_avp_ref=''
+  _cntools_avp_expected="$(cntools_wallet_address_hrp "${_cntools_avp_kind}")" || {
+    _cntools_avp_ref="cannot be checked: addresses are not known for network ${CNTOOLS_NETWORK:-unset}"; return 0;
   }
-  case "${_cntools_addr_kind}" in
-    base) _cntools_addr_wanted='a base address' ;;
-    payment) _cntools_addr_wanted='an enterprise (payment only) address' ;;
-    reward) _cntools_addr_wanted='a stake address' ;;
+  case "${_cntools_avp_kind}" in
+    base) _cntools_avp_wanted='a base address' ;;
+    payment) _cntools_avp_wanted='an enterprise (payment only) address' ;;
+    reward) _cntools_avp_wanted='a stake address' ;;
   esac
   # A Bech32 prefix runs up to the last "1" of the text.
-  _cntools_addr_prefix="${_cntools_addr_value%1*}"
-  if [[ "${_cntools_addr_value}" != *1* ]]; then
-    _cntools_addr_ref='does not hold a Bech32 address'; return 0
-  elif [[ "${_cntools_addr_prefix}" != "${_cntools_addr_expected}" ]]; then
-    case "${_cntools_addr_prefix}" in addr|stake) _cntools_addr_other=mainnet ;; addr_test|stake_test) _cntools_addr_other=testnet ;; esac
-    if [[ -n "${_cntools_addr_other}" && "${_cntools_addr_prefix%_test}" == "${_cntools_addr_expected%_test}" ]]; then
-      _cntools_addr_ref="holds a ${_cntools_addr_other} address (${_cntools_addr_prefix}1…), but this node is on ${CNTOOLS_NETWORK}"
-    elif [[ "${_cntools_addr_prefix%_test}" == stake ]]; then
-      _cntools_addr_ref="holds a stake address (${_cntools_addr_prefix}1…) where ${_cntools_addr_wanted} belongs"
-    elif [[ -n "${_cntools_addr_other}" ]]; then
-      _cntools_addr_ref="holds a payment address (${_cntools_addr_prefix}1…) where ${_cntools_addr_wanted} belongs"
+  _cntools_avp_prefix="${_cntools_avp_value%1*}"
+  if [[ "${_cntools_avp_value}" != *1* ]]; then
+    _cntools_avp_ref='does not hold a Bech32 address'; return 0
+  elif [[ "${_cntools_avp_prefix}" != "${_cntools_avp_expected}" ]]; then
+    case "${_cntools_avp_prefix}" in addr|stake) _cntools_avp_other=mainnet ;; addr_test|stake_test) _cntools_avp_other=testnet ;; esac
+    if [[ -n "${_cntools_avp_other}" && "${_cntools_avp_prefix%_test}" == "${_cntools_avp_expected%_test}" ]]; then
+      _cntools_avp_ref="holds a ${_cntools_avp_other} address (${_cntools_avp_prefix}1…), but this node is on ${CNTOOLS_NETWORK}"
+    elif [[ "${_cntools_avp_prefix%_test}" == stake ]]; then
+      _cntools_avp_ref="holds a stake address (${_cntools_avp_prefix}1…) where ${_cntools_avp_wanted} belongs"
+    elif [[ -n "${_cntools_avp_other}" ]]; then
+      _cntools_avp_ref="holds a payment address (${_cntools_avp_prefix}1…) where ${_cntools_avp_wanted} belongs"
     else
-      _cntools_addr_ref="does not start with ${_cntools_addr_expected}1, so it is not ${_cntools_addr_wanted} for ${CNTOOLS_NETWORK}"
+      _cntools_avp_ref="does not start with ${_cntools_avp_expected}1, so it is not ${_cntools_avp_wanted} for ${CNTOOLS_NETWORK}"
     fi
     return 0
   fi
-  cntools_bech32_decode_into _cntools_addr_payload "${_cntools_addr_value}" "${_cntools_addr_expected}" || {
-    _cntools_addr_ref='holds an address with a wrong checksum or invalid characters'; return 0;
+  cntools_bech32_decode_into _cntools_avp_payload "${_cntools_avp_value}" "${_cntools_avp_expected}" || {
+    _cntools_avp_ref='holds an address with a wrong checksum or invalid characters'; return 0;
   }
-  cntools_wallet_bech32_valid "${_cntools_addr_value}" "${_cntools_addr_expected}" "${_cntools_addr_kind}" && return 0
-  _cntools_addr_header=$((16#${_cntools_addr_payload:0:2}))
-  _cntools_addr_type=$((_cntools_addr_header >> 4)); _cntools_addr_network=$((_cntools_addr_header & 15))
-  if ! cntools_wallet_bech32_valid "${_cntools_addr_value}" "${_cntools_addr_expected}"; then
-    _cntools_addr_other=1
-    [[ "${_cntools_addr_expected}" != *_test ]] || _cntools_addr_other=0
-    if (( _cntools_addr_network != _cntools_addr_other )); then
-      _cntools_addr_ref="has network id ${_cntools_addr_network}, which does not match its ${_cntools_addr_expected} prefix"
+  cntools_wallet_bech32_valid "${_cntools_avp_value}" "${_cntools_avp_expected}" "${_cntools_avp_kind}" && return 0
+  _cntools_avp_header=$((16#${_cntools_avp_payload:0:2}))
+  _cntools_avp_type=$((_cntools_avp_header >> 4)); _cntools_avp_network=$((_cntools_avp_header & 15))
+  if ! cntools_wallet_bech32_valid "${_cntools_avp_value}" "${_cntools_avp_expected}"; then
+    _cntools_avp_other=1
+    [[ "${_cntools_avp_expected}" != *_test ]] || _cntools_avp_other=0
+    if (( _cntools_avp_network != _cntools_avp_other )); then
+      _cntools_avp_ref="has network id ${_cntools_avp_network}, which does not match its ${_cntools_avp_expected} prefix"
     else
-      _cntools_addr_ref="holds $(cntools_wallet_address_type_words "${_cntools_addr_type}") of the wrong length"
+      _cntools_avp_ref="holds $(cntools_wallet_address_type_words "${_cntools_avp_type}") of the wrong length"
     fi
     return 0
   fi
-  _cntools_addr_ref="holds $(cntools_wallet_address_type_words "${_cntools_addr_type}") where ${_cntools_addr_wanted} belongs"
+  _cntools_avp_ref="holds $(cntools_wallet_address_type_words "${_cntools_avp_type}") where ${_cntools_avp_wanted} belongs"
 }
 
 cntools_wallet_read_address() {

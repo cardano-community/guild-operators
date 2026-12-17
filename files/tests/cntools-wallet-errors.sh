@@ -167,6 +167,41 @@ make_wallet emptyaddr
 : > "${CNTOOLS_WALLET_DIR}/emptyaddr/reward.addr"
 prepare emptyaddr
 assert_contains "${message}" "reward.addr is empty. ${remake}" "an empty address file"
+# A base address copied into payment.addr: CNTools 13 never read it back.
+make_wallet baseinpay
+cp "${CNTOOLS_WALLET_DIR}/baseinpay/base.addr" "${CNTOOLS_WALLET_DIR}/baseinpay/payment.addr"
+prepare baseinpay
+assert_eq "${message}" "The funding wallet baseinpay: payment.addr holds a base address where an enterprise (payment only) address belongs. ${remake}. Details: ${LOG_PATH}." "a base address in payment.addr"
+# What an editor or a copy adds, which cat does not show.
+pay_of() { cat "${CNTOOLS_WALLET_DIR}/$1/payment.addr"; }
+make_wallet bom
+printf '\xEF\xBB\xBF%s\n' "$(pay_of bom)" > "${TEST_ROOT}/p"; mv "${TEST_ROOT}/p" "${CNTOOLS_WALLET_DIR}/bom/payment.addr"
+prepare bom
+assert_contains "${message}" "payment.addr has a hidden byte-order mark before the address. ${remake}" "a byte-order mark"
+make_wallet bomcrlf
+printf '\xEF\xBB\xBF%s\r\n' "$(pay_of bomcrlf)" > "${TEST_ROOT}/p"; mv "${TEST_ROOT}/p" "${CNTOOLS_WALLET_DIR}/bomcrlf/payment.addr"
+prepare bomcrlf
+assert_contains "${message}" "payment.addr has a hidden byte-order mark before the address and a Windows line end (carriage return). ${remake}" "a byte-order mark and a Windows line end"
+make_wallet crlf
+printf '%s\r\n' "$(pay_of crlf)" > "${TEST_ROOT}/p"; mv "${TEST_ROOT}/p" "${CNTOOLS_WALLET_DIR}/crlf/payment.addr"
+prepare crlf
+assert_contains "${message}" "payment.addr has a Windows line end (carriage return). ${remake}" "a Windows line end"
+make_wallet quoted
+printf ' "%s" \n' "$(pay_of quoted)" > "${TEST_ROOT}/p"; mv "${TEST_ROOT}/p" "${CNTOOLS_WALLET_DIR}/quoted/payment.addr"
+prepare quoted
+assert_contains "${message}" "payment.addr has spaces around the address and quotes around the address. ${remake}" "quotes and spaces"
+make_wallet bombase
+printf '\xEF\xBB\xBF%s\n' "$(cat "${CNTOOLS_WALLET_DIR}/bombase/base.addr")" > "${TEST_ROOT}/p"; mv "${TEST_ROOT}/p" "${CNTOOLS_WALLET_DIR}/bombase/payment.addr"
+prepare bombase
+assert_contains "${message}" "payment.addr has a hidden byte-order mark before the address, and it holds a base address where an enterprise (payment only) address belongs" "a byte-order mark and the wrong kind"
+make_wallet zerowidth
+a="$(pay_of zerowidth)"; printf '%s\xE2\x80\x8B%s\n' "${a:0:10}" "${a:10}" > "${TEST_ROOT}/p"; mv "${TEST_ROOT}/p" "${CNTOOLS_WALLET_DIR}/zerowidth/payment.addr"
+prepare zerowidth
+assert_contains "${message}" "payment.addr has hidden or non-ASCII characters in the address. ${remake}" "a hidden character inside"
+make_wallet innerspace
+a="$(pay_of innerspace)"; printf '%s %s\n' "${a:0:10}" "${a:10}" > "${TEST_ROOT}/p"; mv "${TEST_ROOT}/p" "${CNTOOLS_WALLET_DIR}/innerspace/payment.addr"
+prepare innerspace
+assert_contains "${message}" "payment.addr has spaces inside the address. ${remake}" "a space inside"
 
 # Credentials.
 make_wallet emptycred
