@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Scripts that start together, such as the cncli services after a node restart,
+# Helper scripts that start together, such as services started with the node,
 # run their update checks at the same moment, and each check takes the
 # deployment lock. The checks must take turns: none may fail because another
 # update check holds the lock. A deployment that holds the lock for longer still
@@ -147,8 +147,8 @@ assert_no_staging() {
   fi
 }
 
-# Starts the given number of update checks at once, as systemd starts the
-# cncli services, and records each check's status and output.
+# Starts the given number of update checks at once, as systemd starts services
+# together, and records each check's status and output.
 run_checks_at_once() {
   local count="$1"
   local apply="$2"
