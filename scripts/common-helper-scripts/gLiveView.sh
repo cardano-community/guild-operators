@@ -1724,7 +1724,9 @@ glv_launch_line() {
 glv_launch_join() {
   local -n _join_first="$1"
   local count=${#GLV_LAUNCH_LINES[@]} from line
-  [[ "${GLV_LAUNCH_LINES[-1]:-}" != '-- cursor: '* ]] || count=$((count - 1))
+  # Bash before 5.3 refuses [-1] on an empty array.
+  (( count > 0 )) || return 0
+  [[ "${GLV_LAUNCH_LINES[-1]}" != '-- cursor: '* ]] || count=$((count - 1))
   (( count >= 300 )) || return 0
   # The last lines begin with the first ones from some line on, or with none.
   for (( from = 0; from < ${#_join_first[@]}; from++ )); do
