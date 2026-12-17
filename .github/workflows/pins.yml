@@ -40,6 +40,9 @@ jobs:
       CANDIDATE: bot/pins-${{ matrix.network }}-candidate
       # PRs opened with the default GITHUB_TOKEN don't start CI.
       GH_TOKEN: ${{ secrets.REPO_SCOPED_TOKEN }}
+      # The smoke deploy's release lookups for components set to latest. Without a
+      # token, runners share GitHub's limit of 60 API requests an hour per IP address.
+      GUILD_GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         id: checkout
