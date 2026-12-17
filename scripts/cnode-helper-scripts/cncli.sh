@@ -464,12 +464,14 @@ cncliInit() {
         2) exit 1 ;;
       esac
 
-      # check for cncli.sh update
-      checkUpdate "${PARENT}"/cncli.sh "${ENV_UPDATED}"
-      case $? in
-        1) $0 "-u" "$@"; exit 0 ;; # re-launch script with same args skipping update check
-        2) exit 1 ;;
-      esac
+      # check for cncli.sh update, unless a deployment holds the lock (3)
+      if [[ ${common_update_status} -ne 3 ]]; then
+        checkUpdate "${PARENT}"/cncli.sh "${ENV_UPDATED}"
+        case $? in
+          1) $0 "-u" "$@"; exit 0 ;; # re-launch script with same args skipping update check
+          2) exit 1 ;;
+        esac
+      fi
     fi
   fi
 

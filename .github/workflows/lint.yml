@@ -32,6 +32,8 @@ jobs:
       run: bash files/tests/docker-deployment.sh
     - name: Common runtime tests
       run: bash files/tests/common-runtime.sh
+    - name: Runtime update lock tests
+      run: bash files/tests/runtime-update-lock.sh
     - name: Cnode runtime transaction tests
       run: bash files/tests/cnode-runtime-transaction.sh
     - name: Systemd helper tests

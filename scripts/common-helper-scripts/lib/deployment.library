@@ -182,12 +182,24 @@ deployment_remove_stale_stages() {
   return 0
 }
 
+# Description : Take the deployment lock of a deployment folder.
+#             : $1 = deployment folder (default NODE_HOME)
+#             : $2 = seconds to wait while another process holds the lock (default 0)
+# return code : 0 = lock held
+#             : 1 = another process still holds the lock
+#             : 2 = the lock could not be taken safely
 deployment_target_lock_acquire() {
   local target_home="${1:-${NODE_HOME:-}}"
+  local lock_wait="${2:-0}"
   local lock_base
   local lock_key
   local canonical_target
+  local waited
 
+  [[ "${lock_wait}" =~ ^(0|[1-9][0-9]*)$ ]] || {
+    printf "Invalid deployment lock wait: '%s'\n" "${lock_wait}" >&2
+    return 2
+  }
   canonical_target="$(deployment_canonical_target_path "${target_home}")" || {
     printf "Cannot lock unsafe deployment path: '%s'\n" "${target_home}" >&2
     return 2
@@ -226,18 +238,33 @@ deployment_target_lock_acquire() {
       return 2
     fi
     if ! flock -n 8; then
-      exec 8>&-
-      printf "Another deployment or branch/runtime update is active for %s\n" "${target_home}" >&2
-      return 1
+      if (( lock_wait > 0 )); then
+        printf "Waiting up to %s seconds for another deployment or runtime update of %s to finish\n" \
+          "${lock_wait}" "${target_home}" >&2
+      fi
+      if (( lock_wait == 0 )) || ! flock -w "${lock_wait}" 8; then
+        exec 8>&-
+        printf "Another deployment or branch/runtime update is active for %s\n" "${target_home}" >&2
+        return 1
+      fi
     fi
     DEPLOYMENT_TARGET_LOCK_METHOD="flock"
   else
     DEPLOYMENT_TARGET_LOCK_PATH="${lock_base}/${lock_key}.lock.d"
-    if ! mkdir "${DEPLOYMENT_TARGET_LOCK_PATH}" 2>/dev/null; then
-      printf "Another deployment or branch/runtime update is active for %s, or a stale lock remains at %s\n" \
-        "${target_home}" "${DEPLOYMENT_TARGET_LOCK_PATH}" >&2
-      return 1
-    fi
+    waited=0
+    until mkdir "${DEPLOYMENT_TARGET_LOCK_PATH}" 2>/dev/null; do
+      if (( waited >= lock_wait )); then
+        printf "Another deployment or branch/runtime update is active for %s, or a stale lock remains at %s\n" \
+          "${target_home}" "${DEPLOYMENT_TARGET_LOCK_PATH}" >&2
+        return 1
+      fi
+      if (( waited == 0 )); then
+        printf "Waiting up to %s seconds for another deployment or runtime update of %s to finish\n" \
+          "${lock_wait}" "${target_home}" >&2
+      fi
+      sleep 1
+      waited=$((waited + 1))
+    done
     DEPLOYMENT_TARGET_LOCK_METHOD="directory"
   fi
 
