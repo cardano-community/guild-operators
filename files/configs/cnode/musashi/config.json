@@ -28,8 +28,8 @@
   "LeiosAdaptiveEndorsements": {
     "Enabled": true
   },
-  "MinNodeVersion": "11.3.0.164-rc-2026w49",
-  "PreparedForgingLeadSlots": 1,
+  "MinNodeVersion": "11.3.0.164-rc-2026w50",
+  "PreparedForging": true,
   "Protocol": "Cardano",
   "RequiresNetworkMagic": "RequiresMagic",
   "ShelleyGenesisFile": "/opt/cardano/cnode/files/shelley-genesis.json",
