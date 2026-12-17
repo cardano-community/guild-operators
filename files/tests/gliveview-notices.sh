@@ -64,7 +64,8 @@ glv_load "${GLIVEVIEW}" ui_colour_256 ui_colour ui_theme ui_put ui_gap ui_putw u
   glv_notice_colour glv_pulse_now glv_event_colour \
   glv_data_feed glv_gap_colour glv_status glv_slots \
   glv_attention glv_kes_colour glv_opcert_text glv_pool_vital glv_binary_state glv_binary_pin \
-  glv_main_begin glv_main_room glv_main_add glv_page_window glv_view_notices glv_key_notices
+  glv_main_begin glv_main_room glv_main_add glv_page_window glv_view_notices glv_key_notices \
+  glv_row_split glv_row_event glv_fork_text glv_pool_label glv_pool_own
 eval "$(grep -E '^(GLV_RAIL_W|GLV_SLIM_W|VIEW_KEYS|VIEW_NAMES|GLV_VERSION|UI_RESET|UI_BOLD|UI_REVERSE|UI_L|UI_LW|GLV_TITLE_SHOWN|GLV_TITLE_PUSHED|GLV_ROWS_MAX|GLV_EVENTS_MAX|GLV_NOTICE_NEEDS_NODE|GLV_NOTICE_QUIET|GLV_FEED_SECONDS|GLV_FEED_BLOCKS|PAGE_LISTS)=' "${GLIVEVIEW}")"
 printf -v UI_SPACES '%500s' ''
 UI_DASHES="${UI_SPACES// /─}"

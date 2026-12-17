@@ -84,7 +84,7 @@ work where you are.
 | Key | Page | What it shows |
 | --- | --- | --- |
 | `1` | Overview | Epoch, chain, propagation, peers, resources, block production on a producer, and the recent blocks |
-| `2` | Chain | Tip figures, traffic, how block delays are spread, and the full block list |
+| `2` | Chain | Tip figures, traffic, how block delays are spread, the newest 100 blocks on the chain, and the full block list with the details of a selected block |
 | `3` | Peers | Peer and connection counts, round trips, and every connection of the node. See [Peer analysis](#peer-analysis) |
 | `4` | Production | Keys, this epoch's results, the pool as Koios sees it, the leader schedule and the pool's epoch history. A relay shows a note instead |
 | `5` | System | The host beside the node process, and the node's own metrics |
@@ -99,10 +99,14 @@ work where you are.
 | `Tab` | Put the focus on the page's list, where `↑` `↓` then scroll it a line at a time. A page with two lists, such as Production, gets the focus on each in turn. `Tab` from the last list, or `Esc`, gives the arrows back to the pages |
 | `PgUp` `PgDn`, `Space` | Scroll the page's list half a screen |
 | `g` | Back to the top of a list |
+| `G` | To the end of the Chain page's block list or the epoch history |
 | `?` | Help for the page, see [Help](#help) |
 | `/` | Command list, with gum |
 | `r` | Redraw the screen |
 | `q` | Quit |
+
+On the Chain page, with the focus on the block list, `↑` `↓` select a block
+instead of scrolling, and the selected block is described below the list.
 
 The Logs page adds `p` to pause and resume, `f` to find, `l` to cycle the
 level, `←` `→` to move long lines sideways and `G` to jump to the oldest line.
@@ -212,6 +216,67 @@ the shell sets its own.
 | Served | Blocks the node handed to peers that asked for them. |
 
 A node without propagation figures gives this tile to its own metrics.
+
+### Recent blocks
+
+The blocks the node adopted, newest first. On cardano-node and Amaru the rows
+come from the node's journal while the node is near the tip, so every block
+gets a row, and the list starts with the blocks of the last 20 minutes. Other
+nodes, a node far behind the tip, or a node whose journal does not log its
+blocks get a row for each new tip gLiveView sees, and a row for each block
+that came between two looks, without slot and delay until Koios fills them in.
+
+| Label | Meaning |
+| --- | --- |
+| Time, Block, Slot | When the node adopted the block, its height and its slot. |
+| Delay | Time from the start of the block's slot until the node had it, as in Propagation. `—` when it is not known. |
+| Minted by, Pool | The pool that made the block: its ticker, or the start of its pool ID when it has no ticker or Koios does not know it yet. cardano-node logs the pool of each block; for other nodes it comes from Koios. Your own pool's blocks have a `★`, in gold. |
+| Group | The operator behind the pool when it runs more than one pool, from the `pool_group` of Koios's pool list. The Overview shows it when the panel is wide enough. |
+| Tx | Transactions in the block, from Koios. `…` until Koios has the block, `—` when it will not. |
+| Size | Chain page: the block's size as the node fetched it, header included, from cardano-node's log; on other nodes the body size from Koios. |
+| Proto | Chain page: the protocol version the pool's node announced in the block header. Ahead of a hard fork it shows how many pools run a node that is ready for it. |
+| Notes | `replaced` when a fork took the block off the chain, `late` when it took over 5 s, `fork switch` when the node changed chain with this block but its log does not say more. |
+
+A fork is a row of its own, and an event: it says why the node changed
+chain.
+
+| Fork | Meaning |
+| --- | --- |
+| `slot battle: A beat B` | Two pools made a block for the same slot. The block with the lower VRF output wins. |
+| `height battle: A beat B` | Two blocks at the same height, in different slots. |
+| `a longer chain beat B` | Another chain had more blocks, and B's block left the node's chain. |
+| `A made two blocks for one slot` | One pool made two blocks for the same slot: two block producers run with its keys. When it is your own pool, the error notice Two block producers stays up for an hour. |
+| `switched chain, N blocks rolled back` | Amaru names the fork point and the tip it left; the block it adopts next makes the row a slot or height battle, with the winner from Koios. |
+
+cardano-node names both pools of a battle. A block of your own that lost is
+red, and one that won is green.
+
+On the Chain page the newest 100 blocks on the chain, from Koios, are
+summarized beside Traffic, or across the page on wide terminals:
+
+| Label | Meaning |
+| --- | --- |
+| Pools | Different pools that made those blocks. The title says how many minutes they span. |
+| Transactions, Empty blocks | Transactions in those blocks together, and the blocks without any. |
+| Average fill | Their body size against the protocol's maximum block body size. |
+| Groups | The operators with more than one pool that made the most of those blocks. |
+| Protocol | The protocol versions the pools' nodes announced, with their share. |
+
+With `Tab` on the Chain page's block list, `↑` `↓` select a block and the
+panel under the list describes it: the pool's name, ticker and pool ID, its
+active stake, live saturation, blocks made in all and group, then the
+block's transactions, how full it is, its fees, the ADA its outputs hold,
+the protocol version, the operational certificate counter, how long it took
+to arrive, its hash and its confirmations. Without Koios it shows what the
+node's log says.
+
+Koios is asked only while the Overview or the Chain page is on screen, and
+in batches: the blocks of the list a few seconds after they arrive, at most
+every 30 seconds; the newest 100 blocks every 10 minutes while the Chain page
+is open; a selected block once the selection has rested on it for a second,
+and not again for ten minutes. The tickers and groups of all pools are
+fetched once a day and kept in `gLiveView.sh.pools` beside the script.
+Without Koios, cardano-node's list still names each block's pool by its ID.
 
 ### Peers
 
@@ -619,6 +684,7 @@ gLiveView checks:
 | Not following chain: the tip is over 600 slots behind the clock, and fewer than three blocks joined the node's chain in five minutes. See [A node that lost the chain](#a-node-that-lost-the-chain) | Error |
 | KES periods left, on a producer | Warning at 15 or fewer, error at 5 or fewer |
 | Operational certificate counter on disk neither equal to the chain's nor one higher | Error |
+| Two block producers: the node's log showed two blocks of your own pool for one slot in the last hour, so two block producers run with its keys. Make one of them a relay again | Error |
 | Pledge not met, or pool retired, from Koios | Error |
 | Pool retiring or over-saturated, from Koios | Warning |
 | Configuration update pending: files the last `guild-deploy.sh` refresh kept although this release changes them. `guild-deploy.sh -s u` updates them in place. A file changed since that refresh is not reported | Warning |
@@ -802,8 +868,10 @@ show each update in one step. The terminal size is checked on every pass, so
 a resize is followed even where no resize signal arrives, as under `su -c`.
 
 Slow work never blocks the page: peer analysis, the protocol parameters, the
-pool data from Koios and the Mithril signer's metrics are read by background
-jobs whose results the page picks up when they are ready.
+pool data, block details and pool list from Koios, and the Mithril signer's
+metrics are read by background jobs whose results the page picks up when they
+are ready. The block list reads only the new lines of the node's journal on
+each collection.
 
 ## Troubleshooting
 

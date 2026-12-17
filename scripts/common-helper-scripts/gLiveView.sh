@@ -1147,6 +1147,14 @@ glv_notices_check() {
         "topology|${D_TOPO_FILES}|${D_TOPO_AT}"
     fi
   fi
+  # The log showed two blocks of your pool for one slot: two producers run
+  # with its keys. Each such block is a fork the pool can lose.
+  if [[ -n "${CHAIN_DOUBLE:-}" ]] && (( D_COLLECTED_AT - ${CHAIN_DOUBLE%%|*} < 3600 )); then
+    printf -v when '%(%H:%M)T' "${CHAIN_DOUBLE%%|*}"
+    glv_notice double error "Two block producers" \
+      "At ${when} your pool made two blocks for slot ${CHAIN_DOUBLE#*|}, so two block producers run with its keys. The network keeps only one of the blocks. Make one of them a relay again: look for a failover that took over while the main producer still runs, or a producer started twice." \
+      "double|${CHAIN_DOUBLE}"
+  fi
   # Another node answers on this node's metrics port.
   if [[ -n "${D_PID}" ]] && { [[ "${D_METRICS_FOREIGN}" == Y ]] || [[ -n "${D_START_PROM}" && "${D_OK}" != Y ]]; }; then
     text="${D_IMPL} could not open its metrics port"
@@ -2199,23 +2207,38 @@ glv_data_kes() {
 }
 
 # A new tip since the last collection becomes a row in the block list and a
-# sample in the propagation history.
+# sample in the propagation history, unless the node's log gives the rows
+# (glv_chain_collect). The blocks it passed between two looks get a row each,
+# without a slot or a delay, which Koios fills in; a node that is far behind
+# gets one row for the lot.
 glv_data_blocks() {
-  local delay=-1 note='' stamp
+  local delay=-1 note='' stamp height passed record
   node_metric_has blocknum && glv_is_int "${blocknum:-}" || return 0
-  if [[ -n "${D_LAST_BLOCK}" ]] && (( blocknum > D_LAST_BLOCK )); then
+  if [[ "${CHAIN_LOG:-N}" != Y && -n "${D_LAST_BLOCK}" ]] && (( blocknum > D_LAST_BLOCK )); then
     if node_metric_has block_delay; then
       ui_scale delay "${block_delay}" 3 || delay=-1
     fi
-    (( blocknum - D_LAST_BLOCK <= 1 )) || note="+$((blocknum - D_LAST_BLOCK - 1)) more"
+    passed=$((blocknum - D_LAST_BLOCK - 1))
+    glv_data_stamp stamp
+    if (( passed > 5 )); then
+      note="${passed} more since the last look"
+    else
+      for ((height = D_LAST_BLOCK + 1; height < blocknum; height++)); do
+        glv_chain_row "B|${stamp}|${height}||-1||||"
+        CHAIN_ROW_AT["${height}"]="${D_COLLECTED_AT}"
+        CHAIN_BLOCK_AT["${height}"]="${D_COLLECTED_AT}"
+      done
+    fi
     if glv_is_int "${forks:-}" && glv_is_int "${D_LAST_FORKS}" && (( forks > D_LAST_FORKS )); then
       note="fork switch"
     fi
     (( delay <= 5000 )) || note="late"
-    glv_data_stamp stamp
-    D_ROWS=("B|${stamp}|${blocknum}|${slotnum:-}|${delay}|${note}" "${D_ROWS[@]:0:GLV_ROWS_MAX-1}")
+    record="B|${stamp}|${blocknum}|${slotnum:-}|${delay}|${note}|||"
+    glv_chain_row "${record}"
+    CHAIN_ROW_AT["${blocknum}"]="${D_COLLECTED_AT}"
+    CHAIN_BLOCK_AT["${blocknum}"]="${D_COLLECTED_AT}"
     if [[ "${note}" == "fork switch" || "${note}" == late ]]; then
-      D_EVENTS=("B|${stamp}|${blocknum}|${slotnum:-}|${delay}|${note}" "${D_EVENTS[@]:0:GLV_EVENTS_MAX-1}")
+      D_EVENTS=("${record}" "${D_EVENTS[@]:0:GLV_EVENTS_MAX-1}")
     fi
     (( delay < 0 )) || glv_push H_DELAY "${delay}" "${GLV_HISTORY_MAX}"
   fi
@@ -3081,6 +3104,901 @@ glv_pool_vital() {
   fi
 }
 
+# ── Blocks: the node's log and Koios ─────────────────────────────────────────
+# Every block the node adopts is a row in the block list. cardano-node and
+# Amaru log each one, so near the tip the rows come from the node's journal:
+# hash, height, slot and how long the block took to arrive, and on
+# cardano-node the pool that made it and, for a fork, both blocks and why one
+# won. Koios adds what the log does not say: the pool's ticker and group, the
+# transactions, the protocol version the pool's node announced, and on the
+# Chain page a summary of the last 100 blocks and the details of a selected
+# block. A node without such a log, or one far behind the tip, gets a row for
+# each look at its metrics, and a row for each block it passed in between.
+# Koios is asked only while a page shows the blocks, in batches.
+#
+# Rows in D_ROWS (and the forks and late blocks also in D_EVENTS):
+#   B|time|height|slot|delay ms|note|hash|pool ID hex|size
+#   F|time|height|slot|kind|winner hex|loser hex|loser height|loser slot|reason|rolled back
+# A fork's kind: slot (two pools, one slot), height (two pools, one height,
+# different slots), same (one pool, two blocks for one slot), longer (a longer
+# chain won) or switch (the node does not say which blocks it compared).
+
+CHAIN_CURSOR=''              # the block reader's place in the node's journal
+CHAIN_LOG=N                  # Y while the log gives the rows
+CHAIN_LOG_SEEN=0             # newest height the log gave
+CHAIN_DOUBLE=''              # "time|slot" of the newest slot your pool made two blocks for
+CHAIN_RESET_AT=0             # when the reader last started again from 20 minutes back
+declare -gA CHAIN_DELAY=()   # hash -> delay in ms, from the log
+declare -gA CHAIN_SIZE=()    # hash -> size in bytes, from the log
+declare -gA CHAIN_ROW_AT=()  # height -> when its row was made, for giving up on Koios
+declare -gA CHAIN_BLOCK_AT=() # height -> when the block arrived, Koios needs a few seconds
+declare -gA BLK_KOIOS=()     # height -> "hash|slot|tx|body size|protocol|pool bech32"
+declare -gA BLK_GAVEUP=()    # height -> 1 once Koios has had 10 minutes
+BLK_JOB_PID=''
+BLK_JOB_AT=0
+declare -gA POOLS=()         # pool ID hex -> "bech32|ticker|group"
+declare -gA POOLS_B32=()     # bech32 -> hex
+declare -gA GROUP_POOLS=()   # group -> pools in it
+POOLS_JOB_PID=''
+POOLS_AT=0                   # when the pool list was fetched
+POOLS_FAILED_AT=0
+POOLS_VERSION=0              # changes whenever pools are added
+L100_JOB_PID=''
+L100_AT=0
+L100_FAILED_AT=0
+L100_STATE=off               # off, waiting, ok, stale, failed
+L100=()                      # "pool bech32|tx|body size|protocol|time", newest first
+L100_MAX=''                  # the protocol's maximum block body size
+L100_KEY=''
+L100_SUM=()                  # pools|empty|tx|fill tenths|groups text|protocol text|minutes
+DETAIL_JOB_PID=''
+DETAIL_JOB_HASH=''
+DETAIL_WANT=''
+DETAIL_WANT_AT=0
+declare -gA DETAIL_BLK=()    # hash -> "fees|output|confirmations|op cert|body size"
+declare -gA DETAIL_POOL=()   # bech32 -> "time|name|ticker|active stake|saturation|blocks"
+declare -gA DETAIL_FAILED=() # hash -> time of the failure
+declare -gA DETAIL_DONE=()   # hash -> when it was looked up
+DETAIL_SELECTED=''
+CHAIN_SEL=''                 # the selected row on the Chain page, by glv_row_id
+OWN_POOL_HEX=''              # this node's pool, "-" when it has none
+
+# glv_row_split <record>: the fields of a row, as R_ variables.
+glv_row_split() {
+  local rest
+  R_KIND="${1%%|*}"; rest="${1#*|}"
+  R_HASH=''; R_ISSUER=''; R_SIZE=''; R_NOTE=''; R_DELAY=-1
+  case "${R_KIND}" in
+    B) IFS='|' read -r R_STAMP R_BLOCK R_SLOT R_DELAY R_NOTE R_HASH R_ISSUER R_SIZE <<< "${rest}"
+       glv_is_int "${R_DELAY}" || R_DELAY=-1 ;;
+    F) IFS='|' read -r R_STAMP R_BLOCK R_SLOT R_FKIND R_NEW R_OLD R_OBLOCK R_OSLOT R_REASON R_ROLLBACK <<< "${rest}" ;;
+    *) R_KIND=E; R_STAMP="${rest%%|*}"; R_TEXT="${rest#*|}" ;;
+  esac
+}
+
+# glv_row_id <record>: what keeps a row the same row when its note changes.
+glv_row_id() {
+  local -n _row_id="$1"
+  glv_row_split "$2"
+  case "${R_KIND}" in
+    B) _row_id="B|${R_STAMP}|${R_BLOCK}|${R_HASH}" ;;
+    F) _row_id="F|${R_STAMP}|${R_BLOCK}|${R_NEW}" ;;
+    *) _row_id="E|${R_STAMP}|${R_TEXT}" ;;
+  esac
+}
+
+# glv_chain_pattern: what the block reader looks for in this node's journal.
+glv_chain_pattern() {
+  case "${NODE_IMPLEMENTATION:-}" in
+    cnode) GLV_CHAIN_PATTERN='AddedToCurrentChain|SwitchedToAFork|CompletedBlockFetch' ;;
+    amaru) GLV_CHAIN_PATTERN='tip\.adopt |blockperf: block\.adopted |block\.switch_fork ' ;;
+    *) GLV_CHAIN_PATTERN=''; return 1 ;;
+  esac
+}
+
+# glv_chain_read: the block lines the node logged since the last read, into
+# GLV_CHAIN_LINES. The first read goes back 20 minutes, or to the start of the
+# process when that is later, so the list starts with the recent blocks.
+glv_chain_read() {
+  local since last
+  GLV_CHAIN_LINES=()
+  glv_chain_pattern || return 1
+  [[ -n "${NODE_SERVICE:-}" ]] && command -v journalctl >/dev/null 2>&1 || return 1
+  if [[ -n "${CHAIN_CURSOR}" ]]; then
+    mapfile -t GLV_CHAIN_LINES < <(journalctl -u "${NODE_SERVICE}" -o cat --no-pager -q --show-cursor \
+      --after-cursor "${CHAIN_CURSOR}" 2>/dev/null | grep -E -- "${GLV_CHAIN_PATTERN}|^-- cursor: " | tail -n 1000)
+  else
+    since=$((D_COLLECTED_AT - 1200))
+    if glv_is_int "${D_START_AT:-}" && (( D_START_AT > since )); then since="${D_START_AT}"; fi
+    mapfile -t GLV_CHAIN_LINES < <(journalctl -u "${NODE_SERVICE}" -o cat --no-pager -q --show-cursor \
+      --since "@${since}" 2>/dev/null | grep -E -- "${GLV_CHAIN_PATTERN}|^-- cursor: " | tail -n 1000)
+  fi
+  (( ${#GLV_CHAIN_LINES[@]} > 0 )) || return 0
+  last="${GLV_CHAIN_LINES[-1]}"
+  if [[ "${last}" == '-- cursor: '* ]]; then
+    CHAIN_CURSOR="${last#-- cursor: }"
+    unset 'GLV_CHAIN_LINES[-1]'
+  fi
+}
+
+# glv_chain_records: GLV_CHAIN_LINES as records, one per line, oldest first:
+#   fetch|time|hash|delay ms|size
+#   add|time|hash|height|slot|pool ID hex
+#   fork|time|hash|height|slot|pool ID hex|loser height|loser slot|loser hex|reason
+#   switch|time|hash|height|slot|fork point height      (Amaru)
+glv_chain_records() {
+  (( ${#GLV_CHAIN_LINES[@]} > 0 )) || return 0
+  case "${NODE_IMPLEMENTATION:-}" in
+    cnode)
+      printf '%s\n' "${GLV_CHAIN_LINES[@]}" | jq -rR '
+        def n: if . == null then "" else tostring end;
+        def ts: ((.at // "") | sub("\\.[0-9]+"; "") | fromdateiso8601? // 0 | tostring);
+        def view(v): [(v.blockNo | n), (v.slotNo | n), (v.issuerHash | n)];
+        fromjson? | objects | select((.ns // "") | type == "string") |
+        if (.ns | endswith("CompletedBlockFetch")) then
+          ["fetch", ts, (.data.block | n),
+           (.data.delay | if type == "number" then (. * 1000 | floor | tostring) else "" end), (.data.size | n)]
+        elif (.ns | endswith("AddedToCurrentChain")) then
+          ["add", ts, ((.data.newtip // "") | tostring | split("@")[0])] + view(.data.newSuffixSelectView // {})
+        elif (.ns | endswith("SwitchedToAFork")) then
+          ["fork", ts, ((.data.newtip // "") | tostring | split("@")[0])] + view(.data.newSuffixSelectView // {}) +
+          view(.data.oldSuffixSelectView // {}) +
+          [(.data.reason | if type == "object" then (.reason // "" | tostring) elif type == "string" then . else "" end)]
+        else empty end | map(gsub("[|\n]"; " ")) | join("|")' 2>/dev/null ;;
+    amaru)
+      printf '%s\n' "${GLV_CHAIN_LINES[@]}" | jq -rR '
+        def ts: ((capture("^(?<t>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})") | .t + "Z" | fromdateiso8601? // 0) // 0 | tostring);
+        def kv($k): (capture("(^|[ ,])" + $k + "=\"?(?<v>[^\" ,]+)") | .v) // "";
+        def point($k): (capture($k + "=\"\\[(?<s>[0-9]+), h.(?<h>[0-9a-fA-F]+)., (?<b>[0-9]+)\\]") // null);
+        . as $line |
+        if test(" tip\\.adopt ") then ["add", ($line | ts), ($line | kv("header_hash")), ($line | kv("block_height")), ($line | kv("slot")), ""]
+        elif test("blockperf: block\\.adopted ") then ["fetch", ($line | ts), ($line | kv("header_hash")), ($line | kv("slot_latency_ms")), ""]
+        elif test(" block\\.switch_fork ") then
+          ($line | point("current")) as $new | ($line | point("parent")) as $from |
+          if $new == null then empty
+          else ["switch", ($line | ts), $new.h, $new.b, $new.s, (if $from == null then "" else $from.b end)] end
+        else empty end | join("|")' 2>/dev/null ;;
+  esac
+}
+
+# glv_chain_has_hash <hash>: whether a row has that block already.
+glv_chain_has_hash() {
+  local record
+  [[ -n "$1" ]] || return 1
+  for record in "${D_ROWS[@]}"; do
+    [[ "${record}" != B\|* || "${record}" != *"|$1|"* ]] || return 0
+  done
+  return 1
+}
+
+# glv_chain_row <record>: a new row in the block list.
+glv_chain_row() {
+  D_ROWS=("$1" "${D_ROWS[@]:0:GLV_ROWS_MAX-1}")
+}
+
+# glv_chain_block <time> <hash> <height> <slot> <pool ID hex>: a row for a
+# block the node adopted, with its delay and size from the log when known.
+glv_chain_block() {
+  local at="$1" stamp delay=-1 note='' record i kind fork
+  [[ -z "$2" ]] || delay="${CHAIN_DELAY[$2]:--1}"
+  glv_is_int "${at}" && (( at > 0 )) || at="${D_COLLECTED_AT}"
+  printf -v stamp '%(%H:%M:%S)T' "${at}"
+  glv_is_int "${delay}" || delay=-1
+  (( delay <= 5000 )) || note=late
+  record="B|${stamp}|$3|$4|${delay}|${note}|$2|$5|"
+  [[ -z "$2" ]] || record+="${CHAIN_SIZE[$2]:-}"
+  # Amaru names only the tip it leaves and the fork point; the block it
+  # adopts next says whether two blocks fought for one slot or one height.
+  if [[ "${D_ROWS[0]:-}" == F\|* ]]; then
+    glv_row_split "${D_ROWS[0]}"
+    if [[ "${R_FKIND}" == switch && "${R_BLOCK}" == "$3" ]]; then
+      kind=height
+      [[ "${R_SLOT}" != "$4" ]] || kind=slot
+      fork="F|${R_STAMP}|${R_BLOCK}|${R_SLOT}|${kind}|$5|${R_OLD}|${R_OBLOCK}|${R_OSLOT}|${R_REASON}|${R_ROLLBACK}"
+      [[ "${D_EVENTS[0]:-}" != "${D_ROWS[0]}" ]] || D_EVENTS[0]="${fork}"
+      D_ROWS[0]="${fork}"
+    fi
+  fi
+  # A row made from the metrics for the same block gives way to this one.
+  for i in "${!D_ROWS[@]}"; do
+    if [[ "${D_ROWS[i]}" == "B|"*"|$3|"* ]]; then
+      glv_row_split "${D_ROWS[i]}"
+      if [[ "${R_BLOCK}" == "$3" && -z "${R_HASH}" ]]; then D_ROWS[i]="${record}"; return 0; fi
+    fi
+  done
+  glv_chain_row "${record}"
+  [[ "${note}" != late ]] || D_EVENTS=("${record}" "${D_EVENTS[@]:0:GLV_EVENTS_MAX-1}")
+  (( delay < 0 )) || glv_push H_DELAY "${delay}" "${GLV_HISTORY_MAX}"
+  CHAIN_ROW_AT["$3"]="${D_COLLECTED_AT}"
+  CHAIN_BLOCK_AT["$3"]="${at}"
+  (( $3 <= CHAIN_LOG_SEEN )) || CHAIN_LOG_SEEN="$3"
+}
+
+# glv_chain_row_delay <hash>: a delay logged after the block's row was made.
+glv_chain_row_delay() {
+  local i delay="${CHAIN_DELAY[$1]:-}"
+  glv_is_int "${delay}" || return 0
+  for i in 0 1 2 3 4 5; do
+    [[ "${D_ROWS[i]:-}" == B\|* ]] || continue
+    glv_row_split "${D_ROWS[i]}"
+    [[ "${R_HASH}" == "$1" && "${R_DELAY}" == -1 ]] || continue
+    (( delay <= 5000 )) || R_NOTE=late
+    D_ROWS[i]="B|${R_STAMP}|${R_BLOCK}|${R_SLOT}|${delay}|${R_NOTE}|${R_HASH}|${R_ISSUER}|${R_SIZE}"
+    glv_push H_DELAY "${delay}" "${GLV_HISTORY_MAX}"
+    return 0
+  done
+}
+
+# glv_chain_replace <from height> [to height] [pool ID hex]: the rows of
+# blocks a fork took off the chain are marked. Prints how many.
+glv_chain_replace() {
+  local i to="${2:-$1}" count=0
+  for i in "${!D_ROWS[@]}"; do
+    [[ "${D_ROWS[i]}" == B\|* ]] || continue
+    glv_row_split "${D_ROWS[i]}"
+    [[ "${R_NOTE}" != replaced ]] && glv_is_int "${R_BLOCK}" || continue
+    (( R_BLOCK >= $1 && R_BLOCK <= to )) || continue
+    [[ -z "${3:-}" || -z "${R_ISSUER}" || "${R_ISSUER}" == "$3" ]] || continue
+    D_ROWS[i]="B|${R_STAMP}|${R_BLOCK}|${R_SLOT}|${R_DELAY}|replaced|${R_HASH}|${R_ISSUER}|${R_SIZE}"
+    count=$((count + 1))
+  done
+  GLV_REPLACED="${count}"
+}
+
+# glv_chain_fork <time> <hash> <height> <slot> <winner hex> <loser height>
+# <loser slot> <loser hex> <reason>: cardano-node switched to another block.
+glv_chain_fork() {
+  local at="$1" stamp kind=switch record
+  glv_is_int "${at}" && (( at > 0 )) || at="${D_COLLECTED_AT}"
+  printf -v stamp '%(%H:%M:%S)T' "${at}"
+  if glv_is_int "$6" && glv_is_int "$3"; then
+    if (( $3 == $6 )); then
+      if [[ "$4" != "$7" ]]; then kind=height
+      elif [[ -n "$5" && "$5" == "$8" ]]; then kind=same
+      else kind=slot; fi
+    elif (( $3 > $6 )); then kind=longer
+    fi
+    glv_chain_replace "$6" "$6" "$8"
+  fi
+  record="F|${stamp}|$3|$4|${kind}|$5|$8|$6|$7|$9|"
+  glv_chain_row "${record}"
+  D_EVENTS=("${record}" "${D_EVENTS[@]:0:GLV_EVENTS_MAX-1}")
+  glv_pool_own
+  if [[ "${kind}" == same && -n "$5" && "$5" == "${OWN_POOL_HEX}" ]]; then CHAIN_DOUBLE="${at}|$4"; fi
+  glv_chain_block "${at}" "$2" "$3" "$4" "$5"
+}
+
+# glv_chain_switch <time> <hash> <height> <slot> <fork point height>: Amaru
+# leaves the tip it names for another chain from the fork point, so the rows
+# above that point are replaced. The row shows the height and slot it left.
+glv_chain_switch() {
+  local at="$1" stamp record count=''
+  glv_is_int "${at}" && (( at > 0 )) || at="${D_COLLECTED_AT}"
+  printf -v stamp '%(%H:%M:%S)T' "${at}"
+  if glv_is_int "$5"; then
+    glv_chain_replace $(($5 + 1)) 999999999999
+    count="${GLV_REPLACED}"
+  fi
+  record="F|${stamp}|$3|$4|switch||||||${count}"
+  glv_chain_row "${record}"
+  D_EVENTS=("${record}" "${D_EVENTS[@]:0:GLV_EVENTS_MAX-1}")
+}
+
+# glv_chain_take: makes rows of the records of one read.
+glv_chain_take() {
+  local record
+  local -a f=()
+  while IFS= read -r record; do
+    IFS='|' read -r -a f <<< "${record}|"
+    case "${f[0]}" in
+      fetch)
+        [[ -n "${f[2]}" && -z "${CHAIN_DELAY[${f[2]}]+set}" ]] || continue
+        if glv_is_int "${f[3]}"; then CHAIN_DELAY["${f[2]}"]="${f[3]}"; fi
+        if glv_is_int "${f[4]}"; then CHAIN_SIZE["${f[2]}"]="${f[4]}"; fi
+        glv_chain_row_delay "${f[2]}" ;;
+      add)
+        glv_is_int "${f[3]}" || continue
+        glv_chain_has_hash "${f[2]}" && continue
+        glv_chain_block "${f[1]}" "${f[2]}" "${f[3]}" "${f[4]}" "${f[5]}" ;;
+      fork)
+        glv_is_int "${f[3]}" || continue
+        glv_chain_has_hash "${f[2]}" && continue
+        glv_chain_fork "${f[1]}" "${f[2]}" "${f[3]}" "${f[4]}" "${f[5]}" "${f[6]}" "${f[7]}" "${f[8]}" "${f[9]}" ;;
+      switch)
+        glv_is_int "${f[3]}" || continue
+        glv_chain_switch "${f[1]}" "${f[2]}" "${f[3]}" "${f[4]}" "${f[5]}" ;;
+    esac
+  done < <(glv_chain_records)
+  # The delays and sizes are needed only until the block's row is made.
+  if (( ${#CHAIN_DELAY[@]} > 500 )); then CHAIN_DELAY=(); CHAIN_SIZE=(); fi
+}
+
+# glv_chain_collect: reads the blocks the node logged. Near the tip, and as
+# long as the log keeps up with the metrics, the rows come from the log
+# (CHAIN_LOG=Y). A node that syncs adds blocks faster than a list can show
+# them, so then its lines are read and passed over.
+glv_chain_collect() {
+  local reference='' gap="${D_TIP_GAP:-}" D_NOW="${D_COLLECTED_AT}"
+  if ! glv_chain_read; then CHAIN_LOG=N; return 0; fi
+  if glv_is_int "${slotnum:-}" && glv_data_reference_slot reference && glv_is_int "${reference}"; then
+    gap=$((reference - slotnum))
+  fi
+  if glv_is_int "${gap}" && (( gap > 600 )); then CHAIN_LOG=N; return 0; fi
+  glv_chain_take
+  if glv_is_int "${blocknum:-}" && (( CHAIN_LOG_SEEN > 0 && blocknum - CHAIN_LOG_SEEN <= 2 )); then
+    CHAIN_LOG=Y
+  else
+    CHAIN_LOG=N
+  fi
+  # A log that stopped keeping up may have lost its place, as when the
+  # journal was rotated: read it again from 20 minutes back, at most every 5.
+  if [[ "${CHAIN_LOG}" == N ]] && (( CHAIN_LOG_SEEN > 0 )) && glv_is_int "${blocknum:-}" &&
+     (( blocknum - CHAIN_LOG_SEEN > 10 && D_COLLECTED_AT - CHAIN_RESET_AT >= 300 )); then
+    CHAIN_CURSOR=''
+    CHAIN_RESET_AT="${D_COLLECTED_AT}"
+  fi
+  return 0
+}
+
+# glv_chain_columns: whether the block list can say who made each block: with
+# Koios, or from cardano-node's log.
+glv_chain_columns() {
+  glv_koios_usable && return 0
+  [[ "${CHAIN_LOG}" == Y && "${NODE_IMPLEMENTATION:-}" == cnode ]]
+}
+
+# glv_pool_own: OWN_POOL_HEX is the pool ID in hex of this node's own pool,
+# from pool.id in the pool folder or from the bech32 ID through the pool
+# list, or "-" when there is none.
+glv_pool_own() {
+  local file id
+  [[ -z "${OWN_POOL_HEX}" || "${OWN_POOL_HEX}" == - ]] || return 0
+  if [[ -n "${POOL_NAME:-}" && "${POOL_NAME}" != CHANGE_ME ]]; then
+    file="${POOL_FOLDER:-}/${POOL_NAME}/${POOL_ID_FILENAME:-pool.id}"
+    if [[ -r "${file}" ]] && read -r id < "${file}" && [[ "${id}" =~ ^[0-9a-fA-F]{56}$ ]]; then
+      OWN_POOL_HEX="${id,,}"
+      return 0
+    fi
+  fi
+  id="${POOL_ID_B32:-${POOL_ID:-}}"
+  if [[ "${id}" =~ ^[0-9a-fA-F]{56}$ ]]; then OWN_POOL_HEX="${id,,}"; return 0; fi
+  if [[ -n "${id}" && -n "${POOLS_B32[${id}]:-}" ]]; then OWN_POOL_HEX="${POOLS_B32[${id}]}"; return 0; fi
+  OWN_POOL_HEX=-
+}
+
+# glv_block_pool <hex variable> <bech32 variable>: the pool that made the block
+# in the R_ fields: from the log, or from Koios when its block is the same.
+glv_block_pool() {
+  local -n _bp_hex="$1" _bp_b32="$2"
+  local koios='' k_hash k_pool
+  ! glv_is_int "${R_BLOCK}" || koios="${BLK_KOIOS[${R_BLOCK}]:-}"
+  _bp_hex="${R_ISSUER}"
+  _bp_b32=''
+  [[ -z "${_bp_hex}" ]] || _bp_b32="${POOLS[${_bp_hex}]%%|*}"
+  [[ -n "${koios}" ]] || return 0
+  k_hash="${koios%%|*}"
+  k_pool="${koios##*|}"
+  [[ -z "${R_HASH}" || "${R_HASH}" == "${k_hash}" ]] || return 0
+  [[ -n "${_bp_b32}" ]] || _bp_b32="${k_pool}"
+  [[ -n "${_bp_hex}" || -z "${k_pool}" ]] || _bp_hex="${POOLS_B32[${k_pool}]:-}"
+}
+
+# glv_pool_label <variable> <hex> <bech32>: the ticker, or else the start of
+# the pool ID, so that every block says who made it.
+glv_pool_label() {
+  local -n _pl_out="$1"
+  local entry='' ticker=''
+  [[ -z "$2" ]] || entry="${POOLS[$2]:-}"
+  if [[ -n "${entry}" ]]; then
+    ticker="${entry#*|}"; ticker="${ticker%%|*}"
+    [[ -n "$3" ]] || set -- "$1" "$2" "${entry%%|*}"
+  fi
+  if [[ -n "${ticker}" ]]; then _pl_out="${ticker}"
+  elif [[ -n "$3" ]]; then _pl_out="${3:0:11}…"
+  elif [[ -n "$2" ]]; then _pl_out="${2:0:8}…"
+  else _pl_out='—'; fi
+}
+
+# glv_pool_group <variable> <hex>: the pool's group when it runs more than one
+# pool, from Koios's pool list.
+glv_pool_group() {
+  local -n _pg_out="$1"
+  local entry=''
+  _pg_out=''
+  [[ -z "$2" ]] || entry="${POOLS[$2]:-}"
+  [[ -n "${entry}" ]] || return 0
+  entry="${entry##*|}"
+  [[ -n "${entry}" ]] && (( ${GROUP_POOLS[${entry}]:-0} >= 2 )) || return 0
+  _pg_out="${entry}"
+}
+
+# glv_fork_text <text variable> <colour variable>: what the fork in the R_
+# fields was, in words.
+glv_fork_text() {
+  local -n _fork_text="$1" _fork_colour="$2"
+  local winner loser b32=''
+  glv_pool_own
+  glv_pool_label winner "${R_NEW}" ''
+  glv_pool_label loser "${R_OLD}" ''
+  [[ -z "${R_NEW}" || "${R_NEW}" != "${OWN_POOL_HEX}" ]] || winner+=" ★"
+  [[ -z "${R_OLD}" || "${R_OLD}" != "${OWN_POOL_HEX}" ]] || loser+=" ★"
+  _fork_colour="${C_WARN}"
+  case "${R_FKIND}" in
+    slot|height)
+      if [[ "${winner}" == '—' ]] && glv_is_int "${R_BLOCK}" && [[ -n "${BLK_KOIOS[${R_BLOCK}]:-}" ]]; then
+        b32="${BLK_KOIOS[${R_BLOCK}]##*|}"
+        [[ -z "${b32}" ]] || glv_pool_label winner "${POOLS_B32[${b32}]:-}" "${b32}"
+      fi
+      if [[ "${loser}" != '—' ]]; then _fork_text="${R_FKIND} battle: ${winner} beat ${loser}"
+      elif [[ "${winner}" != '—' ]]; then _fork_text="${R_FKIND} battle won by ${winner}"
+      else _fork_text="${R_FKIND} battle"; fi ;;
+    same) _fork_text="${winner} made two blocks for one slot" ;;
+    longer) _fork_text="a longer chain beat ${loser}" ;;
+    *)
+      _fork_text="switched chain"
+      if glv_is_int "${R_ROLLBACK}"; then
+        _fork_text+=", ${R_ROLLBACK} block"
+        [[ "${R_ROLLBACK}" == 1 ]] || _fork_text+=s
+        _fork_text+=" rolled back"
+      fi ;;
+  esac
+  _fork_text="fork · ${_fork_text}"
+  if [[ -n "${R_OLD}" && "${R_OLD}" == "${OWN_POOL_HEX}" ]]; then _fork_colour="${C_DANGER}"
+  elif [[ -n "${R_NEW}" && "${R_NEW}" == "${OWN_POOL_HEX}" ]]; then _fork_colour="${C_OK}"; fi
+}
+
+# ── Koios: the pool list, block details, the last 100 blocks, one block ──────
+
+# glv_pools_load <file>: takes in a pool list a job printed, or the cache.
+# Returns 1 unless it is complete.
+glv_pools_load() {
+  local line fetched=''
+  local -a field=()
+  local -A got=() got_b32=() groups=()
+  [[ -r "$1" ]] || return 1
+  while IFS= read -r line; do
+    IFS='|' read -r -a field <<< "${line}|"
+    case "${field[0]}" in
+      pool)
+        [[ "${field[1]}" =~ ^[0-9a-f]{56}$ ]] || continue
+        got["${field[1]}"]="${field[2]}|${field[3]}|${field[4]}"
+        got_b32["${field[2]}"]="${field[1]}"
+        [[ -z "${field[4]}" ]] || groups["${field[4]}"]=$(( ${groups[${field[4]}]:-0} + 1 )) ;;
+      ok) fetched="${field[1]}"
+          # A cache another network's deployment left is no use.
+          [[ -z "${field[2]}" || -z "${NETWORK_NAME:-}" || "${field[2]}" == "${NETWORK_NAME}" ]] || fetched='' ;;
+    esac
+  done < "$1"
+  glv_is_int "${fetched}" && (( ${#got[@]} > 0 )) || return 1
+  POOLS=(); for line in "${!got[@]}"; do POOLS["${line}"]="${got[${line}]}"; done
+  POOLS_B32=(); for line in "${!got_b32[@]}"; do POOLS_B32["${line}"]="${got_b32[${line}]}"; done
+  GROUP_POOLS=(); for line in "${!groups[@]}"; do GROUP_POOLS["${line}"]="${groups[${line}]}"; done
+  POOLS_AT="${fetched}"
+  POOLS_VERSION=$((POOLS_VERSION + 1))
+  [[ "${OWN_POOL_HEX}" != - ]] || OWN_POOL_HEX=''
+}
+
+# glv_pools_add <file>: takes in the pools a job looked up one by one.
+glv_pools_add() {
+  local line
+  local -a field=()
+  while IFS= read -r line; do
+    IFS='|' read -r -a field <<< "${line}|"
+    [[ "${field[0]}" == pool && "${field[1]}" =~ ^[0-9a-f]{56}$ ]] || continue
+    [[ -n "${POOLS[${field[1]}]:-}" ]] && continue
+    POOLS["${field[1]}"]="${field[2]}|${field[3]}|${field[4]}"
+    POOLS_B32["${field[2]}"]="${field[1]}"
+    [[ -z "${field[4]}" ]] || GROUP_POOLS["${field[4]}"]=$(( ${GROUP_POOLS[${field[4]}]:-0} + 1 ))
+    POOLS_VERSION=$((POOLS_VERSION + 1))
+  done < "$1"
+}
+
+# glv_pools_print: Koios pool_list rows as "pool|hex|bech32|ticker|group".
+glv_pools_print() {
+  jq -r '.[] | ["pool", (.pool_id_hex // ""), (.pool_id_bech32 // ""), (.ticker // ""), (.pool_group // "")]
+    | map(tostring | gsub("[|\n]"; " ")) | join("|")' 2>/dev/null
+}
+
+# glv_pools_lookup <bech32 IDs, comma-separated> <hex IDs, comma-separated>:
+# the pools the pool list did not have, one request for each kind.
+glv_pools_lookup() {
+  local answer select="select=pool_id_hex,pool_id_bech32,ticker,pool_group"
+  if [[ -n "$1" ]] && answer="$(glv_koios "pool_list?pool_id_bech32=in.($1)&${select}")"; then
+    glv_pools_print <<< "${answer}"
+  fi
+  if [[ -n "$2" ]] && answer="$(glv_koios "pool_list?pool_id_hex=in.($2)&${select}")"; then
+    glv_pools_print <<< "${answer}"
+  fi
+  return 0
+}
+
+# glv_pools_job_run: every pool that is not retired, a thousand at a time,
+# then "ok|<time>". The file is the cache beside the script, read again at the
+# next start.
+glv_pools_job_run() {
+  local offset=0 answer count now
+  while (( offset < 50000 )); do
+    answer="$(glv_koios "pool_list?select=pool_id_hex,pool_id_bech32,ticker,pool_group&pool_status=neq.retired&order=pool_id_hex.asc&limit=1000&offset=${offset}")" ||
+      { printf 'fail\n'; return 0; }
+    glv_pools_print <<< "${answer}"
+    count="$(jq 'length' <<< "${answer}" 2>/dev/null)" || count=0
+    (( count == 1000 )) || break
+    offset=$((offset + 1000))
+  done
+  printf -v now '%(%s)T' -1
+  printf 'ok|%s|%s\n' "${now}" "${NETWORK_NAME:-}"
+}
+
+glv_pools_job_start() {
+  rm -f -- "${POOLS_JOB_FILE}" "${POOLS_JOB_FILE}.part"
+  (
+    glv_pools_job_run > "${POOLS_JOB_FILE}.part" 2>/dev/null
+    mv -f -- "${POOLS_JOB_FILE}.part" "${POOLS_JOB_FILE}"
+  ) < /dev/null > /dev/null 2>&1 &
+  POOLS_JOB_PID=$!
+}
+
+glv_pools_job_poll() {
+  [[ -n "${POOLS_JOB_PID}" ]] || return 0
+  if [[ ! -f "${POOLS_JOB_FILE}" ]]; then
+    ! kill -0 "${POOLS_JOB_PID}" 2>/dev/null || return 0
+    [[ -f "${POOLS_JOB_FILE}" ]] || { POOLS_JOB_PID=''; POOLS_FAILED_AT="${D_NOW:-0}"; return 0; }
+  fi
+  if glv_pools_load "${POOLS_JOB_FILE}"; then
+    mv -f -- "${POOLS_JOB_FILE}" "${GLV_POOLS_FILE}" 2>/dev/null || rm -f -- "${POOLS_JOB_FILE}"
+  else
+    POOLS_FAILED_AT="${D_NOW:-0}"
+    rm -f -- "${POOLS_JOB_FILE}"
+  fi
+  POOLS_JOB_PID=''
+}
+
+# glv_blocks_wanted: the heights in the block list that Koios has not
+# described yet (in GLV_WANT_HEIGHTS), and the pools the pool list does not
+# know (GLV_WANT_HEX). A block is asked for once it is 8 seconds old, as Koios
+# needs a moment, and no more once its row is 10 minutes old.
+glv_blocks_wanted() {
+  local record count=0
+  local -A seen=() hexes=()
+  GLV_WANT_HEIGHTS=''
+  GLV_WANT_HEX=''
+  for record in "${D_ROWS[@]}"; do
+    [[ "${record}" == [BF]\|* ]] || continue
+    glv_row_split "${record}"
+    if [[ "${R_KIND}" == F ]]; then
+      [[ -z "${R_NEW}" || -n "${POOLS[${R_NEW}]:-}" ]] || hexes["${R_NEW}"]=1
+      [[ -z "${R_OLD}" || -n "${POOLS[${R_OLD}]:-}" ]] || hexes["${R_OLD}"]=1
+      continue
+    fi
+    [[ -z "${R_ISSUER}" || -n "${POOLS[${R_ISSUER}]:-}" ]] || hexes["${R_ISSUER}"]=1
+    glv_is_int "${R_BLOCK}" || continue
+    [[ -z "${BLK_KOIOS[${R_BLOCK}]+set}${BLK_GAVEUP[${R_BLOCK}]+set}${seen[${R_BLOCK}]+set}" ]] || continue
+    if (( D_NOW - ${CHAIN_ROW_AT[${R_BLOCK}]:-${D_NOW}} >= 600 )); then BLK_GAVEUP["${R_BLOCK}"]=1; continue; fi
+    (( D_NOW - ${CHAIN_BLOCK_AT[${R_BLOCK}]:-0} >= 8 )) || continue
+    seen["${R_BLOCK}"]=1
+    GLV_WANT_HEIGHTS+="${GLV_WANT_HEIGHTS:+,}${R_BLOCK}"
+    count=$((count + 1))
+    (( count < 60 )) || break
+  done
+  for record in "${!hexes[@]}"; do GLV_WANT_HEX+="${GLV_WANT_HEX:+,}${record}"; done
+  [[ -n "${GLV_WANT_HEIGHTS}${GLV_WANT_HEX}" ]]
+}
+
+# glv_blocks_job_run <heights> <pool IDs in hex>: what Koios knows about those
+# blocks, "blk|height|hash|slot|tx|body size|protocol|pool bech32", and the
+# pools the pool list did not have, then ok.
+glv_blocks_job_run() {
+  local answer b32='' id
+  if [[ -n "$1" ]]; then
+    answer="$(glv_koios "blocks?block_height=in.($1)&select=block_height,hash,abs_slot,tx_count,block_size,pool,proto_major,proto_minor")" ||
+      { printf 'fail\n'; return 0; }
+    jq -r '.[] | ["blk", .block_height, .hash, .abs_slot, .tx_count, .block_size,
+      (if (.proto_major | type) == "number" and .proto_major >= 0 and (.proto_minor // 0) >= 0 then "\(.proto_major).\(.proto_minor // 0)" else "" end), (.pool // "")]
+      | map(if . == null then "" else tostring end) | join("|")' <<< "${answer}" 2>/dev/null
+    while IFS= read -r id; do
+      [[ -n "${id}" && -z "${POOLS_B32[${id}]:-}" ]] || continue
+      b32+="${b32:+,}${id}"
+    done < <(jq -r '.[].pool // empty' <<< "${answer}" 2>/dev/null | sort -u)
+  fi
+  glv_pools_lookup "${b32}" "$2"
+  printf 'ok\n'
+}
+
+glv_blocks_job_start() {
+  rm -f -- "${BLK_JOB_FILE}" "${BLK_JOB_FILE}.part"
+  BLK_JOB_AT="${D_NOW:-0}"
+  (
+    glv_blocks_job_run "$1" "$2" > "${BLK_JOB_FILE}.part" 2>/dev/null
+    mv -f -- "${BLK_JOB_FILE}.part" "${BLK_JOB_FILE}"
+  ) < /dev/null > /dev/null 2>&1 &
+  BLK_JOB_PID=$!
+}
+
+glv_blocks_job_poll() {
+  local line
+  local -a field=()
+  [[ -n "${BLK_JOB_PID}" ]] || return 0
+  if [[ ! -f "${BLK_JOB_FILE}" ]]; then
+    ! kill -0 "${BLK_JOB_PID}" 2>/dev/null || return 0
+    [[ -f "${BLK_JOB_FILE}" ]] || { BLK_JOB_PID=''; return 0; }
+  fi
+  while IFS= read -r line; do
+    IFS='|' read -r -a field <<< "${line}|"
+    [[ "${field[0]}" == blk ]] && glv_is_int "${field[1]}" || continue
+    BLK_KOIOS["${field[1]}"]="${field[2]}|${field[3]}|${field[4]}|${field[5]}|${field[6]}|${field[7]}"
+  done < "${BLK_JOB_FILE}"
+  glv_pools_add "${BLK_JOB_FILE}"
+  rm -f -- "${BLK_JOB_FILE}"
+  BLK_JOB_PID=''
+  # Heights a fork took away are no longer in the list: forget them.
+  if (( ${#BLK_KOIOS[@]} > 300 )); then
+    for line in "${!BLK_KOIOS[@]}"; do
+      glv_is_int "${D_LAST_BLOCK:-}" && (( line < D_LAST_BLOCK - 200 )) && unset "BLK_KOIOS[${line}]" "BLK_GAVEUP[${line}]" "CHAIN_ROW_AT[${line}]" "CHAIN_BLOCK_AT[${line}]"
+    done
+  fi
+  return 0
+}
+
+# glv_last100_job_run <epoch>: the newest 100 blocks on the chain as
+# "b|pool bech32|tx|body size|protocol|time", the protocol's maximum block
+# body size as "max|<bytes>", the pools the pool list did not have, then ok.
+glv_last100_job_run() {
+  local answer b32='' id
+  # Koios lists blocks newest first. An explicit order would make it sort the
+  # whole table, which takes longer than gLiveView waits.
+  answer="$(glv_koios "blocks?limit=100&select=block_height,pool,tx_count,block_size,proto_major,proto_minor,block_time")" ||
+    { printf 'fail\n'; return 0; }
+  jq -r '.[] | ["b", (.pool // ""), .tx_count, .block_size,
+    (if (.proto_major | type) == "number" and .proto_major >= 0 and (.proto_minor // 0) >= 0 then "\(.proto_major).\(.proto_minor // 0)" else "" end), .block_time]
+    | map(if . == null then "" else tostring end) | join("|")' <<< "${answer}" 2>/dev/null || { printf 'fail\n'; return 0; }
+  while IFS= read -r id; do
+    [[ -n "${id}" && -z "${POOLS_B32[${id}]:-}" ]] || continue
+    b32+="${b32:+,}${id}"
+  done < <(jq -r '.[].pool // empty' <<< "${answer}" 2>/dev/null | sort -u)
+  if glv_is_int "$1" && answer="$(glv_koios "epoch_params?_epoch_no=$1&select=max_block_size")"; then
+    jq -r '.[0].max_block_size // empty | "max|\(.)"' <<< "${answer}" 2>/dev/null
+  fi
+  glv_pools_lookup "${b32}" ''
+  printf 'ok\n'
+}
+
+glv_last100_job_start() {
+  rm -f -- "${L100_JOB_FILE}" "${L100_JOB_FILE}.part"
+  [[ "${L100_STATE}" != off ]] || L100_STATE=waiting
+  (
+    glv_last100_job_run "${epochnum:-}" > "${L100_JOB_FILE}.part" 2>/dev/null
+    mv -f -- "${L100_JOB_FILE}.part" "${L100_JOB_FILE}"
+  ) < /dev/null > /dev/null 2>&1 &
+  L100_JOB_PID=$!
+}
+
+glv_last100_failed() {
+  L100_FAILED_AT="${D_NOW:-0}"
+  if [[ "${L100_STATE}" == ok || "${L100_STATE}" == stale ]]; then L100_STATE=stale; else L100_STATE=failed; fi
+}
+
+glv_last100_job_poll() {
+  local line ok=N max=''
+  local -a field=() latest=()
+  [[ -n "${L100_JOB_PID}" ]] || return 0
+  if [[ ! -f "${L100_JOB_FILE}" ]]; then
+    ! kill -0 "${L100_JOB_PID}" 2>/dev/null || return 0
+    [[ -f "${L100_JOB_FILE}" ]] || { L100_JOB_PID=''; glv_last100_failed; return 0; }
+  fi
+  while IFS= read -r line; do
+    IFS='|' read -r -a field <<< "${line}|"
+    case "${field[0]}" in
+      b) latest+=("${field[1]}|${field[2]}|${field[3]}|${field[4]}|${field[5]}") ;;
+      max) glv_is_int "${field[1]}" && max="${field[1]}" ;;
+      ok) ok=Y ;;
+    esac
+  done < "${L100_JOB_FILE}"
+  glv_pools_add "${L100_JOB_FILE}"
+  rm -f -- "${L100_JOB_FILE}"
+  L100_JOB_PID=''
+  if [[ "${ok}" != Y || ${#latest[@]} -eq 0 ]]; then glv_last100_failed; return 0; fi
+  L100=("${latest[@]}")
+  [[ -z "${max}" ]] || L100_MAX="${max}"
+  L100_AT="${D_NOW:-0}"
+  L100_FAILED_AT=0
+  L100_STATE=ok
+  L100_KEY=''
+}
+
+# glv_last100_sum: L100_SUM from the last 100 blocks, again only when they
+# or the pool list changed: pools, empty blocks, transactions, average fill in
+# tenths of a percent, the groups that made the most blocks, the protocol
+# versions with their share, and the minutes the blocks span.
+glv_last100_sum() {
+  local record pool tx size proto at hex group text total=0 tx_total=0 empty=0 size_total=0 newest='' oldest='' i best count
+  local -A pools=() groups=() protos=()
+  local -a order=()
+  [[ "${L100_KEY}" != "${L100_AT}|${POOLS_VERSION}" ]] || return 0
+  L100_KEY="${L100_AT}|${POOLS_VERSION}"
+  for record in "${L100[@]}"; do
+    IFS='|' read -r pool tx size proto at <<< "${record}"
+    total=$((total + 1))
+    [[ -z "${pool}" ]] || pools["${pool}"]=1
+    if glv_is_int "${tx}"; then tx_total=$((tx_total + tx)); (( tx > 0 )) || empty=$((empty + 1)); fi
+    ! glv_is_int "${size}" || size_total=$((size_total + size))
+    [[ -z "${proto}" ]] || protos["${proto}"]=$(( ${protos[${proto}]:-0} + 1 ))
+    hex=''
+    [[ -z "${pool}" ]] || hex="${POOLS_B32[${pool}]:-}"
+    glv_pool_group group "${hex}"
+    [[ -z "${group}" ]] || groups["${group}"]=$(( ${groups[${group}]:-0} + 1 ))
+    if glv_is_int "${at}"; then
+      [[ -n "${newest}" ]] || newest="${at}"
+      oldest="${at}"
+    fi
+  done
+  L100_SUM=("${#pools[@]}" "${empty}" "${tx_total}" '' '' '' '')
+  if glv_is_int "${L100_MAX}" && (( L100_MAX > 0 && total > 0 )); then
+    L100_SUM[3]=$(( (size_total * 2000 / (total * L100_MAX) + 1) / 2 ))
+  fi
+  # The three groups with the most blocks, and the protocol versions, most first.
+  text=''
+  for i in 1 2 3; do
+    best=''; count=0
+    for group in "${!groups[@]}"; do
+      if (( groups[${group}] > count )); then best="${group}"; count="${groups[${group}]}"; fi
+    done
+    [[ -n "${best}" ]] || break
+    text+="${text:+ · }${best} ${count}"
+    unset "groups[${best}]"
+  done
+  L100_SUM[4]="${text}"
+  text=''
+  while (( ${#protos[@]} > 0 )); do
+    best=''; count=0
+    for proto in "${!protos[@]}"; do
+      if (( protos[${proto}] > count )); then best="${proto}"; count="${protos[${proto}]}"; fi
+    done
+    text+="${text:+ · }${best} $((count * 100 / total)) %"
+    unset "protos[${best}]"
+  done
+  L100_SUM[5]="${text}"
+  if glv_is_int "${newest}" && glv_is_int "${oldest}" && (( newest >= oldest )); then
+    L100_SUM[6]=$(( (newest - oldest + 30) / 60 ))
+  fi
+}
+
+# glv_detail_job_run <hash> <pool bech32> [epoch]: the block's fees, output and
+# confirmations, "blk|hash|fees|output|confirmations|op cert|body size", the
+# pool's name, stake and blocks, "pool|bech32|name|ticker|stake|saturation|blocks",
+# with an epoch the protocol's maximum block body size, "max|<bytes>", then ok.
+glv_detail_job_run() {
+  local answer
+  answer="$(glv_koios "block_info?select=hash,total_fees,total_output,num_confirmations,op_cert_counter,block_size" "{\"_block_hashes\":[\"$1\"]}")" ||
+    { printf 'fail\n'; return 0; }
+  jq -r '.[] | ["blk", .hash, .total_fees, .total_output, .num_confirmations, .op_cert_counter, .block_size]
+    | map(if . == null then "" else tostring end) | join("|")' <<< "${answer}" 2>/dev/null
+  if [[ -n "$2" ]] && answer="$(glv_koios "pool_info?select=pool_id_bech32,meta_json,active_stake,live_saturation,block_count" "{\"_pool_bech32_ids\":[\"$2\"]}")"; then
+    jq -r '.[] | ["pool", .pool_id_bech32, (.meta_json.name // ""), (.meta_json.ticker // ""), .active_stake, .live_saturation, .block_count]
+      | map(if . == null then "" else tostring | gsub("[|\n]"; " ") end) | join("|")' <<< "${answer}" 2>/dev/null
+  fi
+  if glv_is_int "${3:-}" && answer="$(glv_koios "epoch_params?_epoch_no=$3&select=max_block_size")"; then
+    jq -r '.[0].max_block_size // empty | "max|\(.)"' <<< "${answer}" 2>/dev/null
+  fi
+  printf 'ok\n'
+}
+
+glv_detail_job_start() {
+  rm -f -- "${DETAIL_JOB_FILE}" "${DETAIL_JOB_FILE}.part"
+  DETAIL_JOB_HASH="$1"
+  (
+    glv_detail_job_run "$1" "$2" "$3" > "${DETAIL_JOB_FILE}.part" 2>/dev/null
+    mv -f -- "${DETAIL_JOB_FILE}.part" "${DETAIL_JOB_FILE}"
+  ) < /dev/null > /dev/null 2>&1 &
+  DETAIL_JOB_PID=$!
+}
+
+glv_detail_job_poll() {
+  local line ok=N found=N
+  local -a field=()
+  [[ -n "${DETAIL_JOB_PID}" ]] || return 0
+  if [[ ! -f "${DETAIL_JOB_FILE}" ]]; then
+    ! kill -0 "${DETAIL_JOB_PID}" 2>/dev/null || return 0
+    [[ -f "${DETAIL_JOB_FILE}" ]] || { DETAIL_JOB_PID=''; DETAIL_FAILED["${DETAIL_JOB_HASH}"]="${D_NOW:-0}"; return 0; }
+  fi
+  while IFS= read -r line; do
+    IFS='|' read -r -a field <<< "${line}|"
+    case "${field[0]}" in
+      blk) [[ "${field[1]}" == "${DETAIL_JOB_HASH}" ]] || continue
+           DETAIL_BLK["${field[1]}"]="${field[2]}|${field[3]}|${field[4]}|${field[5]}|${field[6]}"; got=Y ;;
+      pool) [[ -n "${field[1]}" ]] && DETAIL_POOL["${field[1]}"]="${D_NOW:-0}|${field[2]}|${field[3]}|${field[4]}|${field[5]}|${field[6]}" ;;
+      max) glv_is_int "${field[1]}" && L100_MAX="${field[1]}" ;;
+      ok) ok=Y ;;
+    esac
+  done < "${DETAIL_JOB_FILE}"
+  rm -f -- "${DETAIL_JOB_FILE}"
+  DETAIL_JOB_PID=''
+  if [[ "${ok}" != Y || "${found}" != Y ]]; then
+    DETAIL_FAILED["${DETAIL_JOB_HASH}"]="${D_NOW:-0}"
+  else
+    unset "DETAIL_FAILED[${DETAIL_JOB_HASH}]"
+    DETAIL_DONE["${DETAIL_JOB_HASH}"]="${D_NOW:-0}"
+  fi
+  return 0
+}
+
+# glv_detail_tick: the block selected on the Chain page is looked up once the
+# selection has stayed on it for a second, and its pool when that is over ten
+# minutes old.
+glv_detail_tick() {
+  local index hex b32 pool
+  DETAIL_SELECTED=''
+  [[ "${VIEW}" == 2 && "${PAGE_FOCUS}" == Y ]] || return 0
+  glv_focus_key
+  [[ "${GLV_FOCUS_KEY}" == recent ]] || return 0
+  glv_chain_selected index || return 0
+  glv_row_split "${D_ROWS[index]}"
+  [[ "${R_KIND}" == B && -n "${R_HASH}${BLK_KOIOS[${R_BLOCK}]:-}" ]] || return 0
+  [[ -n "${R_HASH}" ]] || R_HASH="${BLK_KOIOS[${R_BLOCK}]%%|*}"
+  DETAIL_SELECTED="${R_HASH}"
+  if [[ "${DETAIL_WANT}" != "${R_HASH}" ]]; then DETAIL_WANT="${R_HASH}"; DETAIL_WANT_AT="${D_NOW:-0}"; return 0; fi
+  [[ -z "${DETAIL_JOB_PID}" ]] && (( D_NOW - DETAIL_WANT_AT >= 1 )) || return 0
+  (( D_NOW - ${DETAIL_FAILED[${R_HASH}]:-0} >= 30 )) || return 0
+  (( D_NOW - ${DETAIL_DONE[${R_HASH}]:-0} >= 600 )) || return 0
+  glv_block_pool hex b32
+  # A pool looked up for another block in the last ten minutes is not asked again.
+  pool=''
+  [[ -z "${b32}" ]] || pool="${DETAIL_POOL[${b32}]:-}"
+  [[ -z "${pool}" ]] || (( D_NOW - ${pool%%|*} >= 600 )) || b32=''
+  if glv_is_int "${L100_MAX}"; then glv_detail_job_start "${R_HASH}" "${b32}" ''
+  else glv_detail_job_start "${R_HASH}" "${b32}" "${epochnum:-}"; fi
+}
+
+# Every second: takes in finished jobs, and starts the ones that are due. The
+# pool list is fetched once a day; the blocks only while a page shows them,
+# at most every 30 seconds; the last 100 blocks every 10 minutes while the
+# Chain page is open.
+glv_chain_tick() {
+  [[ -z "${POOLS_JOB_PID}" ]] || glv_pools_job_poll
+  [[ -z "${BLK_JOB_PID}" ]] || glv_blocks_job_poll
+  [[ -z "${L100_JOB_PID}" ]] || glv_last100_job_poll
+  [[ -z "${DETAIL_JOB_PID}" ]] || glv_detail_job_poll
+  glv_koios_usable || return 0
+  if [[ -z "${POOLS_JOB_PID}" ]] && (( D_NOW - POOLS_AT >= 86400 && D_NOW - POOLS_FAILED_AT >= 300 )); then
+    glv_pools_job_start
+  fi
+  [[ "${VIEW}" == 1 || "${VIEW}" == 2 ]] || return 0
+  if [[ -z "${BLK_JOB_PID}" ]] && (( D_NOW - BLK_JOB_AT >= 30 )) && glv_blocks_wanted; then
+    glv_blocks_job_start "${GLV_WANT_HEIGHTS}" "${GLV_WANT_HEX}"
+  fi
+  [[ "${VIEW}" == 2 ]] || return 0
+  if [[ -z "${L100_JOB_PID}" ]] && (( D_NOW - L100_AT >= 600 && D_NOW - L100_FAILED_AT >= 60 )); then
+    glv_last100_job_start
+  fi
+  glv_detail_tick
+}
+
+# glv_chain_selected <index variable>: the row selected on the Chain page,
+# by its place in D_ROWS. Without a selection it is the first row shown.
+glv_chain_selected() {
+  local -n _sel_index="$1"
+  local i id
+  (( ${#D_ROWS[@]} > 0 )) || return 1
+  if [[ -n "${CHAIN_SEL}" ]]; then
+    for i in "${!D_ROWS[@]}"; do
+      glv_row_id id "${D_ROWS[i]}"
+      [[ "${id}" != "${CHAIN_SEL}" ]] || { _sel_index="${i}"; return 0; }
+    done
+  fi
+  _sel_index="${PAGE_SCROLL:-0}"
+  (( _sel_index < ${#D_ROWS[@]} )) || _sel_index=$(( ${#D_ROWS[@]} - 1 ))
+  glv_row_id CHAIN_SEL "${D_ROWS[_sel_index]}"
+}
+
+# glv_chain_select <lines>: moves the selection on the Chain page.
+glv_chain_select() {
+  local index
+  glv_chain_selected index || return 0
+  index=$((index + $1))
+  (( index >= 0 )) || index=0
+  (( index < ${#D_ROWS[@]} )) || index=$(( ${#D_ROWS[@]} - 1 ))
+  glv_row_id CHAIN_SEL "${D_ROWS[index]}"
+}
+
 # ── Mithril signer ───────────────────────────────────────────────────────────
 # With MITHRIL_SIGNER_ENABLED=Y the overview, the Production page and the rail
 # show the Mithril signer as its metrics server reports it. The signer may run
@@ -3550,6 +4468,7 @@ glv_data_collect() {
       [[ -z "${alert}" ]] || glv_data_event "alert" "${alert}"
       D_LAST_ALERT="${alert}"
     fi
+    glv_chain_collect
     glv_data_blocks
     glv_data_big_ledger
     glv_data_watch
@@ -3612,6 +4531,7 @@ glv_data_clock() {
   [[ -z "${PEER_JOB_PID:-}" ]] || glv_peers_job_poll
   [[ -z "${PARAMS_JOB_PID:-}" ]] || glv_params_job_poll
   glv_pool_tick
+  glv_chain_tick
   glv_mithril_tick
 
   D_UPTIME=''
@@ -4287,50 +5207,153 @@ glv_panel_production() {
   ui_panel P_PROD "${width}" $((rows + 2)) "${title}" "${source}"
 }
 
-# glv_panel_recent <width> <height> <all|blocks> [rows to skip]
+# glv_row_koios <variable>: what Koios says about the block in the R_ fields:
+# "hash|slot|tx|body size|protocol|pool bech32", or nothing. A different block
+# at that height means the row's block was taken off the chain: R_NOTE then
+# says replaced.
+glv_row_koios() {
+  local -n _rk_out="$1"
+  _rk_out=''
+  glv_is_int "${R_BLOCK}" || return 0
+  [[ "${R_NOTE}" != replaced ]] || return 0
+  _rk_out="${BLK_KOIOS[${R_BLOCK}]:-}"
+  [[ -n "${_rk_out}" && -n "${R_HASH}" && "${_rk_out%%|*}" != "${R_HASH}" ]] || return 0
+  _rk_out=''
+  R_NOTE=replaced
+}
+
+# glv_row_who <label variable> <group variable> <colour variable>: who made
+# the block in the R_ fields. Your own pool's blocks get a star, in gold.
+glv_row_who() {
+  local -n _who_label="$1" _who_group="$2" _who_colour="$3"
+  local hex b32
+  glv_block_pool hex b32
+  glv_pool_label _who_label "${hex}" "${b32}"
+  glv_pool_group _who_group "${hex}"
+  _who_colour=''
+  glv_pool_own
+  if [[ -n "${hex}" && "${hex}" == "${OWN_POOL_HEX}" ]]; then
+    _who_label+=" ★"
+    _who_colour="${C_NUM}"
+  fi
+}
+
+# glv_row_tx <variable> <Koios entry>: the Tx column: the count, … while Koios
+# may still answer, — when it will not.
+glv_row_tx() {
+  local -n _tx_out="$1"
+  local entry="$2" count
+  if [[ -n "${entry}" ]]; then
+    count="${entry#*|}"; count="${count#*|}"; count="${count%%|*}"
+    _tx_out="${count:-—}"
+  elif [[ "${R_NOTE}" == replaced ]] || ! glv_koios_usable || [[ -n "${BLK_GAVEUP[${R_BLOCK}]:-}" ]]; then
+    _tx_out='—'
+  else
+    _tx_out='…'
+  fi
+}
+
+# glv_row_start <Koios entry>: the Time, Block, Slot and Delay columns of a
+# row, 41 columns. A block row's slot comes from Koios when the row has none.
+glv_row_start() {
+  local value colour slot="${R_SLOT:-}" muted=''
+  [[ "${R_NOTE}" != replaced ]] || muted="${C_MUTED}"
+  ui_putw "${C_MUTED}" 8 "${R_STAMP}"
+  if [[ "${R_KIND}" == E ]]; then
+    ui_putw "${C_MUTED}" 12 "—" r; ui_putw "${C_MUTED}" 13 "—" r; ui_putw "${C_MUTED}" 8 "—" r
+    return 0
+  fi
+  if [[ -z "${slot}" && -n "${1:-}" ]]; then slot="${1#*|}"; slot="${slot%%|*}"; fi
+  ui_fmt_int value "${R_BLOCK}"; ui_putw "${muted}" 12 "${value}" r
+  if glv_is_int "${slot}"; then ui_fmt_int value "${slot}"; else value='—'; fi
+  ui_putw "${muted}" 13 "${value}" r
+  if [[ "${R_KIND}" == F ]] || (( R_DELAY < 0 )); then
+    ui_putw "${C_MUTED}" 8 "—" r
+  else
+    ui_delay_colour colour "${R_DELAY}"
+    [[ -z "${muted}" ]] || colour="${muted}"
+    ui_fmt_delay value "${R_DELAY}"; ui_putw "${colour}" 8 "${value}" r
+  fi
+}
+
+# glv_row_event <text variable> <colour variable> [block]: the text of an event
+# or fork row in the R_ fields; with block, a fork names its height.
+glv_row_event() {
+  local -n _ev_text="$1" _ev_colour="$2"
+  local value
+  if [[ "${R_KIND}" == F ]]; then
+    glv_fork_text _ev_text _ev_colour
+    [[ -z "${3:-}" ]] || { ui_fmt_int value "${R_BLOCK}"; _ev_text+=" · block ${value}"; }
+  else
+    glv_event_colour _ev_colour "${R_TEXT%%|*}"
+    _ev_text="${R_TEXT/|/ · }"
+    _ev_text="${_ev_text% · }"
+  fi
+}
+
+# glv_panel_recent <width> <height> <all|blocks> [rows to skip]: the blocks
+# the node adopted, newest first. With pool data each row says who made the
+# block and how many transactions it holds; forks and, with all, events are
+# rows of their own.
 glv_panel_recent() {
   local width="$1" height="$2" filter="${3:-all}" skip="${4:-0}" inner=$(($1 - 4)) rows=$(($2 - 3))
-  local record kind stamp block slot delay note colour value bar room shown=0
+  local record colour value bar room shown=0 who=N label group own koios tx text group_width=0 note_width
   UI_BASE="${UI_BASE_MAIN}"
   UI_BODY=()
+  # Time, Block, Slot and Delay take 41 columns. With pool data come a bar of
+  # three, the pool (13), its group (11) when there is room, and Tx (4).
+  if glv_chain_columns && (( inner >= 64 )); then
+    who=Y
+    (( inner < 75 )) || group_width=11
+  fi
   room=$((inner - 43))
   ui_putw "${C_MUTED}" 8 "Time"; ui_putw "${C_MUTED}" 12 "Block" r
   ui_putw "${C_MUTED}" 13 "Slot" r; ui_putw "${C_MUTED}" 8 "Delay" r
+  if [[ "${who}" == Y ]]; then
+    ui_gap 6; ui_putw "${C_MUTED}" $((inner - 51)) "Minted by"; ui_putw "${C_MUTED}" 4 "Tx" r
+  fi
   ui_endl UI_BODY "${inner}"
   for record in "${D_ROWS[@]:skip}"; do
     (( shown < rows )) || break
-    kind="${record%%|*}"; record="${record#*|}"
-    [[ "${filter}" == all || "${kind}" == B ]] || continue
-    stamp="${record%%|*}"; record="${record#*|}"
-    ui_putw "${C_MUTED}" 8 "${stamp}"
-    if [[ "${kind}" == E ]]; then
-      ui_putw "${C_MUTED}" 12 "—" r; ui_putw "${C_MUTED}" 13 "—" r
-      ui_putw "${C_MUTED}" 8 "—" r; ui_gap 2
-      glv_event_colour colour "${record%%|*}"
-      record="${record/|/ · }"
-      ui_putw "${colour}" $(( room < ${#record} ? room : ${#record} )) "${record}"
-    else
-      block="${record%%|*}"; record="${record#*|}"
-      slot="${record%%|*}"; record="${record#*|}"
-      delay="${record%%|*}"; note="${record#*|}"
-      ui_fmt_int value "${block}"; ui_putw '' 12 "${value}" r
-      ui_fmt_int value "${slot}"; ui_putw '' 13 "${value}" r
-      if (( delay < 0 )); then
-        ui_putw "${C_MUTED}" 8 "—" r
-        ui_gap 2
+    glv_row_split "${record}"
+    [[ "${filter}" == all || "${R_KIND}" == B ]] || continue
+    koios=''
+    [[ "${R_KIND}" != B ]] || glv_row_koios koios
+    glv_row_start "${koios}"
+    ui_gap 2
+    if [[ "${R_KIND}" != B ]]; then
+      glv_row_event text colour
+      ui_putw "${colour}" "${room}" "${text}"
+    elif [[ "${who}" == Y ]]; then
+      if (( R_DELAY >= 0 )) && [[ "${R_NOTE}" != replaced ]]; then
+        bar=$((R_DELAY / 250)); (( bar >= 1 )) || bar=1; (( bar <= 3 )) || bar=3
+        ui_delay_colour colour "${R_DELAY}"
+        (( R_DELAY > 1000 )) || colour="${C_ACCENT}"
+        ui_put "${colour}" "${UI_BARS:0:bar}"; ui_gap $((4 - bar))
       else
-        ui_delay_colour colour "${delay}"
-        ui_fmt_delay value "${delay}"; ui_putw "${colour}" 8 "${value}" r
-        ui_gap 2
-        bar=$((delay / 250))
+        ui_gap 4
+      fi
+      glv_row_who label group own
+      [[ "${R_NOTE}" != replaced ]] || own="${C_MUTED}"
+      ui_putw "${own}" 13 "${label}"
+      (( group_width == 0 )) || ui_putw "${C_MUTED}" "${group_width}" "${group}"
+      note_width=$((inner - 64 - group_width))
+      if [[ "${R_NOTE}" == late ]]; then colour="${C_DANGER}"; else colour="${C_MUTED}"; fi
+      ui_putw "${colour}" "${note_width}" "${R_NOTE}"
+      glv_row_tx tx "${koios}"
+      ui_putw "${C_MUTED}" 4 "${tx}" r
+    else
+      if (( R_DELAY >= 0 )) && [[ "${R_NOTE}" != replaced ]]; then
+        ui_delay_colour colour "${R_DELAY}"
+        bar=$((R_DELAY / 250))
         (( bar >= 1 )) || bar=1
         (( bar <= room )) || bar="${room}"
-        (( delay > 1000 )) || colour="${C_ACCENT}"
+        (( R_DELAY > 1000 )) || colour="${C_ACCENT}"
         ui_put "${colour}" "${UI_BARS:0:bar}"
       fi
-      if [[ -n "${note}" ]] && (( UI_LW + 1 + ${#note} <= inner )); then
+      if [[ -n "${R_NOTE}" ]] && (( UI_LW + 1 + ${#R_NOTE} <= inner )); then
         ui_gap 1
-        ui_put "${C_MUTED}" "${note}"
+        ui_put "${C_MUTED}" "${R_NOTE}"
       fi
     fi
     ui_endl UI_BODY "${inner}"
@@ -4344,31 +5367,25 @@ glv_panel_recent() {
   ui_panel P_RECENT "${width}" "${height}" "Recent blocks" "newest first"
 }
 
-# Events, plus the blocks that came with a fork switch or arrived late.
+# Events, forks, and the blocks that arrived late.
 glv_panel_events() {
   local width="$1" height="$2" inner=$(($1 - 4)) rows=$(($2 - 2)) record shown=0
-  local stamp block delay note colour text
+  local value colour text
   UI_BASE="${UI_BASE_MAIN}"
   UI_BODY=()
   for record in "${D_ROWS[@]}"; do
     (( shown < rows )) || break
-    if [[ "${record}" == E\|* ]]; then
-      record="${record#E|}"
-      stamp="${record%%|*}"; record="${record#*|}"
-      text="${record/|/ · }"
-      glv_event_colour colour "${record%%|*}"
-    else
-      note="${record##*|}"
-      [[ "${note}" == "fork switch" || "${note}" == late ]] || continue
-      record="${record#B|}"
-      stamp="${record%%|*}"; record="${record#*|}"
-      block="${record%%|*}"
-      ui_fmt_int block "${block}"
-      text="${note} · block ${block}"
+    glv_row_split "${record}"
+    if [[ "${R_KIND}" == B ]]; then
+      [[ "${R_NOTE}" == "fork switch" || "${R_NOTE}" == late ]] || continue
+      ui_fmt_int value "${R_BLOCK}"
+      text="${R_NOTE} · block ${value}"
       colour="${C_WARN}"
-      [[ "${note}" != late ]] || colour="${C_DANGER}"
+      [[ "${R_NOTE}" != late ]] || colour="${C_DANGER}"
+    else
+      glv_row_event text colour block
     fi
-    ui_putw "${C_MUTED}" 9 "${stamp}"
+    ui_putw "${C_MUTED}" 9 "${R_STAMP}"
     ui_putw "${colour}" $((inner - 9)) "${text}"
     ui_endl UI_BODY "${inner}"
     shown=$((shown + 1))
@@ -4379,6 +5396,200 @@ glv_panel_events() {
   fi
   UI_HELP=events
   ui_panel P_EVENTS "${width}" "${height}" "Events" ""
+}
+
+# glv_panel_blocks <width> <height> <rows to skip> <selected index or -1>: the
+# Chain page's block list. Besides the Overview's columns it gives the pool's
+# group, the block's size and the protocol version its pool's node announced.
+# A narrow panel drops Proto, then Size, then Group.
+glv_panel_blocks() {
+  local width="$1" height="$2" skip="$3" selected="$4" inner=$(($1 - 4)) rows=$(($2 - 3))
+  local index record shown=0 colour text value label group own koios tx size proto muted
+  local group_w=11 size_w=10 proto_w=7 note_w who=N
+  UI_BASE="${UI_BASE_MAIN}"
+  UI_BODY=()
+  glv_chain_columns && who=Y
+  (( inner >= 88 )) || proto_w=0
+  (( inner >= 81 )) || size_w=0
+  (( inner >= 71 )) || group_w=0
+  # A wide list gives the longer group names room.
+  (( inner < 110 )) || group_w=18
+  ui_putw "${C_MUTED}" 8 "Time"; ui_putw "${C_MUTED}" 12 "Block" r
+  ui_putw "${C_MUTED}" 13 "Slot" r; ui_putw "${C_MUTED}" 8 "Delay" r; ui_gap 2
+  if [[ "${who}" == Y ]]; then
+    ui_putw "${C_MUTED}" 13 "Pool"
+    (( group_w == 0 )) || ui_putw "${C_MUTED}" "${group_w}" "Group"
+    ui_putw "${C_MUTED}" 4 "Tx" r
+  fi
+  (( size_w == 0 )) || ui_putw "${C_MUTED}" "${size_w}" "Size" r
+  if [[ "${who}" == Y ]] && (( proto_w > 0 )); then ui_putw "${C_MUTED}" "${proto_w}" "Proto" r; fi
+  ui_endl UI_BODY "${inner}"
+  for ((index = skip; index < ${#D_ROWS[@]} && shown < rows; index++)); do
+    glv_row_split "${D_ROWS[index]}"
+    (( index != selected )) || UI_BASE="${UI_BASE_SELECT}"
+    koios=''
+    [[ "${R_KIND}" != B ]] || glv_row_koios koios
+    glv_row_start "${koios}"
+    ui_gap 2
+    if [[ "${R_KIND}" != B ]]; then
+      glv_row_event text colour
+      ui_putw "${colour}" $((inner - 43)) "${text}"
+    else
+      muted=''
+      [[ "${R_NOTE}" != replaced ]] || muted="${C_MUTED}"
+      if [[ "${who}" == Y ]]; then
+        glv_row_who label group own
+        ui_putw "${muted:-${own}}" 13 "${label}"
+        (( group_w == 0 )) || ui_putw "${C_MUTED}" "${group_w}" "${group}"
+        glv_row_tx tx "${koios}"
+        ui_putw "${muted}" 4 "${tx}" r
+      fi
+      if (( size_w > 0 )); then
+        size="${R_SIZE}"
+        if [[ -z "${size}" && -n "${koios}" ]]; then size="${koios#*|*|*|}"; size="${size%%|*}"; fi
+        if glv_is_int "${size}"; then ui_fmt_bytes value "${size}"; else value='—'; fi
+        ui_putw "${muted}" "${size_w}" "${value}" r
+      fi
+      if [[ "${who}" == Y ]] && (( proto_w > 0 )); then
+        proto='—'
+        if [[ -n "${koios}" ]]; then proto="${koios#*|*|*|*|}"; proto="${proto%%|*}"; proto="${proto:-—}"; fi
+        ui_putw "${muted}" "${proto_w}" "${proto}" r
+      fi
+      note_w=$((inner - UI_LW - 2))
+      if [[ -n "${R_NOTE}" ]] && (( note_w > 0 )); then
+        ui_gap 2
+        if [[ "${R_NOTE}" == late ]]; then colour="${C_DANGER}"; else colour="${C_MUTED}"; fi
+        ui_putw "${colour}" "${note_w}" "${R_NOTE}"
+      fi
+    fi
+    ui_endl UI_BODY "${inner}"
+    UI_BASE="${UI_BASE_MAIN}"
+    shown=$((shown + 1))
+  done
+  if (( shown == 0 )); then
+    ui_putw "${C_MUTED}" "${inner}" "Blocks are listed here as the node adopts them."
+    ui_endl UI_BODY "${inner}"
+  fi
+  UI_HELP=recent
+  ui_panel P_RECENT "${width}" "${height}" "Recent blocks" "newest first"
+}
+
+# glv_lovelace_ada <variable> <lovelace>: 3957844 -> "3.96 ₳".
+glv_lovelace_ada() {
+  local -n _la_out="$1"
+  glv_is_int "$2" || { _la_out='—'; return 0; }
+  printf -v _la_out '%d.%02d ₳' $(($2 / 1000000)) $(($2 % 1000000 / 10000))
+}
+
+# glv_panel_block_detail <width>: the block selected on the Chain page: its
+# pool, what it holds and its hash. Koios is asked once the selection has
+# rested on it for a second; until then, or without Koios, the log's facts.
+glv_panel_block_detail() {
+  local width="$1" inner=$(($1 - 4)) index hex b32 koios label group own hash entry value right=''
+  local fees='' output='' conf='' opcert='' body='' name='' ticker='' stake='' sat='' blocks='' tx='' proto='' text
+  local -a parts=()
+  UI_BASE="${UI_BASE_MAIN}"
+  UI_BODY=()
+  glv_chain_selected index || return 1
+  glv_row_split "${D_ROWS[index]}"
+  [[ "${R_KIND}" == B ]] || return 1
+  glv_row_koios koios
+  hash="${R_HASH:-${koios%%|*}}"
+  glv_block_pool hex b32
+  glv_row_who label group own
+  if [[ -n "${hash}" && -n "${DETAIL_BLK[${hash}]+set}" ]]; then
+    IFS='|' read -r fees output conf opcert body <<< "${DETAIL_BLK[${hash}]}"
+  fi
+  if [[ -n "${b32}" && -n "${DETAIL_POOL[${b32}]:-}" ]]; then
+    IFS='|' read -r entry name ticker stake sat blocks <<< "${DETAIL_POOL[${b32}]}"
+  fi
+  if [[ -n "${koios}" ]]; then
+    IFS='|' read -r entry entry tx entry proto entry <<< "${koios}"
+    [[ -n "${body}" ]] || { body="${koios#*|*|*|}"; body="${body%%|*}"; }
+  fi
+  # The pool.
+  if [[ -n "${name}" ]]; then text="${name} (${ticker:-${label% ★}})"; else text="${label% ★}"; fi
+  [[ "${label}" != *★ ]] || text+=" ★ your pool"
+  if [[ -n "${b32}" ]]; then text+=" · ${b32}"; elif [[ -n "${hex}" ]]; then text+=" · ${hex}"; fi
+  ui_putw "${own}" "${inner}" "${text}"; ui_endl UI_BODY "${inner}"
+  parts=()
+  if glv_is_int "${stake}"; then glv_ada_short value "${stake}"; parts+=("Stake ${value} ₳"); fi
+  if [[ "${sat}" =~ ^[0-9]+([.][0-9]+)?$ ]] && ui_scale value "${sat}" 0; then parts+=("saturation ${value} %"); fi
+  if glv_is_int "${blocks}"; then ui_fmt_int value "${blocks}"; parts+=("${value} blocks in total"); fi
+  [[ -z "${group}" ]] || parts+=("group ${group}, ${GROUP_POOLS[${group}]:-?} pools")
+  text=''
+  for value in "${parts[@]}"; do text+="${text:+ · }${value}"; done
+  ui_putw "${C_MUTED}" "${inner}" "${text}"; ui_endl UI_BODY "${inner}"
+  # The block.
+  parts=()
+  ! glv_is_int "${tx}" || parts+=("${tx} tx")
+  if glv_is_int "${body}" && glv_is_int "${L100_MAX}" && (( L100_MAX > 0 )); then
+    parts+=("$(( (body * 200 / L100_MAX + 1) / 2 )) % full")
+  elif glv_is_int "${R_SIZE}"; then
+    ui_fmt_bytes value "${R_SIZE}"; parts+=("${value}")
+  fi
+  if glv_is_int "${fees}"; then glv_lovelace_ada value "${fees}"; parts+=("fees ${value}"); fi
+  if glv_is_int "${output}"; then glv_ada_int value "${output}"; parts+=("output ${value}"); fi
+  [[ -z "${proto}" ]] || parts+=("protocol ${proto}")
+  ! glv_is_int "${opcert}" || parts+=("op cert ${opcert}")
+  if (( R_DELAY >= 0 )); then ui_fmt_delay value "${R_DELAY}"; parts+=("arrived after ${value}"); fi
+  # What does not fit is left out whole, from the end.
+  text=''
+  for value in "${parts[@]}"; do
+    (( ${#text} + 3 + ${#value} <= inner )) || break
+    text+="${text:+ · }${value}"
+  done
+  ui_putw '' "${inner}" "${text}"; ui_endl UI_BODY "${inner}"
+  text="Hash ${hash:-unknown}"
+  if glv_is_int "${conf}"; then ui_fmt_int value "${conf}"; text+=" · ${value} confirmations"; fi
+  ui_putw "${C_MUTED}" "${inner}" "${text}"; ui_endl UI_BODY "${inner}"
+  if ! glv_koios_usable; then right="from the node's log"
+  elif [[ -n "${hash}" && -n "${DETAIL_BLK[${hash}]+set}" ]]; then right="Koios"
+  elif [[ -n "${hash}" ]] && (( D_NOW - ${DETAIL_FAILED[${hash}]:-0} < 30 )); then right="Koios did not answer"
+  else right="asking Koios…"; fi
+  ui_fmt_int value "${R_BLOCK}"
+  UI_HELP=blockdetail
+  ui_panel P_DETAIL "${width}" 6 "Block ${value}" "${right}"
+}
+
+# glv_panel_last100 <output> <width> <height>: what the newest 100 blocks on
+# the chain say, from Koios. Four lines (height 6) beside the Traffic panel,
+# or two (height 4) across the page.
+glv_panel_last100() {
+  local width="$2" height="$3" inner=$(($2 - 4)) right='' value fill='—'
+  local -a cells=()
+  UI_BASE="${UI_BASE_MAIN}"
+  UI_BODY=()
+  case "${L100_STATE}" in
+    ok|stale)
+      glv_last100_sum
+      ui_fmt_int value "${L100_SUM[2]}"
+      ! glv_is_int "${L100_SUM[3]}" || fill="$((L100_SUM[3] / 10)).$((L100_SUM[3] % 10)) %"
+      if (( height >= 6 )); then
+        cells=("Pools|${L100_SUM[0]}|" "Transactions|${value}|" "Empty blocks|${L100_SUM[1]}|" "Average fill|${fill}|")
+        ui_grid cells 2 2 "${inner}" UI_BODY
+        ui_put "${C_MUTED}" "Groups"; ui_gap 2; ui_putw '' $((inner - 8)) "${L100_SUM[4]:-none}"; ui_endl UI_BODY "${inner}"
+        ui_put "${C_MUTED}" "Protocol"; ui_gap 2; ui_putw '' $((inner - 10)) "${L100_SUM[5]:-—}"; ui_endl UI_BODY "${inner}"
+      else
+        cells=("Pools|${L100_SUM[0]}|" "Empty blocks|${L100_SUM[1]}|" "Transactions|${value}|" "Average fill|${fill}|")
+        ui_grid cells 4 1 "${inner}" UI_BODY
+        ui_put "${C_MUTED}" "Groups"; ui_gap 2; ui_put '' "${L100_SUM[4]:-none}"
+        ui_gap 4; ui_put "${C_MUTED}" "Protocol"; ui_gap 2
+        (( UI_LW < inner )) && ui_putw '' $((inner - UI_LW)) "${L100_SUM[5]:-—}"
+        ui_endl UI_BODY "${inner}"
+      fi
+      if [[ "${L100_STATE}" == stale ]]; then right="Koios did not answer"
+      elif glv_is_int "${L100_SUM[6]}"; then right="${L100_SUM[6]} min · Koios"
+      else right="Koios"; fi ;;
+    failed)
+      ui_putw "${C_MUTED}" "${inner}" "Koios did not answer. It is asked again in a minute."
+      ui_endl UI_BODY "${inner}" ;;
+    *)
+      ui_putw "${C_MUTED}" "${inner}" "Asking Koios for the newest 100 blocks…"
+      ui_endl UI_BODY "${inner}" ;;
+  esac
+  UI_HELP=lastblocks
+  ui_panel "$1" "${width}" "${height}" "Last 100 blocks" "${right}"
 }
 
 # ── rail ─────────────────────────────────────────────────────────────────────
@@ -4840,6 +6051,8 @@ glv_footer_page() {
     ! glv_focus_after || tab_hint="Tab Next list"
     if [[ "${GLV_FOCUS_KEY}" == history ]]; then
       glv_footer "${name}" "↑↓ Epoch" "PgUp/PgDn ${HIST_SHOWN} epochs" "g Newest" "G Oldest" "${tab_hint}" "? Help" "q Quit"
+    elif [[ "${GLV_FOCUS_KEY}" == recent && "${VIEW}" == 2 ]]; then
+      glv_footer "${name}" "↑↓ Block" "g Newest" "G Oldest" "${tab_hint}" "${GLV_PAGE_KEYS[@]}" "? Help" "q Quit" "${GLV_EXTRA_KEYS[@]}"
     else
       glv_footer "${name}" "↑↓ Line" "${tab_hint}" "${GLV_PAGE_KEYS[@]}" "? Help" "q Quit" "${GLV_EXTRA_KEYS[@]}"
     fi
@@ -5982,6 +7195,10 @@ glv_focus_next() {
 glv_focus_scroll() {
   local limit
   glv_focus_key
+  if [[ "${GLV_FOCUS_KEY}" == recent && "${VIEW}" == 2 ]]; then
+    glv_chain_select "$1"
+    return 0
+  fi
   if [[ "${GLV_FOCUS_KEY}" != history ]]; then
     PAGE_SCROLL=$((PAGE_SCROLL + $1))
     return 0
@@ -6113,7 +7330,7 @@ glv_panel_spread() {
 }
 
 glv_view_chain() {
-  local width="$1" third=$(($1 / 3)) half=$(($1 / 2)) seen=0 record
+  local width="$1" third=$(($1 / 3)) half=$(($1 / 2)) seen=0 record selected detail=N list rows
   local -a tip=() traffic=()
   glv_panel_epoch "${width}"
   glv_main_add P_EPOCH
@@ -6135,22 +7352,56 @@ glv_view_chain() {
     glv_cells_panel P_B "${third}" "Traffic" "" traffic 1 6
     glv_panel_spread P_C $((width - 2 * third)) 8
     glv_main_add P_A P_B P_C
+    if glv_koios_usable; then
+      glv_panel_last100 P_D "${width}" 4
+      glv_main_add P_D
+    fi
   else
     UI_HELP=chain
     glv_cells_panel P_A "${half}" "Tip" "" tip 1 6
     glv_panel_spread P_C $((width - half)) 8
     glv_main_add P_A P_C
-    UI_HELP=traffic
-    glv_cells_panel P_B "${width}" "Traffic" "" traffic 3 2
-    glv_main_add P_B
+    if glv_koios_usable; then
+      # Traffic takes half the width, beside the newest 100 blocks.
+      UI_BASE="${UI_BASE_MAIN}"
+      UI_BODY=()
+      ui_grid traffic 2 3 $((half - 4)) UI_BODY
+      UI_HELP=traffic
+      ui_panel P_B "${half}" 6 "Traffic" ""
+      glv_panel_last100 P_D $((width - half)) 6
+      glv_main_add P_B P_D
+    else
+      UI_HELP=traffic
+      glv_cells_panel P_B "${width}" "Traffic" "" traffic 3 2
+      glv_main_add P_B
+    fi
   fi
 
   glv_main_room
   if (( GLV_ROOM >= 5 )); then
     PAGE_TOTAL=${#D_ROWS[@]}
-    glv_page_window $((GLV_ROOM - 3))
-    glv_panel_recent "${width}" "${GLV_ROOM}" all "${PAGE_SCROLL}"
+    # With the focus on the list, a row is selected, and the block on it is
+    # described below the list when there is room.
+    selected=-1
+    glv_focus_key
+    if [[ "${GLV_FOCUS_KEY}" == recent ]] && glv_chain_selected selected; then
+      [[ "${D_ROWS[selected]}" != B\|* ]] || (( GLV_ROOM < 14 )) || detail=Y
+    else
+      CHAIN_SEL=''
+    fi
+    list=${GLV_ROOM}
+    [[ "${detail}" != Y ]] || list=$((GLV_ROOM - 6))
+    rows=$((list - 3))
+    if (( selected >= 0 )); then
+      (( selected >= PAGE_SCROLL )) || PAGE_SCROLL="${selected}"
+      (( selected < PAGE_SCROLL + rows )) || PAGE_SCROLL=$((selected - rows + 1))
+    fi
+    glv_page_window "${rows}"
+    glv_panel_blocks "${width}" "${list}" "${PAGE_SCROLL}" "${selected}"
     glv_main_add P_RECENT
+    if [[ "${detail}" == Y ]] && glv_panel_block_detail "${width}"; then
+      glv_main_add P_DETAIL
+    fi
   fi
 }
 
@@ -7107,19 +8358,15 @@ glv_view_notices() {
   glv_page_window "${rows}"
   UI_BODY=()
   for record in "${D_EVENTS[@]:PAGE_SCROLL:rows}"; do
-    if [[ "${record}" == E\|* ]]; then
-      record="${record#E|}"
-      stamp="${record%%|*}"; record="${record#*|}"
-      glv_event_colour colour "${record%%|*}"
-      text="${record/|/ · }"
-      text="${text% · }"
-    else
-      record="${record#B|}"
-      stamp="${record%%|*}"; record="${record#*|}"
-      ui_fmt_int block "${record%%|*}"
-      text="${record##*|} · block ${block}"
+    glv_row_split "${record}"
+    stamp="${R_STAMP}"
+    if [[ "${R_KIND}" == B ]]; then
+      ui_fmt_int block "${R_BLOCK}"
+      text="${R_NOTE} · block ${block}"
       colour="${C_WARN}"
-      [[ "${record##*|}" != late ]] || colour="${C_DANGER}"
+      [[ "${R_NOTE}" != late ]] || colour="${C_DANGER}"
+    else
+      glv_row_event text colour block
     fi
     ui_putw "${C_MUTED}" 9 "${stamp}"
     ui_putw "${colour}" $((inner - 9)) "${text}"
@@ -7328,13 +8575,14 @@ HELP_LINES=()
 HELP_PAGE_NAMES=('' Overview Chain Peers Production System Logs "Node & network")
 # The panels of each page, for the help that is one text for the whole page.
 HELP_PAGE_KEYS=('' "epoch chain propagation peers resources production mithril recent rail"
-  "epoch chain traffic spread recent" "peers connections roundtrip peerlist"
+  "epoch chain traffic spread lastblocks recent blockdetail" "peers connections roundtrip peerlist"
   "production keys results pool mithril schedule history epochs" "host process custom" "log"
   "node binary startup deployment nodeinfo network params")
 declare -A HELP_TITLE=(
   [epoch]="Epoch" [chain]="Chain" [propagation]="Propagation" [peers]="Peers"
   [resources]="Resources" [production]="Block production" [recent]="Recent blocks"
   [events]="Events" [traffic]="Traffic" [spread]="Block delay spread"
+  [lastblocks]="Last 100 blocks" [blockdetail]="Block"
   [connections]="Connections" [roundtrip]="Round trip" [peerlist]="Connection list"
   [keys]="Keys" [results]="Epoch so far" [schedule]="Leader schedule" [epochs]="Epochs"
   [host]="Host" [process]="Node process" [custom]="Node's own metrics" [log]="Log"
@@ -7609,7 +8857,7 @@ glv_help_entries() {
           "Few. A count that grows steadily points at slow peers or a slow link." "${blocks_late}"
       fi
       glv_help_add "Blocks seen" \
-        "New tips gLiveView has seen since it was started. The list below and the delay spread are built from these."
+        "Blocks in the list below. When the node's log gives the blocks, the list starts with the last 20 minutes; otherwise with the first new tip gLiveView saw. The delay spread is built from the same blocks."
       ;;
     spread)
       glv_help_add "Rows" \
@@ -7891,12 +9139,59 @@ glv_help_entries() {
       glv_help_add "Rows shown" "POOL_HISTORY_EPOCHS at the top of gLiveView.sh, 5 unless you change it."
       ;;
     recent)
-      glv_help_add "Rows" \
-        "One row each time gLiveView sees a new tip. It looks every ${REFRESH_RATE} s, so two blocks in one look show as \"+1 more\"."
-      glv_help_add "Delay" "How long that block took to arrive, as in the Propagation panel."
+      if [[ "${CHAIN_LOG}" == Y ]]; then
+        glv_help_add "Rows" \
+          "One row for each block the node adopted, newest first, read from the node's log, so none is missed. When gLiveView starts, the list begins with the blocks of the last 20 minutes."
+      else
+        glv_help_add "Rows" \
+          "One row each time gLiveView sees a new tip; it looks every ${REFRESH_RATE} s. A block that came between two looks gets a row of its own, without slot and delay until Koios fills them in. A node far behind the tip gets one row that says how many more blocks it added."
+      fi
+      glv_help_add "Delay" "How long the block took to arrive after its slot began, as in the Propagation panel; — when it is not known." \
+        "Under 1 s. 1 to 3 s is amber, over 3 s red."
+      if glv_chain_columns; then
+        glv_help_add "Minted by · Pool" \
+          "The pool that made the block: its ticker from Koios, or the start of its pool ID when it has no ticker or Koios does not know it yet. Your own pool's blocks have a ★, in gold."
+        glv_help_add "Group" \
+          "The operator behind the pool, when it runs more than one pool, from Koios's pool list (fetched once a day). Many blocks from one group show how concentrated block production is."
+        glv_help_add "Tx" \
+          "Transactions in the block, from Koios. … until Koios has the block: it is asked a few seconds after the block, at most every 30 s, and only while a page shows the blocks. — when it will not know it, as for a block a fork replaced."
+      fi
+      if [[ "${VIEW}" == 2 ]]; then
+        glv_help_add "Size" \
+          "The block's size as the node fetched it, header included, from cardano-node's log; on other nodes the body size Koios gives."
+        glv_help_add "Proto" \
+          "The protocol version the pool's node announced in the block header. Ahead of a hard fork it shows how many pools run a node that is ready for it."
+        glv_help_add "Selecting a block" \
+          "Tab puts the focus on this list. Up and down select a block, PgUp and PgDn move further, g goes to the newest and G to the oldest. The selected block is described below the list, from Koios."
+      fi
+      glv_help_add "Forks" \
+        "A fork row says why the node changed chain. Slot battle: two pools made a block for the same slot, and the lower VRF output won. Height battle: two blocks at the same height, in different slots. A longer chain: another chain had more blocks. Two blocks for one slot from one pool: two producers run with the same keys. cardano-node names both pools; Amaru names the fork point and how many blocks it rolled back, and the winner comes from Koios." \
+        "Now and then. A block of your own that lost is red, and two blocks of your own for one slot raise an error notice."
       glv_help_add "Notes" \
-        "fork switch: the node changed chain with this block. late: the block took over 5 s."
-      glv_help_events
+        "replaced: a fork took this block off the chain. late: it took over 5 s. fork switch: the node changed chain with this block, when its log does not say more."
+      [[ "${VIEW}" != 1 || "${LAYOUT}" == wide ]] || glv_help_events
+      ;;
+    lastblocks)
+      glv_help_add "Pools" \
+        "Different pools that made the newest 100 blocks on the chain, from Koios, every 10 minutes while this page is open. The title says how many minutes those blocks span."
+      glv_help_add "Transactions · Empty blocks" \
+        "Transactions in those blocks together, and the blocks without any. An empty block is valid: there was nothing to add, or the pool could not fill it."
+      glv_help_add "Average fill" \
+        "Their body size against the largest the protocol allows (max block body size)." \
+        "Well below 100 % most of the time. Near 100 % blocks are full and transactions wait for room."
+      glv_help_add "Groups" \
+        "The operators with more than one pool that made the most of these blocks, with how many each made."
+      glv_help_add "Protocol" \
+        "The protocol versions the pools' nodes announced in these blocks, with their share. Before a hard fork the new version should come close to every block."
+      ;;
+    blockdetail)
+      glv_help_add "Pool" \
+        "The pool that made the selected block: name, ticker and pool ID, then its active stake, its live saturation, the blocks it has made in all and its group, from Koios. ★ marks your own pool."
+      glv_help_add "Block" \
+        "Its transactions, how full it is against the largest body the protocol allows, the fees paid, the ADA its outputs hold, the protocol version and the pool's operational certificate counter, from Koios; and how long it took to arrive. Without Koios only what the node's log says."
+      glv_help_add "Hash · confirmations" "The block's hash, and how many blocks came after it."
+      glv_help_add "Asking Koios" \
+        "Koios is asked once the selection has rested on a block for a second, and not again for that block for ten minutes."
       ;;
     events) glv_help_events ;;
     log)
@@ -8092,7 +9387,7 @@ glv_help_keys() {
 
 glv_help_events() {
   glv_help_add "Events" \
-    "Things that happened to the node while gLiveView was running: its service stopped, failed or is restarting it, a new process started, each phase of its start (opening and checking its database, replaying the ledger, selecting the chain) and when it was ready, the consensus mode it started in, the Genesis state machine changing (pre-syncing, syncing, caught up), it lost its metrics or got them back, restarted, an epoch started, it lost all hot peers, a sync phase changed, a block of yours was adopted, or it raised an alert. Fork switches and late blocks are listed too."
+    "Things that happened to the node while gLiveView was running: its service stopped, failed or is restarting it, a new process started, each phase of its start (opening and checking its database, replaying the ledger, selecting the chain) and when it was ready, the consensus mode it started in, the Genesis state machine changing (pre-syncing, syncing, caught up), it lost its metrics or got them back, restarted, an epoch started, it lost all hot peers, a sync phase changed, a block of yours was adopted, or it raised an alert. Forks are listed with the pools whose blocks fought, and late blocks too."
   glv_help_add "Notices" \
     "A notice that comes up is an event in its level's colour: red for an error, amber for a warning, grey for info. One that clears is an event in green. The Notices page (!) keeps the last ${GLV_EVENTS_MAX} events; the Overview shows the newest."
 }
@@ -8269,7 +9564,14 @@ HIST_JOB_FILE="${TMPDIR:-/tmp}/gLiveView.$$.history"
 RELOAD_JOB_FILE="${TMPDIR:-/tmp}/gLiveView.$$.reload"
 RELOAD_JOB_PID=''
 MITHRIL_JOB_FILE="${TMPDIR:-/tmp}/gLiveView.$$.mithril"
+POOLS_JOB_FILE="${TMPDIR:-/tmp}/gLiveView.$$.pools"
+BLK_JOB_FILE="${TMPDIR:-/tmp}/gLiveView.$$.blocks"
+L100_JOB_FILE="${TMPDIR:-/tmp}/gLiveView.$$.last100"
+DETAIL_JOB_FILE="${TMPDIR:-/tmp}/gLiveView.$$.detail"
+# The tickers and groups of the pools, from Koios once a day.
+GLV_POOLS_FILE="${PARENT}/gLiveView.sh.pools"
 glv_peers_geo_load
+glv_pools_load "${GLV_POOLS_FILE}" || true
 
 # ── terminal ─────────────────────────────────────────────────────────────────
 STTY_SAVED=''
@@ -8322,6 +9624,7 @@ glv_title_update() {
 }
 
 glv_cleanup() {
+  local job pid file
   glv_peers_cleanup
   [[ -z "${PARAMS_JOB_PID:-}" ]] || kill "${PARAMS_JOB_PID}" 2>/dev/null || true
   rm -f -- "${PARAMS_JOB_FILE:-/nonexistent}" "${PARAMS_JOB_FILE:-/nonexistent}.part"
@@ -8333,6 +9636,11 @@ glv_cleanup() {
   rm -f -- "${MITHRIL_JOB_FILE:-/nonexistent}" "${MITHRIL_JOB_FILE:-/nonexistent}.part"
   rm -f -- "${POOL_JOB_FILE:-/nonexistent}" "${POOL_JOB_FILE:-/nonexistent}.part" "${POOL_JOB_FILE:-/nonexistent}.head" \
     "${HIST_JOB_FILE:-/nonexistent}" "${HIST_JOB_FILE:-/nonexistent}.part" "${HIST_JOB_FILE:-/nonexistent}.head"
+  for job in POOLS BLK L100 DETAIL; do
+    pid="${job}_JOB_PID"; file="${job}_JOB_FILE"
+    [[ -z "${!pid:-}" ]] || kill "${!pid}" 2>/dev/null || true
+    rm -f -- "${!file:-/nonexistent}" "${!file:-/nonexistent}.part"
+  done
   [[ "${GLV_TITLE_PUSHED}" == N ]] || printf '\e[23;0t'
   printf '\e[?25h\e[?1049l'
   [[ -z "${STTY_SAVED}" ]] || stty "${STTY_SAVED}" 2>/dev/null
@@ -8493,10 +9801,10 @@ glv_key() {
     $'\e[6~'|' ') glv_focus_scroll "${step}" page ;;
     $'\e[H'|g)
       glv_focus_key
-      if [[ "${GLV_FOCUS_KEY}" == history ]]; then HIST_SCROLL=0; else PAGE_SCROLL=0; LOG_SHIFT=0; fi ;;
+      if [[ "${GLV_FOCUS_KEY}" == history ]]; then HIST_SCROLL=0; else PAGE_SCROLL=0; LOG_SHIFT=0; CHAIN_SEL=''; fi ;;
     G|$'\e[F')
       glv_focus_key
-      [[ "${GLV_FOCUS_KEY}" == history ]] || return 1
+      [[ "${GLV_FOCUS_KEY}" == history || "${GLV_FOCUS_KEY}" == recent ]] || return 1
       glv_focus_scroll 1000000 ;;
     /) glv_command_palette ;;
     r) ui_invalidate; printf '\e[2J' ;;
