@@ -172,6 +172,12 @@ Updating dbsync can have different tasks depending on the versions involved. We 
   stop db-sync and move the existing ledger-state directory to a timestamped
   backup before starting the new version. Remove that backup only after the
   migration or resync is validated.
+- From 13.9.0.0, the first start repairs data that earlier releases wrote
+  incorrectly: it strips the quotes 13.8.0.0 added to pool relay IPs, restores
+  the block `proto_minor` values that were truncated, and finishes an
+  interrupted `consumed_tx_out` migration. The `proto_minor` repair re-reads the
+  affected blocks from the node, so keep the node running and expect that start
+  to take a while; it runs once per network.
 - Test that `dbsync.sh` starts up fine manually as described above. If it does, stop it and go ahead with startup of systemd service (i.e. `sudo systemctl start cnode-dbsync`)
 
 ### Validation

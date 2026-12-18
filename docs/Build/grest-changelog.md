@@ -37,7 +37,7 @@ Release candidate for the Dijkstra era. It adds direct deposit and BLS key data,
 
 ## [1.4.3] - For all networks.
 
-Patch release over v1.4.2. It fixes the `*_txs` block lookup and the `address_outputs` boundary, adds `valid_contract` to the CBOR endpoints, and includes the fixes and performance work that do not depend on Dijkstra.
+Patch release over v1.4.2. It fixes the `*_txs` block lookup and the `address_outputs` boundary, adds `valid_contract` to the CBOR endpoints, and includes the fixes and performance work that do not depend on Dijkstra. It requires cardano-db-sync 13.9.0.0.
 
 ## New endpoints added:
 - None
@@ -48,6 +48,7 @@ Patch release over v1.4.2. It fixes the `*_txs` block lookup and the `address_ou
 - Output - `/param_updates` - Add the Conway protocol parameters
 - Output - `/genesis` - Add `conwaygenesis`
 - Output - `/plutus_script_list` - Include Plutus V3 and later scripts
+- Output - `/blocks`, `/block_info`, `/epoch_block_protocols` - `proto_minor` is the full header value, including the CIP-0203 software tag, instead of db-sync's truncated 16-bit value (e.g. mainnet epoch 673: `-16319` becomes `16449`)
 - Output - `/tx_cbor`, `/block_tx_cbor`, `/block_tx_info` - Add `valid_contract` [#414]
 - Output - `/address_outputs` - `_after_block_height` is inclusive; the block lookup uses `block_no` [#430] [#432]
 
@@ -61,6 +62,8 @@ Patch release over v1.4.2. It fixes the `*_txs` block lookup and the `address_ou
 - Fix the block lookup in `account_txs`, `address_txs`, `credential_txs` and `address_outputs`, and optimise `asset_txs` [#430]
 - Add indexes for `tx_out`, voting procedures, DRep/committee registrations, redeemers and `delegation_vote`, and drop `idx_tx_out_address_id` [#430]
 - Optimise the pool info, totals, address info, pool delegators and governance queries, and turn JIT off for `authenticator`
+- Build epoch info cache updates from `epoch_finalized` and `epoch_current` instead of the `epoch` view
+- Resolve `era` from `protocol_major` alone in `/tip`, `/era_summaries`, `/block_info`, `/epoch_info`, `/epoch_params` and `/epoch_block_protocols`, and widen `proto_minor` to 64-bit in the block endpoints
 - Read the CIP-88 pool key registration from the verified bytes in `pool_calidus_keys`
 - Fix the pool history and pool info caches, including the pool retirement trigger
 - Fix account balances and the Plutus V3 script listing [#426]
