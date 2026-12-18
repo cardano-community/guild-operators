@@ -6,7 +6,8 @@
 # or a replay is; with its socket up it waits for the next block, and with
 # that block it is ready. Each change is an event, and the node's
 # notice says what to do. It also notices files changed after the start
-# (config.json, the consensus mode, the topology and the peer snapshot), a
+# (config.json, the consensus mode, the topology and the peer snapshot, and on
+# Amaru and Dingo the files their adapters name), a
 # Genesis node that stays in PreSyncing, and a missing node socket.
 set -euo pipefail
 
@@ -68,8 +69,8 @@ glv_load "${GLIVEVIEW}" ui_colour_256 ui_colour ui_theme ui_put ui_gap ui_putw u
   glv_notices_node glv_mithril_enabled glv_notices_mithril glv_launch_text glv_fmt_span glv_kes_colour glv_opcert_text glv_pool_vital \
   glv_binary_state glv_binary_pin glv_event_colour glv_process_start glv_data_service glv_data_last_error \
   glv_launch_summary glv_launch_reset glv_launch_phase glv_launch_progress glv_launch_chunk glv_launch_line \
-  glv_launch_read glv_launch_event glv_launch_events glv_data_launch glv_launch_shown glv_launch_has_tip glv_data_stage glv_data_stage_events \
-  glv_data_running_config glv_data_metrics_owner glv_reload_job_start glv_reload_job_poll glv_status glv_slots glv_panel_epoch glv_panel_epoch_start glv_panel_epoch_down \
+  glv_launch_join glv_launch_read glv_launch_event glv_launch_events glv_data_launch glv_launch_shown glv_launch_has_tip glv_data_stage glv_data_stage_events \
+  glv_data_running_config glv_files_since_start glv_data_metrics_owner glv_reload_job_start glv_reload_job_poll glv_status glv_slots glv_panel_epoch glv_panel_epoch_start glv_panel_epoch_down \
   glv_launch_wait glv_launch_tip_age glv_data_reference_slot glv_data_watch
 eval "$(grep -E '^(UI_RESET|UI_BOLD|UI_L|UI_LW|GLV_ROWS_MAX|GLV_EVENTS_MAX|GLV_NOTICE_NEEDS_NODE|GLV_NOTICE_QUIET)=' "${GLIVEVIEW}")"
 printf -v UI_SPACES '%500s' ''
@@ -369,6 +370,62 @@ assert_eq "${colour}" "${C_OK}" "ready is good news"
 glv_event_colour colour startup
 assert_eq "${colour}" "${C_MUTED}" "a phase is plain information"
 
+# The first read of a start takes the first 100 lines of its log and the last
+# 300. A young start has fewer lines than that, so both reads return the same
+# lines: each counts once, and each phase is one event.
+fresh_state
+SYSTEMCTL_SHOW=$'LoadState=loaded\nActiveState=active\nSubState=running\nResult=success'
+D_PID=4343
+JOURNAL=('Node configuration: NodeConfiguration {ncConsensusMode = GenesisMode}'
+  '{"at":"2026-12-17T15:51:10.36Z","ns":"ChainDB.OpenEvent.StartedOpeningDB","data":{"kind":"StartedOpeningDB"},"sev":"Info"}'
+  '{"at":"2026-12-17T15:51:10.36Z","ns":"ChainDB.OpenEvent.StartedOpeningImmutableDB","data":{"kind":"StartedOpeningImmutableDB"},"sev":"Info"}'
+  '{"at":"2026-12-17T15:51:11.10Z","ns":"ChainDB.OpenEvent.OpenedImmutableDB","data":{"kind":"OpenedImmutableDB"},"sev":"Info"}'
+  '{"at":"2026-12-17T15:51:11.67Z","ns":"ChainDB.OpenEvent.StartedOpeningLgrDB","data":{"kind":"StartedOpeningLgrDB"},"sev":"Info"}')
+collect
+assert_eq "${D_START_SEEN}" 5 "each line of a young start is read once"
+assert_eq "$(event 0)" "startup|opening the ledger" "the phase the start is in"
+assert_eq "$(event 1)" "startup|opening the database" "the phase before it, once"
+assert_eq "$(event 2)" "consensus|Genesis mode" "the consensus mode"
+assert_eq "$(event 3)" "starting|cardano-node, process 4343" "the new process"
+
+# filler_lines <from> <to>: log lines that say nothing about the start.
+filler_lines() {
+  local line
+  for (( line = $1; line <= $2; line++ )); do
+    JOURNAL+=("{\"at\":\"2026-12-17T15:51:12.${line}Z\",\"ns\":\"Resources\",\"data\":{\"kind\":\"ResourceStats\"},\"sev\":\"Info\"}")
+  done
+}
+
+# 350 lines: the two reads share lines 50 to 99, with both phases in them.
+fresh_state
+D_PID=4344
+JOURNAL=('Node configuration: NodeConfiguration {ncConsensusMode = PraosMode}')
+filler_lines 1 59
+JOURNAL+=('{"at":"2026-12-17T15:51:13Z","ns":"ChainDB.OpenEvent.StartedOpeningDB","data":{"kind":"StartedOpeningDB"},"sev":"Info"}')
+filler_lines 61 79
+JOURNAL+=('{"at":"2026-12-17T15:51:14Z","ns":"ChainDB.OpenEvent.StartedOpeningLgrDB","data":{"kind":"StartedOpeningLgrDB"},"sev":"Info"}')
+filler_lines 81 348
+JOURNAL+=('{"at":"2026-12-17T15:51:15Z","ns":"ChainDB.LedgerEvent.Replay.ReplayStart.ReplayFromSnapshot","data":{"kind":"ReplayFromSnapshot"},"sev":"Info"}')
+collect
+assert_eq "${D_START_SEEN}" 350 "the lines both reads return count once"
+assert_eq "$(event 0)" "startup|replaying the ledger from a snapshot" "the phase in the last lines"
+assert_eq "$(event 1)" "startup|opening the ledger" "a phase in the shared lines, once"
+assert_eq "$(event 2)" "startup|opening the database" "the phase before it, once"
+assert_eq "$(event 3)" "consensus|Praos mode" "the consensus mode from the first line"
+
+# 500 lines: the reads share none, and the 100 lines between them are not read.
+fresh_state
+D_PID=4345
+JOURNAL=('Node configuration: NodeConfiguration {ncConsensusMode = PraosMode}'
+  '{"at":"2026-12-17T15:51:13Z","ns":"ChainDB.OpenEvent.StartedOpeningDB","data":{"kind":"StartedOpeningDB"},"sev":"Info"}')
+filler_lines 2 498
+JOURNAL+=('{"at":"2026-12-17T15:51:14Z","ns":"ChainDB.OpenEvent.StartedOpeningLgrDB","data":{"kind":"StartedOpeningLgrDB"},"sev":"Info"}')
+collect
+assert_eq "${D_START_SEEN}" 400 "the first 100 lines and the last 300"
+assert_eq "$(event 0)" "startup|opening the ledger" "the phase in the last lines"
+assert_eq "$(event 1)" "startup|opening the database" "the phase in the first lines"
+assert_eq "$(event 2)" "consensus|Praos mode" "the consensus mode"
+
 # A node that reports a tip when gLiveView first sees it is ready at once.
 fresh_state
 D_PID=77; D_OK=Y
@@ -533,6 +590,50 @@ FAKE_START=1300; D_PID=4343
 collect
 glv_data_running_config
 assert_eq "${D_RECONF_FILES}${D_TOPO_FILES}" "" "nothing changed since the new start"
+
+# Amaru and Dingo: the files their adapters say are read only at the start.
+capabilities="${NODE_CAPABILITIES}"
+mkdir -p "${NODE_HOME}/scripts"
+printf 'AMARU_PEER="192.0.2.1:3001"\n' > "${NODE_HOME}/scripts/amaru.env"
+printf 'network: preprod\n' > "${NODE_HOME}/files/dingo.yaml"
+printf 'CARDANO_NETWORK="preprod"\n' > "${NODE_HOME}/scripts/dingo.env"
+for implementation in amaru dingo; do
+  set_mtime 900 "${NODE_HOME}/scripts/amaru.env" "${NODE_HOME}/files/dingo.yaml" "${NODE_HOME}/scripts/dingo.env"
+  eval "$(sed -n '/^node_adapter_start_files() {$/,/^}$/p' "${REPO_ROOT}/scripts/${implementation}-helper-scripts/${implementation}.adapter")"
+  declare -F node_adapter_start_files >/dev/null || fail "the ${implementation} adapter names no files read at the start"
+  node_adapter_defaults() { :; }
+  fresh_state
+  NODE_CAPABILITIES="process metrics"; NODE_SERVICE="${implementation}"
+  D_IMPL="${implementation^}"; D_PID=4242; D_OK=Y; FAKE_START=1000
+  METRIC=([slotnum]=1); slotnum=5; NODE_CONFIG=''
+  files="amaru.env"
+  if [[ "${implementation}" == dingo ]]; then NODE_CONFIG="${NODE_HOME}/files/dingo.yaml"; files="dingo.yaml dingo.env"; fi
+  collect
+  glv_data_running_config
+  assert_eq "${D_RECONF_FILES}" "" "${implementation}: files older than the start"
+  set_mtime 1002 "${NODE_HOME}/scripts/${implementation}.env"
+  glv_data_running_config
+  assert_eq "${D_RECONF_FILES}" "" "${implementation}: a file written while the process came up was read by it"
+  set_mtime 1100 "${NODE_HOME}/scripts/${implementation}.env" "${NODE_HOME}/files/dingo.yaml"
+  glv_data_running_config
+  glv_notices_check
+  assert_eq "${N_LEVEL[reconfig]:-}|${N_TITLE[reconfig]:-}" "warning|Restart for new config" "${implementation}: changed after the start"
+  assert_has "${N_TEXT[reconfig]}" "${files// / and } changed at " "${implementation}: the text names the files"
+  assert_has "${N_TEXT[reconfig]}" "reads it only when it starts: restart it with: sudo systemctl restart ${implementation}" "${implementation}: what to do"
+  assert_eq "${D_TOPO_FILES}${N_LEVEL[topology]:-}" "" "${implementation}: no topology notice"
+  FAKE_START=1200; D_PID=4343
+  collect
+  glv_data_running_config
+  glv_notices_check
+  assert_eq "${D_RECONF_FILES}${N_LEVEL[reconfig]:-}" "" "${implementation}: the restart clears it"
+  unset -f node_adapter_start_files node_adapter_defaults
+done
+# An adapter from an earlier release names none.
+set_mtime 1300 "${NODE_HOME}/scripts/dingo.env"
+glv_data_running_config
+assert_eq "${D_RECONF_FILES}" "" "no files without the adapter's list"
+NODE_CAPABILITIES="${capabilities}"; NODE_SERVICE=preprod
+NODE_CONFIG="${NODE_HOME}/files/config.json"
 else
   printf 'gliveview-lifecycle: files changed after the start skipped, no GNU stat\n'
 fi

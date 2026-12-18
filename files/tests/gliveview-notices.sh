@@ -3,7 +3,8 @@
 # gLiveView's notices: what raises and clears them, the pending configuration
 # a guild-deploy.sh refresh records in the manifest, acknowledgements kept
 # beside the script, the Attention lines and the Notices count in the side
-# rail, the pulse of a new error, the terminal title, and the Notices page.
+# rail, the pulse of a new error, the terminal title, and the Notices page;
+# and a node that lost its peers: no outgoing connection, or no new blocks.
 set -euo pipefail
 
 if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4) )); then
@@ -61,9 +62,11 @@ glv_load "${GLIVEVIEW}" ui_colour_256 ui_colour ui_theme ui_put ui_gap ui_putw u
   glv_notices_load glv_data_pending glv_notices_check glv_notices_node glv_mithril_enabled glv_notices_mithril \
   glv_launch_text glv_fmt_span \
   glv_notice_colour glv_pulse_now glv_event_colour \
+  glv_data_feed glv_gap_colour glv_status glv_slots \
   glv_attention glv_kes_colour glv_opcert_text glv_pool_vital glv_binary_state glv_binary_pin \
-  glv_main_begin glv_main_room glv_main_add glv_page_window glv_view_notices glv_key_notices
-eval "$(grep -E '^(GLV_RAIL_W|GLV_SLIM_W|VIEW_KEYS|VIEW_NAMES|GLV_VERSION|UI_RESET|UI_BOLD|UI_REVERSE|UI_L|UI_LW|GLV_TITLE_SHOWN|GLV_TITLE_PUSHED|GLV_ROWS_MAX|GLV_EVENTS_MAX|GLV_NOTICE_NEEDS_NODE|GLV_NOTICE_QUIET|PAGE_LISTS)=' "${GLIVEVIEW}")"
+  glv_main_begin glv_main_room glv_main_add glv_page_window glv_view_notices glv_key_notices \
+  glv_row_split glv_row_event glv_fork_text glv_pool_label glv_pool_own
+eval "$(grep -E '^(GLV_RAIL_W|GLV_SLIM_W|VIEW_KEYS|VIEW_NAMES|GLV_VERSION|UI_RESET|UI_BOLD|UI_REVERSE|UI_L|UI_LW|GLV_TITLE_SHOWN|GLV_TITLE_PUSHED|GLV_ROWS_MAX|GLV_EVENTS_MAX|GLV_NOTICE_NEEDS_NODE|GLV_NOTICE_QUIET|GLV_FEED_SECONDS|GLV_FEED_BLOCKS|PAGE_LISTS)=' "${GLIVEVIEW}")"
 printf -v UI_SPACES '%500s' ''
 UI_DASHES="${UI_SPACES// /─}"
 UI_DOUBLE="${UI_SPACES// /═}"
@@ -254,6 +257,158 @@ glv_notices_check
 assert_eq "${N_LEVEL[release]:-}|${N_TITLE[release]:-}" "info|cardano-node 11.2.1 is pinned" "a pin the binary does not meet is info"
 [[ "${N_TEXT[release]}" == *"guild-deploy.sh -s d"* ]] || fail "the pin notice says how to install"
 
+# ── no outgoing peers ────────────────────────────────────────────────────────
+fresh_state
+METRIC=([conn_outgoing]=1 [conn_incoming]=1)
+conn_outgoing=0; conn_incoming=0; D_UPTIME=299
+glv_notices_check
+assert_eq "${N_LEVEL[peers]:-}" "" "the first five minutes without outgoing peers are normal"
+D_UPTIME=300
+glv_notices_check
+assert_eq "${N_LEVEL[peers]:-}|${N_TITLE[peers]:-}" "error|No outgoing peers" "no connection at all"
+[[ "${N_TEXT[peers]}" == *"Check its topology"* ]] || fail "cardano-node finds its peers in the topology: ${N_TEXT[peers]}"
+# Amaru fetches blocks over a connection a peer opened, too.
+NODE_IMPLEMENTATION=amaru; D_IMPL=Amaru
+conn_incoming=2
+glv_notices_check
+assert_eq "${N_LEVEL[peers]:-}" "" "incoming peers, and blocks arrive"
+D_FEED_SLOW=Y
+glv_notices_check
+assert_eq "${N_LEVEL[peers]:-}" error "incoming peers, but no blocks arrive"
+[[ "${N_TEXT[peers]}" == *"AMARU_PEER in scripts/amaru.env"* ]] || fail "Amaru finds its peers in amaru.env: ${N_TEXT[peers]}"
+# Peers that are dropped and dialled again every few seconds: one event, not
+# one for each time the count is seen above zero.
+events_before=${#D_EVENTS[@]}
+for ((i = 0; i < 41; i++)); do
+  D_COLLECTED_AT=$((D_COLLECTED_AT + 5)); conn_outgoing=$((i % 3 == 0 ? 0 : 1))
+  glv_notices_check
+done
+assert_eq "${N_LEVEL[peers]:-}|${#D_EVENTS[@]}" "error|${events_before}" "connections that do not last"
+[[ "${N_TEXT[peers]}" == "Amaru has no outgoing connection that lasts,"* ]] || fail "what it says of them: ${N_TEXT[peers]}"
+conn_outgoing=0; glv_notices_check
+conn_outgoing=1; D_COLLECTED_AT=$((D_COLLECTED_AT + 59)); glv_notices_check
+assert_eq "${N_LEVEL[peers]:-}" error "not a minute yet"
+D_COLLECTED_AT=$((D_COLLECTED_AT + 1)); glv_notices_check
+assert_eq "${N_LEVEL[peers]:-}" "" "a minute with an outgoing peer clears it"
+# An Amaru release without those gauges: only the number of sessions is known.
+D_FEED_SLOW=''
+METRIC=([conn_total]=1); conn_total=0
+glv_notices_check
+[[ "${N_TEXT[peers]:-}" == "Amaru has no connection to any peer,"* ]] || fail "no session at all: ${N_TEXT[peers]:-no notice}"
+conn_total=1
+glv_notices_check
+assert_eq "${N_LEVEL[peers]:-}" "" "a session of unknown direction is no reason for the notice"
+unset NODE_IMPLEMENTATION
+
+# ── a node that does not follow the chain ────────────────────────────────────
+# step <seconds> <blocks> <gap>: a collection that long after the last one,
+# with that many new blocks and that tip gap.
+step() {
+  D_COLLECTED_AT=$((D_COLLECTED_AT + $1)); D_NOW="${D_COLLECTED_AT}"
+  blocknum=$((blocknum + $2)); D_TIP_GAP="$3"
+  glv_data_feed
+  glv_notices_check
+}
+follow_state() {
+  fresh_state
+  D_IMPL=Amaru; D_PID=77; D_STAGE=ready; NODE_SERVICE=amaru; SLOT_LENGTH=1; D_BLOCK_EVERY=20
+  METRIC=([blocknum]=1); blocknum=5000; D_DISK=50
+}
+# In sync: three blocks within five minutes, whatever a quiet spell does.
+follow_state
+for ((i = 0; i < 20; i++)); do step 40 2 15; done
+step 200 0 190
+assert_eq "${N_LEVEL[stall]:-}${D_FEED_SLOW}" "" "a node that gets blocks"
+# The peers go away: no block any more. Amber is no reason yet, red is.
+step 100 0 290; step 200 0 590
+assert_eq "${D_FEED_SLOW}|${N_LEVEL[stall]:-}" "Y|" "no blocks for minutes, the gap still amber"
+step 11 0 601
+assert_eq "${N_LEVEL[stall]:-}|${N_TITLE[stall]:-}" "error|Not following chain" "the gap turned red"
+[[ "${N_TEXT[stall]}" == "Fewer than 3 blocks joined the node's chain in 5 minutes, while the network makes one every 20 s on average, so Amaru does not follow it. Its tip is 10 min old. Check "*"journalctl -u amaru -n 100" ]] ||
+  fail "what a stalled relay reads: ${N_TEXT[stall]}"
+assert_eq "$(event 0)" "error|Not following chain" "the notice is an event"
+glv_status text colour
+assert_eq "${text}|${colour}" "601 slots behind|${C_DANGER}" "the status line of a stalled node"
+(( ${#N_TITLE[stall]} <= 22 )) || fail "the title does not fit the rail"
+# The same node after a restart can be stuck on its fork: what only Amaru does.
+NODE_IMPLEMENTATION=amaru glv_notices_check
+[[ "${N_TEXT[stall]}" == *"journalctl -u amaru -n 100. If that shows chainsync.intersect_not_found for every peer, "*"a restart does not help"*"run scripts/amaru.sh bootstrap." ]] ||
+  fail "what an Amaru stuck on its fork reads: ${N_TEXT[stall]}"
+# A producer without peers forges now and then. Its own block closes the gap,
+# but the node is as alone as before: the notice stays, with no event.
+events_before=${#D_EVENTS[@]}
+D_ROLE=Core
+step 3600 1 0
+assert_eq "${N_LEVEL[stall]:-}" error "a block of its own does not end it"
+[[ "${N_TEXT[stall]}" != *"Its tip is"* && "${N_TEXT[stall]}" == *"extend a chain only this node has, and are lost."* ]] ||
+  fail "what a stalled producer reads: ${N_TEXT[stall]}"
+glv_status text colour
+assert_eq "${text}|${colour}" "Not following|${C_DANGER}" "a small gap is not in sync while the node is alone"
+glv_gap_colour colour
+assert_eq "${colour}" C_DANGER "nor is the gap green"
+for ((i = 0; i < 100; i++)); do step 60 0 $((60 + i * 60)); done
+step 60 1 0; step 60 0 60; step 240 1 0
+assert_eq "${N_LEVEL[stall]:-}|${#D_EVENTS[@]}" "error|${events_before}" "nor do a few of them, hours apart"
+# A read that fails says nothing, and the notice waits for the next one.
+D_OK=N; D_FAILS=1
+step 5 0 5
+assert_eq "${N_LEVEL[stall]:-}" error "the notice stays over a failed read"
+D_OK=Y; D_FAILS=0
+# The peers are back: the node catches up, still far behind at first.
+step 5 400 9000
+assert_eq "${N_LEVEL[stall]:-}" "" "a node that catches up follows the chain"
+assert_eq "$(event 0)" "cleared|Not following chain" "the end is an event"
+for ((i = 9; i >= 1; i--)); do step 60 400 $((i * 900)); done
+assert_eq "${N_LEVEL[stall]:-}" "" "catching up is no stall, however wide the gap"
+
+# gLiveView started on a node that has been alone for days: five minutes tell.
+follow_state
+step 0 0 700000; step 299 0 700299
+assert_eq "${N_LEVEL[stall]:-}" "" "not known yet"
+step 1 0 700300
+assert_eq "${N_LEVEL[stall]:-}" error "five minutes without blocks"
+# The restart that follows: the new process starts over, and replays first.
+D_PID=78; D_STAGE=starting
+step 5 0 700305
+assert_eq "${N_LEVEL[stall]:-}${D_FEED_SLOW}" "" "a starting node is not stalled"
+for ((i = 0; i < 10; i++)); do step 60 0 700400; done
+assert_eq "${N_LEVEL[stall]:-}" "" "nor is one that replays its ledger for long"
+D_STAGE=ready
+step 5 0 700500; step 200 0 700700
+assert_eq "${N_LEVEL[stall]:-}" "" "the five minutes count from when it is ready"
+step 100 0 700800
+assert_eq "${N_LEVEL[stall]:-}" error "ready, and no blocks"
+# Dingo names its sync phase, such as a Mithril restore.
+METRIC+=([sync_phase]=1); sync_phase="Mithril download"
+step 5 0 700805
+assert_eq "${N_LEVEL[stall]:-}" "" "a sync phase is not a stall"
+for ((i = 0; i < 10; i++)); do step 60 0 701000; done
+assert_eq "${N_LEVEL[stall]:-}" "" "however long it takes"
+# Genesis pre-syncing has its own notice; a node that drops back to it after it
+# lost its peers keeps this one.
+follow_state
+D_GSM=0; D_GSM_SINCE="${D_COLLECTED_AT}"
+step 0 0 900; step 200 0 1100; step 100 0 1200
+assert_eq "${N_LEVEL[stall]:-}|${N_LEVEL[genesis]:-}" "|warning" "Genesis pre-syncing"
+D_GSM=2
+step 5 0 1205
+D_GSM=0
+step 5 0 1210
+assert_eq "${N_LEVEL[stall]:-}" error "pre-syncing again after the chain was lost"
+# gLiveView started on it days later finds it in that state.
+follow_state
+D_GSM=0; D_GSM_SINCE="${D_COLLECTED_AT}"; D_UPTIME=777600
+step 0 0 777000; step 200 0 777200; step 100 0 777300
+assert_eq "${N_LEVEL[stall]:-}" error "pre-syncing on a node that started days ago"
+# A switch to another chain takes blocks away before it adds them, and reads
+# that stopped for a while, as on a suspended host, start the count again.
+follow_state
+step 0 0 5; step 60 -2 60; step 60 3 5; step 200 0 200
+assert_eq "${D_FEED_SLOW}" "" "a fork switch that added three blocks"
+step 4000 0 4200
+assert_eq "${D_FEED_SLOW}${N_LEVEL[stall]:-}" "" "a break in the reads is not a stall"
+NODE_SERVICE=cnode
+
 # ── the side rail ────────────────────────────────────────────────────────────
 rm -f -- "${GLV_NOTICE_STATE_FILE}"
 fresh_state
@@ -340,6 +495,7 @@ page="$(printf '%s\n' "${MAIN[@]}" | glv_strip)"
 assert_eq "${VIEW_KEYS[8]}${VIEW_NAMES[8]}" '!Notices' "the Notices page is page 8, key !"
 assert_eq "${PAGE_LISTS[8]}" eventlist "the event list takes the focus on Tab"
 grep -q '^    notices) glv_help_notices ;;$' "${GLIVEVIEW}" || fail "the Notices panel has no help"
+grep -q 'not following the chain: its tip is over 600 slots behind' "${GLIVEVIEW}" || fail "the help does not explain Not following chain"
 grep -q '^    eventlist) glv_help_events ;;$' "${GLIVEVIEW}" || fail "the event list has no help"
 
 printf 'gliveview-notices: ok\n'

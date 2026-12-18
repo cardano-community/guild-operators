@@ -532,6 +532,22 @@ amaruLoadBestChain() {
   [[ -n ${CHAIN_TIP_HEIGHT} ]]
 }
 
+# Whether the best chain grows the way the network's does. A node that lost its
+# peers goes on forging, and each block of its own is the new tip of its chain,
+# so for the next 300 slots nodeInSync finds it in sync. Its chain then has
+# that one block where the network makes about 15, so it takes three. Uses
+# slotnum and amaruLoadBestChain; sets sync_state when it returns 1.
+amaruChainFollowed() {
+  local height count=0
+  for (( height = CHAIN_TIP_HEIGHT; count < 3 && height >= CHAIN_LOW_HEIGHT; height-- )); do
+    (( ${CHAIN_SLOT[${height}]:-0} > slotnum - 300 )) || break
+    count=$(( count + 1 ))
+  done
+  (( count < 3 )) || return 0
+  sync_state="Node is cut off from the network, its chain has only ${count} block(s) in the last 300 slots; check its peers"
+  return 1
+}
+
 # Height of one stored block and whether it is on the best chain.
 # Sets BLOCK_HEIGHT and BLOCK_BEST (Y or N), returns 1 when it is not stored.
 amaruBlockState() {
@@ -794,6 +810,23 @@ amaruSetStatus() {
     "UPDATE blocklog SET status = '$1', block = ${block}, hash = '${hash}' WHERE slot = ${block_slot};"
 }
 
+# One led slot of a node that is cut off from the network. Its own chain says
+# nothing about the network's, so the slot stays as it is, and is decided once
+# the node follows the chain again. Only what the journal says about our block
+# is kept, because the journal may be rotated by then.
+amaruKeepForged() {
+  local -A stored=() early=()
+  [[ ${block_status} == leader ]] && (( block_slot <= slotnum )) || return 0
+  blocklogLoadDetail stored "${block_slot}"
+  [[ -z ${stored[hash]:-} ]] || return 0
+  amaruForgeRecord "${block_slot}"
+  [[ ${forge_kind} == forged ]] || return 0
+  early=([slot]="${block_slot}" [source]=amaru [reason]=isolated [hash]="${forge_hash}" [parent]="${forge_parent}"
+    [block]="${CHAIN_HEIGHT[${forge_hash}]:-}" [forge_ms]="${forge_ms}")
+  blocklogSaveDetail early || return 0
+  echo "ISOLATED: Leader for slot '${block_slot}' and block forged, but the node is cut off from the network; decided once it follows the chain again"
+}
+
 # Decide one leader slot. Uses block_epoch, block_slot, block_status, the
 # node tip (slotnum) and the best chain from amaruLoadBestChain.
 amaruValidateSlot() {
@@ -853,6 +886,9 @@ amaruValidateSlot() {
 
   if (( block_slot + CONFIRM_SLOT_CNT >= slotnum )); then # passed, too recent to decide
     [[ ${forge_kind} == forged ]] || return 0
+    # Forged while the node was cut off: its chain has since given way to the
+    # network's, and the block with it.
+    [[ ${stored[reason]:-} != isolated || ${our_best} == Y ]] || return 0
     if [[ ${block_status} == leader ]]; then
       echo "ADOPTED: Leader for slot '${block_slot}' and block forged, waiting for confirmation"
       amaruSetStatus adopted "${our_height}" "${our_hash}"
@@ -931,6 +967,12 @@ amaruValidateSlot() {
     fi
   fi
 
+  # Koios has the block too by now. When it answers without it, our chain and
+  # the network's differ, or Koios is behind: the block waits for a later run.
+  if [[ ${our_best} == Y ]] && line=$(amaruKoiosBlocks "${our_hash}") && [[ -z ${line} ]]; then
+    return 0
+  fi
+
   if [[ ${our_best} == Y ]]; then
     echo "CONFIRMED: Leader for slot '${block_slot}' and our block is on the chain at height ${our_height}"
     winner=''
@@ -948,9 +990,15 @@ amaruValidateSlot() {
     fi
   fi
   blocklogClassifyLost "${taken}" "${our_parent}" "${canon_parent}" "${parent_on_chain}"
-  case ${BLOCKLOG_STATUS} in
-    stolen) echo "STOLEN: Leader for slot '${block_slot}' but another pool's block for the same slot won :(" ;;
-    heightbattle) echo "HEIGHT BATTLE: Leader for slot '${block_slot}' but another pool's block on the same parent won height ${our_height} :(" ;;
+  # Forged while the node was cut off: that is why it lost, not a battle.
+  if [[ ${stored[reason]:-} == isolated && ${taken} != Y ]]; then
+    BLOCKLOG_STATUS=ghosted
+    BLOCKLOG_REASON=isolated
+  fi
+  case ${BLOCKLOG_STATUS}:${BLOCKLOG_REASON} in
+    stolen:*) echo "STOLEN: Leader for slot '${block_slot}' but another pool's block for the same slot won :(" ;;
+    *:isolated) echo "GHOSTED: Leader for slot '${block_slot}' and block forged but it is not on the chain, the node was cut off from the network" ;;
+    heightbattle:*) echo "HEIGHT BATTLE: Leader for slot '${block_slot}' but another pool's block on the same parent won height ${our_height} :(" ;;
     *) echo "GHOSTED: Leader for slot '${block_slot}' and block forged but it is not on the chain${BLOCKLOG_REASON:+, it was built on a block that lost a fork}" ;;
   esac
   amaruSetStatus "${BLOCKLOG_STATUS}" "${our_height}" "${our_hash}"
@@ -999,7 +1047,9 @@ amaruValidateInit() {
   createBlocklogDB
 }
 
-# $1 = SQL condition on blocklog
+# $1 = SQL condition on blocklog, $2 = reset to validate decided slots again
+# Returns 1 when the best chain can't be read, 2 when the node is cut off from
+# the network: then nothing is decided.
 amaruValidateRows() {
   local block_epoch block_slot block_status epoch_blocks
   epoch_blocks=$(sqlite3 -cmd ".timeout 10000" "${BLOCKLOG_DB}" "SELECT epoch, slot, status FROM blocklog WHERE $1 ORDER BY slot;" 2>/dev/null)
@@ -1008,15 +1058,22 @@ amaruValidateRows() {
     echo "WARN: could not read the best chain from ${LEADERLOG_AMARU_DB_CHAIN}"
     return 1
   fi
+  if ! amaruChainFollowed; then
+    while IFS='|' read -r block_epoch block_slot block_status; do
+      [[ ! ${block_slot} =~ ^[0-9]+$ ]] || amaruKeepForged
+    done <<< "${epoch_blocks}"
+    return 2
+  fi
   while IFS='|' read -r block_epoch block_slot block_status; do
     [[ ${block_slot} =~ ^[0-9]+$ ]] || continue
     [[ ${2:-} != reset || ${block_status} == invalid ]] || block_status=leader # re-validate everything except invalid
     amaruValidateSlot
   done <<< "${epoch_blocks}"
+  return 0
 }
 
 amaruValidate() {
-  local prev_epoch selection
+  local prev_epoch selection open_epochs=Y status
   echo "~ Amaru Block Validation started ~"
   amaruValidateInit || exit 1
   if [[ -n ${subarg} ]]; then
@@ -1026,19 +1083,31 @@ amaruValidate() {
     fi
     selection="1"
     [[ ${subarg} == all ]] || selection="epoch = ${subarg}"
-    amaruValidateRows "${selection}" reset || exit 1
+    amaruValidateRows "${selection}" reset
+    status=$?
+    [[ ${status} -ne 2 ]] || echo "ERROR: ${sync_state}" >&2
+    [[ ${status} -eq 0 ]] || exit 1
     return 0
   fi
   while true; do
     sleep ${SLEEP_RATE}
     if ! nodeInSync; then
+      open_epochs=Y
       echo "${sync_state}, checking again in ${SLEEP_RATE}s"
       continue
     fi
     # Check the previous epoch as well at the start of an epoch.
     prev_epoch=${curr_epoch}
     [[ ${slot_in_epoch} -ge $(( CONFIRM_SLOT_CNT * 6 )) ]] || prev_epoch=$(( curr_epoch - 1 ))
-    amaruValidateRows "epoch BETWEEN ${prev_epoch} AND ${curr_epoch} AND status IN ('leader','adopted','unknown') AND slot <= ${slotnum}" || true
+    selection="(epoch BETWEEN ${prev_epoch} AND ${curr_epoch} AND status IN ('leader','adopted','unknown'))"
+    # At the start, and after the node was away from the tip or cut off, older
+    # epochs can still have slots that nothing has decided.
+    [[ ${open_epochs} == N ]] || selection="(${selection} OR status IN ('leader','adopted'))"
+    amaruValidateRows "${selection} AND slot <= ${slotnum}"
+    case $? in
+      0) open_epochs=N ;;
+      2) open_epochs=Y; echo "${sync_state}, checking again in ${SLEEP_RATE}s" ;;
+    esac
   done
 }
 

@@ -231,7 +231,7 @@ assert_eq "$(detail "vrf,winner_vrf" 1050)" "$(printf '9%.0s' {1..128})|$(printf
 #############################################################################
 
 load_functions "${REPO_ROOT}/scripts/amaru-helper-scripts/amaru-leaderlog.sh" \
-  amaruField amaruLoadBestChain amaruBlockState amaruKoiosBlocks amaruForgeEvent amaruForgeRecord \
+  amaruField amaruLoadBestChain amaruChainFollowed amaruKeepForged amaruValidate amaruBlockState amaruKoiosBlocks amaruForgeEvent amaruForgeRecord \
   amaruKoiosWhy amaruOurPool amaruOwnBlockInSlot amaruArrivals amaruChainAt amaruChainAround amaruSaveDetail amaruSetStatus amaruValidateSlot amaruValidateRows
 
 pool_of() { printf 'pool1%049dq%s' 0 "$1"; }   # a well-formed bech32 pool id per letter
@@ -247,19 +247,22 @@ done
 a_hash[203]="$(hash_of b 203)"; a_pool[203]="${OUR_POOL}"
 # Ours too, with nothing in the journal about it (rotated away).
 a_hash[214]="$(hash_of b 214)"; a_pool[214]="${OUR_POOL}"
+a_top=240 # the height of the best chain's tip
 # chain_line <slot> <hash> <height> <yes|no>
 chain_line() { printf '%s.%s(%s) height=%s block=yes valid=valid best-chain=%s\n' "$1" "$2" "$3" "$3" "$4"; }
 amaruChain() {
   local height
   case "$1" in
     best-chain)
-      printf 'Anchor:           %s\nBest tip (stored): %s.%s(240)\nBest chain length: 41\n' "${a_hash[200]}" "${a_slot[240]}" "${a_hash[240]}" ;;
+      printf 'Anchor:           %s\nBest tip (stored): %s.%s(%s)\nBest chain length: 41\n' "${a_hash[200]}" "${a_slot[${a_top}]}" "${a_hash[${a_top}]}" "${a_top}" ;;
     ancestors)
       case "$2" in
-        "${a_hash[240]}") for (( height = 240; height >= 200; height-- )); do chain_line "${a_slot[${height}]}" "${a_hash[${height}]}" "${height}" yes; done ;;
+        "${a_hash[${a_top}]}") for (( height = a_top; height >= 200; height-- )); do chain_line "${a_slot[${height}]}" "${a_hash[${height}]}" "${height}" yes; done ;;
         "$(hash_of b 206)") chain_line 2060 "$2" 206 no; chain_line "${a_slot[205]}" "${a_hash[205]}" 205 yes ;;
         "$(hash_of b 209)") chain_line 2080 "$2" 209 no; chain_line 2078 "$(hash_of d 208)" 208 no ;;
         "$(hash_of b 212)") chain_line 2120 "$2" 212 no; chain_line "${a_slot[211]}" "${a_hash[211]}" 211 yes ;;
+        "$(hash_of b 241)") chain_line 3000 "$2" 241 no; chain_line "${a_slot[240]}" "${a_hash[240]}" 240 yes ;;
+        "$(hash_of b 242)") chain_line 3400 "$2" 242 no; chain_line 3000 "$(hash_of b 241)" 241 no ;;
         *) return 1 ;;
       esac ;;
   esac
@@ -399,6 +402,104 @@ assert_eq "$(status_of 1950)|$(status_of 2140)|$(sqlite3 "${BLOCKLOG_DB}" 'SELEC
   "confirmed|confirmed|${a_hash[214]}|" "amaru, Koios back: our blocks"
 assert_eq "$(status_of 2160)|$(detail "reason,winner_pool" 2160)" "stolen|slot_battle|${a_pool[216]}" "amaru, Koios back: another pool's block"
 assert_eq "$(status_of 1970)|$(detail "reason" 1970)" "ghosted|" "amaru, Koios back: our block is not on the chain"
+
+# A node that lost its peers after height 240 goes on forging alone: our blocks
+# every 400 slots, each the new tip of its own chain, so it looks in sync for
+# 300 slots after each. Nothing is adopted or confirmed, even with 15 blocks of
+# our own on top, and what the journal says is kept.
+for (( height = 241; height <= 260; height++ )); do
+  a_slot[${height}]=$(( 3000 + (height - 241) * 400 ))
+  a_hash[${height}]="$(hash_of b "${height}")"
+  amaru_line "${a_slot[${height}]}" 2 INFO "amaru::consensus: forge.forged slot=${a_slot[${height}]} header_hash=\"${a_hash[${height}]}\" parent=\"${a_hash[$(( height - 1 ))]}\""
+done > "${JOURNAL}"
+new_blocklog amaru-isolated
+for slot in 2030 2175 3000 3400 3500; do add_leader_slot "${slot}"; done
+add_leader_slot 2140 adopted
+for a_top in 241 242; do
+  slotnum=$(( ${a_slot[${a_top}]} + 60 ))
+  sync_state=''
+  amaru_output="$(amaruValidateRows "${service} AND slot <= ${slotnum}" 2>&1)"
+  assert_eq "$?" "2" "amaru cut off: the run says so at height ${a_top}"
+  assert_eq "$(status_of "${a_slot[${a_top}]}")|$(detail "reason,hash,parent,block,forge_ms" "${a_slot[${a_top}]}")" \
+    "leader|isolated|${a_hash[${a_top}]}|${a_hash[$(( a_top - 1 ))]}|${a_top}|2" "amaru cut off: our block at height ${a_top} is kept, not adopted"
+  assert_eq "${amaru_output}" "ISOLATED: Leader for slot '${a_slot[${a_top}]}' and block forged, but the node is cut off from the network; decided once it follows the chain again" \
+    "amaru cut off: said once for the block at height ${a_top}"
+done
+amaruValidateRows "${service} AND slot <= ${slotnum}" >/dev/null
+[[ "${sync_state}" == "Node is cut off from the network, its chain has only 1 block(s) in the last 300 slots; check its peers" ]] ||
+  fail "amaru cut off: why: ${sync_state}"
+a_top=260; slotnum=$(( ${a_slot[260]} + 60 ))
+amaruValidateRows "${service}" >/dev/null 2>&1
+amaruValidateRows "1" reset >/dev/null 2>&1
+assert_eq "$(status_of 3000)|$(status_of 3400)|$(status_of 2030)|$(status_of 2140)|$(status_of 2175)" "leader|leader|leader|adopted|leader" \
+  "amaru cut off: nothing is decided, not even with our own blocks on top"
+
+# The peers are back soon after the second block: the network's chain from
+# height 241 on replaces ours. A fresh block of ours that lost is not adopted.
+for (( height = 241; height <= 320; height++ )); do
+  a_slot[${height}]=$(( 2411 + (height - 241) * 15 ))
+  a_hash[${height}]="$(hash_of a "${height}")"
+done
+: > "${JOURNAL}"
+a_top=310; slotnum=$(( ${a_slot[310]} + 10 )) # 3456
+amaruValidateRows "${service} AND slot <= ${slotnum}" >/dev/null 2>&1
+assert_eq "$?|$(status_of 3400)" "0|leader" "amaru back: a block that lost with the fork is not adopted first"
+assert_eq "$(status_of 2175)|$(status_of 3000)|$(detail "reason,forge_ms,winner_slot" 3000)" "missed|ghosted|isolated|2|2411" \
+  "amaru back: the slots are decided, from what was kept"
+a_top=320; slotnum=$(( ${a_slot[320]} + 10 )) # 3606
+amaru_output="$(amaruValidateRows "${service} AND slot <= ${slotnum}" 2>&1)"
+assert_eq "$(status_of 3400)|$(detail "reason" 3400)" "ghosted|isolated" "amaru back: the second block, on a block of the fork"
+[[ "${amaru_output}" == *"GHOSTED: Leader for slot '3400' and block forged but it is not on the chain, the node was cut off from the network"* ]] ||
+  fail "amaru back: no message for the lost block: ${amaru_output}"
+amaruValidateRows "1" reset >/dev/null 2>&1
+assert_eq "$(status_of 3000)|$(detail "reason" 3000)" "ghosted|isolated" "amaru back: re-validation keeps the reason"
+a_top=240; slotnum=2500
+
+# Koios decides with the chain database: a block it answers without is not
+# confirmed, and waits for a run when it has it.
+new_blocklog amaru-koios-without
+for slot in 2030 2140; do add_leader_slot "${slot}" adopted; done
+koios_blocks="${KOIOS_BLOCKS}"
+KOIOS_BLOCKS="$(jq -c --arg hash "${a_hash[203]}" 'map(select(.hash != $hash))' <<< "${KOIOS_BLOCKS}")"
+sqlite3 "${BLOCKLOG_DB}" "INSERT INTO blockdetail (slot, source, hash, parent) VALUES (2030, 'amaru', '${a_hash[203]}', '${a_hash[202]}');"
+amaruValidateRows "${service}" >/dev/null 2>&1
+assert_eq "$(status_of 2030)|$(status_of 2140)" "adopted|confirmed" "amaru: not confirmed while Koios does not have the block"
+KOIOS_BLOCKS="${koios_blocks}"
+amaruValidateRows "${service}" >/dev/null 2>&1
+assert_eq "$(status_of 2030)" "confirmed" "amaru: confirmed once Koios has the block"
+
+# The service looks at every epoch when it starts, and again after the node was
+# away from the tip or cut off; otherwise only at the current epoch, and at the
+# one before it when the epoch is young.
+rounds=0
+sleep() { rounds=$(( rounds + 1 )); (( rounds <= 7 )) || exit 0; }
+round_log="${TEST_ROOT}/rounds"
+amaru_output="$(
+  amaruValidateInit() { :; }
+  nodeInSync() {
+    sync_state="away"
+    curr_epoch=330; slot_in_epoch=200000; slotnum=141200000
+    (( rounds != 3 ))
+  }
+  amaruValidateRows() {
+    printf '%s %s\n' "${rounds}" "$1" >> "${round_log}"
+    (( rounds != 5 )) || { sync_state="cut off"; return 2; }
+    (( rounds != 1 )) || return 1
+  }
+  subarg=''; SLEEP_RATE=1; CONFIRM_SLOT_CNT=600
+  amaruValidate
+)"
+unset -f sleep
+current="(epoch BETWEEN 330 AND 330 AND status IN ('leader','adopted','unknown'))"
+every="(${current} OR status IN ('leader','adopted'))"
+assert_eq "$(< "${round_log}")" "1 ${every} AND slot <= 141200000
+2 ${every} AND slot <= 141200000
+4 ${every} AND slot <= 141200000
+5 ${current} AND slot <= 141200000
+6 ${every} AND slot <= 141200000
+7 ${current} AND slot <= 141200000" "amaru service: which slots each round looks at"
+[[ "${amaru_output}" == *"away, checking again in 1s"*"cut off, checking again in 1s"* ]] || fail "amaru service: what it says: ${amaru_output}"
+load_functions "${REPO_ROOT}/scripts/amaru-helper-scripts/amaru-leaderlog.sh" amaruValidateRows
 
 # Forge events in the text log, the JSON log and Amaru's trace list form.
 for line in 'INFO amaru::consensus: forge.forged slot=5 header_hash="abc"|forged' \

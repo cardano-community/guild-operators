@@ -46,6 +46,8 @@ jobs:
       run: bash files/tests/gliveview-peer-analysis.sh
     - name: Test gLiveView pool data
       run: bash files/tests/gliveview-pool.sh
+    - name: Test gLiveView block list
+      run: bash files/tests/gliveview-blocks.sh
     - name: Test gLiveView Mithril signer
       run: bash files/tests/gliveview-mithril.sh
     - name: Test Dingo metrics adapter

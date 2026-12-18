@@ -78,7 +78,7 @@ eval "$(sed -n "/^MITHRIL_JOB_PID=''$/,/^declare -gA MITHRIL_M=/p" "${GLIVEVIEW}
 assert_eq "${MITHRIL_STATE}" off "the Mithril section's state could not be loaded"
 assert_eq "${MITHRIL_POLL}" 30 "the signer's metrics are read every 30 s"
 [[ "${GLV_NOTICE_NEEDS_NODE}" == *" mithril-reg "* ]] || fail "the registration notice stays while the node is away"
-[[ "${GLV_VERSION}" == v2.1.* ]] || fail "gLiveView with the Mithril panel is 2.1: ${GLV_VERSION}"
+[[ "${GLV_VERSION}" == v2.[1-9]* ]] || fail "gLiveView has the Mithril panel since 2.1: ${GLV_VERSION}"
 
 printf -v UI_SPACES '%500s' ''
 UI_DASHES="${UI_SPACES// /─}"

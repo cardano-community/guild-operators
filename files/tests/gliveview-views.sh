@@ -334,6 +334,12 @@ if command -v sqlite3 >/dev/null 2>&1; then
   assert_eq "${text}" "" "a slot without details has no note"
   glv_block_note text 500 unknown
   assert_eq "${text}" "not decided: Koios could not tell, checked again" "unknown note"
+  sqlite3 "${db}" "UPDATE blockdetail SET reason='isolated', forge_ms=2 WHERE slot=500;"
+  glv_data_blocklog
+  glv_block_note text 500 leader
+  assert_eq "${text}" "node was cut off from the network · forged in 0.00 s" "note of a block that waits for the node's peers"
+  glv_block_note text 500 ghosted
+  assert_eq "${text}" "node was cut off from the network · forged in 0.00 s" "note of a block lost without peers"
   cells=()
   glv_production_cells cells results
   printf '%s\n' "${cells[@]}" | grep -qx 'Height battle|1|C_DANGER' || fail "height battles are counted: ${cells[*]}"

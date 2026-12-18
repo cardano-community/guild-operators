@@ -83,6 +83,14 @@ node_adapter_defaults() {
   fi
 }
 
+# The files Amaru reads only when it starts, one per line: amaru.sh sources
+# amaru.env, peers included, and there is no reload. gLiveView asks for a
+# restart when one of them is newer than the process.
+node_adapter_start_files() {
+  node_adapter_defaults
+  printf '%s\n' "${NODE_HOME}/scripts/amaru.env"
+}
+
 node_adapter_init() {
   node_adapter_defaults
   case "${1:-full}" in
@@ -422,8 +430,11 @@ amaru_adapter_update_block_delay() {
 }
 
 # Releases before 10.11.20261105 export no connection-manager gauges, so count
-# the established TCP sessions owned by the node process. Outbound sessions
-# reuse the listen port, so direction cannot be told apart; loopback telemetry
+# the established TCP sessions owned by the node process. That leaves out
+# attempts that get no answer (SYN-SENT), so 0 means no peer at all. Above 0,
+# the direction cannot be told apart, not even for the addresses in
+# AMARU_PEER: both ends dial from their listen port, so a session a peer opened
+# to us has the same two addresses as one we opened to it. Loopback telemetry
 # is excluded.
 amaru_adapter_tcp_peers() {
   local pid="${1:-}"

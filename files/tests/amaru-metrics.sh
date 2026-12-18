@@ -53,6 +53,9 @@ node_has metrics || fail "Amaru adapter does not advertise metrics"
 node_has prometheus_bridge || fail "Amaru adapter does not advertise its Prometheus bridge"
 node_has forge || fail "Amaru adapter does not advertise block production"
 
+assert_eq "$(node_adapter_start_files)" "${NODE_HOME}/scripts/amaru.env" \
+  "files Amaru reads only at the start"
+
 configured_network=""
 common_configure_known_network() {
   configured_network="${NODE_NETWORK}"
