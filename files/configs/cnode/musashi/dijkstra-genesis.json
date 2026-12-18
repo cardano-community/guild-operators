@@ -1,18 +1,18 @@
 {
   "leiosAnnouncementPeriodLength": 1000,
   "leiosCommitteeSize": 900,
-  "leiosDiffusionPeriodLength": 7000,
+  "leiosDiffusionPeriodLength": 6000,
   "leiosQuorumStakeThreshold": 0.75,
-  "leiosVotePeriodLength": 4000,
+  "leiosVotePeriodLength": 3000,
   "maxEndorserBlockExecutionUnits": {
-    "memory": 720000000,
-    "steps": 200000000000
+    "memory": 5400000000,
+    "steps": 1500000000000
   },
-  "maxEndorserBlockReferencesSize": 40000,
-  "maxEndorserBlockTxsSize": 260000,
+  "maxEndorserBlockReferencesSize": 400000,
+  "maxEndorserBlockTxsSize": 2600000,
   "maxPledgeLeverage": null,
   "maxRefScriptSizePerBlock": 1048576,
-  "maxRefScriptSizePerEndorserBlock": 4000000,
+  "maxRefScriptSizePerEndorserBlock": 30000000,
   "maxRefScriptSizePerTx": 204800,
   "minPoolMargin": 0.015,
   "perasBootstrapRound": null,
