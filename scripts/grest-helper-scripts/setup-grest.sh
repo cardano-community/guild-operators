@@ -78,11 +78,14 @@ SGVERSION=v1.5.0rc
           2) printf "ERROR: Failed to update the common runtime bundle\n"; exit 1 ;;
         esac
 
-        checkUpdate setup-grest.sh "${BUNDLE_UPDATED}" N N grest-helper-scripts
-        case $? in
-          1) echo; $0 "$@"; exit 0 ;; # re-launch script with same args
-          2) exit 1 ;;
-        esac
+        # no setup-grest.sh update while a deployment holds the lock (3)
+        if [[ ${common_update_status} -ne 3 ]]; then
+          checkUpdate setup-grest.sh "${BUNDLE_UPDATED}" N N grest-helper-scripts
+          case $? in
+            1) echo; $0 "$@"; exit 0 ;; # re-launch script with same args
+            2) exit 1 ;;
+          esac
+        fi
       fi
     fi
 

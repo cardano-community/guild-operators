@@ -207,11 +207,14 @@ if [[ ${UPDATE_CHECK} = Y && ${SKIP_UPDATE} != Y ]]; then
     2) glv_die "Failed to update the common runtime bundle" ;;
   esac
 
-  checkUpdate "${PARENT}/gLiveView.sh" "${BUNDLE_UPDATED}" N N "common-helper-scripts" N
-  case $? in
-    1) BUNDLE_UPDATED=Y ;;
-    2) glv_die "Failed to update gLiveView.sh" ;;
-  esac
+  # no gLiveView.sh update while a deployment holds the lock (3)
+  if [[ ${common_update_status} -ne 3 ]]; then
+    checkUpdate "${PARENT}/gLiveView.sh" "${BUNDLE_UPDATED}" N N "common-helper-scripts" N
+    case $? in
+      1) BUNDLE_UPDATED=Y ;;
+      2) glv_die "Failed to update gLiveView.sh" ;;
+    esac
+  fi
 
   if [[ "${BUNDLE_UPDATED}" == "Y" ]]; then
     exec "$0" -u "${GLIVE_ARG_COPY[@]}"

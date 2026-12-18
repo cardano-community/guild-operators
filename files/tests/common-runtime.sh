@@ -1254,7 +1254,10 @@ EOF
   fi
   PATH="${fake_bin}:${PATH#*:}"
   export PATH
-  assert_eq "${status}" "2" "bundle lock refusal status"
+  # A lock that stays busy skips the check (3); files/tests/runtime-update-lock.sh
+  # covers the waiting.
+  assert_eq "${status}" "3" "bundle lock refusal status"
+  assert_eq "$(cat "${curl_counter}")" "0" "bundle lock refusal downloads"
   after="$(bundle_snapshot)"
   assert_eq "${after}" "${before}" \
     "bundle lock refusal changed installed members"
