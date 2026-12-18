@@ -127,7 +127,9 @@ cntools_send_prompt_recipient() {
     }
     directory="${CNTOOLS_WALLET_PATHS[selected]}"
     cntools_wallet_prepare_selected_material "${directory}" || {
-      cntools_ui_render_status warn "The recipient's public artifacts could not be prepared safely. Check the log."; return 2;
+      local summary=""
+      cntools_wallet_material_summary_into summary "Recipient wallet ${directory##*/}"
+      cntools_ui_render_status warn "${summary}"; return 2;
     }
     cntools_wallet_address_primary_into "${directory}" address label note || {
       cntools_ui_render_status warn "This wallet has no usable receiving address."; return 2;

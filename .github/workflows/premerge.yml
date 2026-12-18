@@ -82,6 +82,10 @@ jobs:
       run: bash files/tests/cntools-wallet-pool-links.sh
     - name: Test CNTools pool Calidus status
       run: bash files/tests/cntools-pool-calidus-status.sh
+    - name: Test CNTools wallet error messages
+      run: bash files/tests/cntools-wallet-errors.sh
+    - name: Test CNTools table layout
+      run: bash files/tests/cntools-table-layout.sh
     - name: Test CNTools amount precision and token decimals
       run: bash files/tests/cntools-amount-precision.sh
     - name: Test CNTools IPFS gateways and metadata download fallback
