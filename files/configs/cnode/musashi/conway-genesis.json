@@ -1,9 +1,9 @@
 {
   "committee": {
     "members": {
-      "keyHash-21c0c48654312224293490b698db19726ffdd26802ae11018ba4a49b": 293,
-      "keyHash-c8ad2efdde0c1e2895c1bfa854a115ecacf853486e63495696e2e7bc": 293,
-      "keyHash-ffd2e7c70062c071eac91469facf1736e522633da4507a6b8f3dded8": 293
+      "keyHash-1c8bd7c75af8766513d4cd5928e2a0f1b0554c4695780ba2aac8f760": 293,
+      "keyHash-7617c4da00b8889ec1206f7bfd726915cba21b6f13d5dfc36967f549": 293,
+      "keyHash-e587d1f03f36db17e2e7adc7088a63631e21dd4239c143cdc94555e6": 293
     },
     "threshold": {
       "denominator": 3,
@@ -14,10 +14,10 @@
   "committeeMinSize": 3,
   "constitution": {
     "anchor": {
-      "dataHash": "2a61e2f4b63442978140c77a70daab3961b22b12b63b13949a390c097214d1c5",
-      "url": "ipfs://bafkreiazhhawe7sjwuthcfgl3mmv2swec7sukvclu3oli7qdyz4uhhuvmy"
+      "dataHash": "40af0e9af3ab5fc5f10fa36bf4b15a627de186347efa0f420c8c4f96a4062fdd",
+      "url": "ipfs://bafkreigl5aesgduqv4zmx6cl6tmo6bi3d4e322bbzoacy6esldx4n4szmi"
     },
-    "script": "fa24fb305126805cf2164c161d852a0e7330cf988f1fe558cf7d4a64"
+    "script": "e623a8691d4dbff81fac6c1c231d0482f1f20a9e6afe4d021b104977"
   },
   "dRepActivity": 20,
   "dRepDeposit": 500000000,
