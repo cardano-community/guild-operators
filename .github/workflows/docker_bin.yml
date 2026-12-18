@@ -34,6 +34,13 @@ on:
           - dijkstra
           - musashi
   push:
+    # The Network pins workflow tests its candidate branches with a real node and
+    # deletes them when that test ends, often before an image build could finish.
+    branches-ignore:
+      - 'bot/pins-*-candidate'
+    # With branches-ignore alone, a tag push would no longer build an image.
+    tags:
+      - '**'
     paths:
       - 'scripts/common-helper-scripts/**'
       - 'scripts/cnode-helper-scripts/**'

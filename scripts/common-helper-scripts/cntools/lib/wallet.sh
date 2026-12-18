@@ -78,7 +78,7 @@ cntools_wallet_safe_regular_file() {
   local size=""
 
   [[ -n "${file}" && "${maximum_bytes}" =~ ^[1-9][0-9]*$ &&
-     -f "${file}" && ! -L "${file}" ]] || return 1
+     -f "${file}" && ! -L "${file}" && -r "${file}" ]] || return 1
   size="$(wc -c < "${file}" 2>/dev/null || true)"
   size="${size//[[:space:]]/}"
   [[ "${size}" =~ ^[0-9]+$ && ${size} -le ${maximum_bytes} ]]
@@ -86,6 +86,95 @@ cntools_wallet_safe_regular_file() {
 
 cntools_wallet_file_present() {
   cntools_wallet_safe_regular_file "${1:-}/${2:-}" 65536
+}
+
+# The account CNTools runs as, for messages about file access.
+cntools_wallet_user_name() {
+  id -un 2>/dev/null || printf 'uid %s' "${EUID}"
+}
+
+# "owner NAME, mode NNN" of a path, as far as it can be read.
+cntools_wallet_path_access_into() {
+  local _cntools_access_name="${1:-}" _cntools_access_path="${2:-}"
+  local _cntools_access_uid='' _cntools_access_mode='' _cntools_access_owner=''
+  [[ "${_cntools_access_name}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 2
+  local -n _cntools_access_ref="${_cntools_access_name}"
+  _cntools_access_ref=''
+  if declare -F cntools_filesystem_uid_into >/dev/null 2>&1 &&
+     cntools_filesystem_uid_into _cntools_access_uid "${_cntools_access_path}"; then
+    _cntools_access_owner="$(id -nu "${_cntools_access_uid}" 2>/dev/null)" ||
+      _cntools_access_owner="uid ${_cntools_access_uid}"
+    _cntools_access_ref="owner ${_cntools_access_owner}"
+  fi
+  if declare -F cntools_filesystem_mode_into >/dev/null 2>&1 &&
+     cntools_filesystem_mode_into _cntools_access_mode "${_cntools_access_path}"; then
+    _cntools_access_ref+="${_cntools_access_ref:+, }mode ${_cntools_access_mode}"
+  fi
+}
+
+# Why a wallet file cannot be used, in words for the screen and the log
+# ("payment.addr" followed by this). Empty for a readable regular file within
+# the size limit; what the file holds is checked by its own validator.
+cntools_wallet_file_problem_into() {
+  local _cntools_problem_name="${1:-}" _cntools_problem_file="${2:-}"
+  local _cntools_problem_maximum="${3:-65536}" _cntools_problem_size='' _cntools_problem_access=''
+  [[ "${_cntools_problem_name}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 2
+  local -n _cntools_problem_ref="${_cntools_problem_name}"
+  _cntools_problem_ref=''
+  if [[ -L "${_cntools_problem_file}" ]]; then
+    _cntools_problem_ref='is a symbolic link; CNTools uses only regular files in a wallet folder'
+  elif [[ ! -e "${_cntools_problem_file}" ]]; then
+    _cntools_problem_ref='is missing'
+  elif [[ ! -f "${_cntools_problem_file}" ]]; then
+    _cntools_problem_ref='is not a regular file'
+  elif [[ ! -r "${_cntools_problem_file}" ]]; then
+    cntools_wallet_path_access_into _cntools_problem_access "${_cntools_problem_file}"
+    _cntools_problem_ref="cannot be read by $(cntools_wallet_user_name)${_cntools_problem_access:+ (${_cntools_problem_access})}"
+  else
+    _cntools_problem_size="$(wc -c < "${_cntools_problem_file}" 2>/dev/null || true)"
+    _cntools_problem_size="${_cntools_problem_size//[[:space:]]/}"
+    if [[ ! "${_cntools_problem_size}" =~ ^[0-9]+$ ]]; then
+      _cntools_problem_ref='could not be read'
+    elif (( _cntools_problem_size > _cntools_problem_maximum )); then
+      _cntools_problem_ref="is ${_cntools_problem_size} bytes, more than the ${_cntools_problem_maximum} bytes such a file can have"
+    fi
+  fi
+}
+
+# Why cntools_wallet_directory_safe refuses a wallet folder, in words.
+cntools_wallet_directory_problem_into() {
+  local _cntools_folder_name="${1:-}" _cntools_folder="${2:-}" _cntools_folder_root="${CNTOOLS_WALLET_DIR:-}"
+  local _cntools_folder_access='' _cntools_folder_physical='' _cntools_folder_physical_root=''
+  [[ "${_cntools_folder_name}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 2
+  local -n _cntools_folder_ref="${_cntools_folder_name}"
+  _cntools_folder_ref=''
+  if [[ -z "${_cntools_folder_root}" || "${_cntools_folder_root}" != /* ]]; then
+    _cntools_folder_ref="the wallet root folder is not set to an absolute path (${_cntools_folder_root:-unset})"
+  elif [[ -L "${_cntools_folder_root}" || ! -d "${_cntools_folder_root}" ]]; then
+    _cntools_folder_ref="the wallet root folder ${_cntools_folder_root} is missing or a symbolic link"
+  elif [[ ! -r "${_cntools_folder_root}" || ! -x "${_cntools_folder_root}" ]]; then
+    cntools_wallet_path_access_into _cntools_folder_access "${_cntools_folder_root}"
+    _cntools_folder_ref="the wallet root folder ${_cntools_folder_root} cannot be opened by $(cntools_wallet_user_name)${_cntools_folder_access:+ (${_cntools_folder_access})}"
+  elif ! cntools_wallet_path_components_safe "${_cntools_folder_root}"; then
+    _cntools_folder_ref="a folder in the path ${_cntools_folder_root} is a symbolic link"
+  elif [[ -L "${_cntools_folder}" ]]; then
+    _cntools_folder_ref="the wallet folder ${_cntools_folder} is a symbolic link"
+  elif [[ ! -d "${_cntools_folder}" ]]; then
+    _cntools_folder_ref="the wallet folder ${_cntools_folder} no longer exists"
+  elif [[ ! -r "${_cntools_folder}" || ! -x "${_cntools_folder}" ]]; then
+    cntools_wallet_path_access_into _cntools_folder_access "${_cntools_folder}"
+    _cntools_folder_ref="the wallet folder ${_cntools_folder} cannot be opened by $(cntools_wallet_user_name)${_cntools_folder_access:+ (${_cntools_folder_access})}"
+  elif ! cntools_wallet_path_components_safe "${_cntools_folder}"; then
+    _cntools_folder_ref="a folder in the path ${_cntools_folder} is a symbolic link"
+  else
+    _cntools_folder_physical_root="$(cd -- "${_cntools_folder_root}" 2>/dev/null && pwd -P)" || true
+    _cntools_folder_physical="$(cd -- "${_cntools_folder}" 2>/dev/null && pwd -P)" || true
+    if [[ "${_cntools_folder_physical%/*}" != "${_cntools_folder_physical_root}" ]]; then
+      _cntools_folder_ref="the wallet folder ${_cntools_folder} is not directly inside ${_cntools_folder_root}"
+    else
+      _cntools_folder_ref="the wallet folder ${_cntools_folder} failed the safety check"
+    fi
+  fi
 }
 
 cntools_wallet_derivation_path_valid() {
@@ -305,6 +394,151 @@ cntools_wallet_bech32_valid() {
     reward) (( address_type == 14 || address_type == 15 )) || return 1 ;;
     *) return 2 ;;
   esac
+}
+
+# What an address header type is, in words.
+cntools_wallet_address_type_words() {
+  case "${1:-}" in
+    0|1|2|3) printf 'a base address' ;;
+    4|5) printf 'a pointer address' ;;
+    6|7) printf 'an enterprise (payment only) address' ;;
+    14|15) printf 'a stake address' ;;
+    *) printf 'an address of unknown type %s' "${1:-?}" ;;
+  esac
+}
+
+# Why a cached address file does not hold the address its name says, in words
+# ("base.addr" followed by this). Empty when cntools_wallet_address_validate
+# would accept it.
+cntools_wallet_address_problem_into() {
+  local _cntools_addr_name="${1:-}" _cntools_addr_file="${2:-}" _cntools_addr_kind="${3:-}"
+  local _cntools_addr_value='' _cntools_addr_nul='' _cntools_addr_format='' _cntools_addr_content=''
+  local -a _cntools_addr_lines=()
+  [[ "${_cntools_addr_name}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 2
+  local -n _cntools_addr_ref="${_cntools_addr_name}"
+  _cntools_addr_ref=''
+  cntools_wallet_file_problem_into _cntools_addr_ref "${_cntools_addr_file}" 256
+  [[ -z "${_cntools_addr_ref}" ]] || return 0
+  if IFS= read -r -d '' _cntools_addr_nul < "${_cntools_addr_file}"; then
+    _cntools_addr_ref='contains binary data, not an address'; return 0
+  fi
+  mapfile -t _cntools_addr_lines < "${_cntools_addr_file}" || { _cntools_addr_ref='could not be read'; return 0; }
+  if (( ${#_cntools_addr_lines[@]} == 0 )) ||
+     [[ ${#_cntools_addr_lines[@]} -eq 1 && -z "${_cntools_addr_lines[0]//[[:space:]]/}" ]]; then
+    _cntools_addr_ref='is empty'; return 0
+  fi
+  if (( ${#_cntools_addr_lines[@]} > 1 )); then
+    _cntools_addr_ref="has ${#_cntools_addr_lines[@]} lines; it must hold one address on one line"; return 0
+  fi
+  _cntools_addr_value="${_cntools_addr_lines[0]}"
+  # What an editor or a copy adds around an address. cat shows none of the
+  # hidden ones, so each is named; what is left is then checked as usual.
+  cntools_wallet_address_format_problem_into _cntools_addr_format _cntools_addr_value
+  if [[ -n "${_cntools_addr_format}" ]]; then
+    _cntools_addr_ref="has ${_cntools_addr_format}"
+    [[ -n "${_cntools_addr_value}" ]] || return 0
+    cntools_wallet_address_value_problem_into _cntools_addr_content "${_cntools_addr_value}" "${_cntools_addr_kind}"
+    [[ -z "${_cntools_addr_content}" ]] || _cntools_addr_ref+=", and it ${_cntools_addr_content}"
+    return 0
+  fi
+  cntools_wallet_address_value_problem_into _cntools_addr_content "${_cntools_addr_value}" "${_cntools_addr_kind}"
+  _cntools_addr_ref="${_cntools_addr_content}"
+}
+
+# Names what lies around or inside an address line and leaves the address
+# itself in the value, or an empty value when hidden characters remain inside.
+cntools_wallet_address_format_problem_into() {
+  local _cntools_afp_name="${1:-}" _cntools_afp_value_name="${2:-}" _cntools_afp_trimmed=''
+  local -a _cntools_afp_found=()
+  [[ "${_cntools_afp_name}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ && "${_cntools_afp_value_name}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 2
+  local -n _cntools_afp_ref="${_cntools_afp_name}" _cntools_afp_value="${_cntools_afp_value_name}"
+  _cntools_afp_ref=''
+  if [[ "${_cntools_afp_value}" == $'\xEF\xBB\xBF'* ]]; then
+    _cntools_afp_found+=('a hidden byte-order mark before the address')
+    _cntools_afp_value="${_cntools_afp_value#$'\xEF\xBB\xBF'}"
+  fi
+  if [[ "${_cntools_afp_value}" == *$'\r' ]]; then
+    _cntools_afp_found+=('a Windows line end (carriage return)')
+    _cntools_afp_value="${_cntools_afp_value%$'\r'}"
+  fi
+  _cntools_afp_trimmed="${_cntools_afp_value#"${_cntools_afp_value%%[![:space:]]*}"}"
+  _cntools_afp_trimmed="${_cntools_afp_trimmed%"${_cntools_afp_trimmed##*[![:space:]]}"}"
+  if [[ "${_cntools_afp_trimmed}" != "${_cntools_afp_value}" ]]; then
+    _cntools_afp_found+=('spaces around the address')
+    _cntools_afp_value="${_cntools_afp_trimmed}"
+  fi
+  if [[ "${_cntools_afp_value}" =~ ^\"(.*)\"$ || "${_cntools_afp_value}" =~ ^\'(.*)\'$ ]]; then
+    _cntools_afp_found+=('quotes around the address')
+    _cntools_afp_value="${BASH_REMATCH[1]}"
+  fi
+  if [[ "${_cntools_afp_value}" == *[[:space:]]* ]]; then
+    _cntools_afp_found+=('spaces inside the address')
+    _cntools_afp_value=''
+  elif [[ "${_cntools_afp_value}" == *[![:ascii:]]* || "${_cntools_afp_value}" == *[[:cntrl:]]* ]]; then
+    _cntools_afp_found+=('hidden or non-ASCII characters in the address')
+    _cntools_afp_value=''
+  fi
+  case "${#_cntools_afp_found[@]}" in
+    0) ;;
+    1) _cntools_afp_ref="${_cntools_afp_found[0]}" ;;
+    *)
+      printf -v _cntools_afp_ref '%s, ' "${_cntools_afp_found[@]:0:${#_cntools_afp_found[@]}-1}"
+      _cntools_afp_ref="${_cntools_afp_ref%, } and ${_cntools_afp_found[-1]}"
+      ;;
+  esac
+}
+
+# What is wrong with one address of a wallet's KIND; empty when it is right.
+cntools_wallet_address_value_problem_into() {
+  local _cntools_avp_name="${1:-}" _cntools_avp_value="${2:-}" _cntools_avp_kind="${3:-}"
+  local _cntools_avp_expected='' _cntools_avp_prefix='' _cntools_avp_payload=''
+  local _cntools_avp_other='' _cntools_avp_header=0 _cntools_avp_type=0 _cntools_avp_network=0
+  local _cntools_avp_wanted=''
+  [[ "${_cntools_avp_name}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 2
+  local -n _cntools_avp_ref="${_cntools_avp_name}"
+  _cntools_avp_ref=''
+  _cntools_avp_expected="$(cntools_wallet_address_hrp "${_cntools_avp_kind}")" || {
+    _cntools_avp_ref="cannot be checked: addresses are not known for network ${CNTOOLS_NETWORK:-unset}"; return 0;
+  }
+  case "${_cntools_avp_kind}" in
+    base) _cntools_avp_wanted='a base address' ;;
+    payment) _cntools_avp_wanted='an enterprise (payment only) address' ;;
+    reward) _cntools_avp_wanted='a stake address' ;;
+  esac
+  # A Bech32 prefix runs up to the last "1" of the text.
+  _cntools_avp_prefix="${_cntools_avp_value%1*}"
+  if [[ "${_cntools_avp_value}" != *1* ]]; then
+    _cntools_avp_ref='does not hold a Bech32 address'; return 0
+  elif [[ "${_cntools_avp_prefix}" != "${_cntools_avp_expected}" ]]; then
+    case "${_cntools_avp_prefix}" in addr|stake) _cntools_avp_other=mainnet ;; addr_test|stake_test) _cntools_avp_other=testnet ;; esac
+    if [[ -n "${_cntools_avp_other}" && "${_cntools_avp_prefix%_test}" == "${_cntools_avp_expected%_test}" ]]; then
+      _cntools_avp_ref="holds a ${_cntools_avp_other} address (${_cntools_avp_prefix}1…), but this node is on ${CNTOOLS_NETWORK}"
+    elif [[ "${_cntools_avp_prefix%_test}" == stake ]]; then
+      _cntools_avp_ref="holds a stake address (${_cntools_avp_prefix}1…) where ${_cntools_avp_wanted} belongs"
+    elif [[ -n "${_cntools_avp_other}" ]]; then
+      _cntools_avp_ref="holds a payment address (${_cntools_avp_prefix}1…) where ${_cntools_avp_wanted} belongs"
+    else
+      _cntools_avp_ref="does not start with ${_cntools_avp_expected}1, so it is not ${_cntools_avp_wanted} for ${CNTOOLS_NETWORK}"
+    fi
+    return 0
+  fi
+  cntools_bech32_decode_into _cntools_avp_payload "${_cntools_avp_value}" "${_cntools_avp_expected}" || {
+    _cntools_avp_ref='holds an address with a wrong checksum or invalid characters'; return 0;
+  }
+  cntools_wallet_bech32_valid "${_cntools_avp_value}" "${_cntools_avp_expected}" "${_cntools_avp_kind}" && return 0
+  _cntools_avp_header=$((16#${_cntools_avp_payload:0:2}))
+  _cntools_avp_type=$((_cntools_avp_header >> 4)); _cntools_avp_network=$((_cntools_avp_header & 15))
+  if ! cntools_wallet_bech32_valid "${_cntools_avp_value}" "${_cntools_avp_expected}"; then
+    _cntools_avp_other=1
+    [[ "${_cntools_avp_expected}" != *_test ]] || _cntools_avp_other=0
+    if (( _cntools_avp_network != _cntools_avp_other )); then
+      _cntools_avp_ref="has network id ${_cntools_avp_network}, which does not match its ${_cntools_avp_expected} prefix"
+    else
+      _cntools_avp_ref="holds $(cntools_wallet_address_type_words "${_cntools_avp_type}") of the wrong length"
+    fi
+    return 0
+  fi
+  _cntools_avp_ref="holds $(cntools_wallet_address_type_words "${_cntools_avp_type}") where ${_cntools_avp_wanted} belongs"
 }
 
 cntools_wallet_read_address() {

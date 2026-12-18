@@ -399,9 +399,12 @@ cntools_wallet_action_show_impl() {
 
   wallet_directory="${CNTOOLS_WALLET_PATHS[selected_index]}"
   CNTOOLS_WALLET_SELECTED_NAME="${CNTOOLS_WALLET_NAMES[selected_index]}"
+  # Shown with the wallet, which stays viewable from its cached files.
+  local material_warning=""
   if ! cntools_wallet_prepare_selected_material "${wallet_directory}"; then
     cntools_wallet_log WARN \
       "Some public wallet material could not be prepared wallet=${CNTOOLS_WALLET_SELECTED_NAME}"
+    cntools_wallet_material_summary_into material_warning "Some public files of this wallet could not be prepared"
   fi
   wallet_type="$(cntools_wallet_type "${wallet_directory}")" || return 1
   wallet_protection="$(cntools_wallet_protection "${wallet_directory}")" ||
@@ -436,6 +439,7 @@ cntools_wallet_action_show_impl() {
       ;;
   esac
   cntools_ui_action_begin "Show" "/ Wallet / Show"
+  [[ -z "${material_warning}" ]] || cntools_ui_render_status warn "${material_warning}"
   if [[ -n "${spinner_title}" ]]; then
     if ! cntools_ui_spin_function "${spinner_title}" cntools_wallet_query_details \
         "${query_base}" "${query_payment}" "${query_reward}"; then

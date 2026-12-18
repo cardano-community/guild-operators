@@ -181,7 +181,11 @@ cntools_multisig_local_participant() {
   CNTOOLS_WALLET_SELECTION_EXCLUDE_DIRS=()
   ((status == 0)) || return "${status}"
   directory="${CNTOOLS_WALLET_PATHS[selected]}"
-  cntools_wallet_prepare_selected_material "${directory}" || return 2
+  cntools_wallet_prepare_selected_material "${directory}" || {
+    local summary=""
+    cntools_wallet_material_summary_into summary "Wallet ${directory##*/}"
+    cntools_multisig_fail "${summary}"; return 2;
+  }
   # Offer only the key pairs this wallet has; a lone pair needs no question.
   [[ ! -e "${directory}/${CNTOOLS_WALLET_MULTISIG_PREFIX:-ms_}${CNTOOLS_WALLET_PAY_VKEY_FILENAME}" ]] || pairs+=('Multisig participant keys')
   [[ ! -e "${directory}/${CNTOOLS_WALLET_PAY_VKEY_FILENAME}" ]] || pairs+=('Regular wallet keys')

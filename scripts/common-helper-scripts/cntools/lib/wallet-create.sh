@@ -496,10 +496,16 @@ cntools_wallet_create_cli() {
   }
   cntools_wallet_create_log WALLET \
     "creating wallet=${name} type=CLI network=${CNTOOLS_NETWORK}"
+  cntools_wallet_material_problems_reset "${name}"
   if ! cntools_wallet_create_key_pair "${stage}" payment ||
      ! cntools_wallet_create_key_pair "${stage}" stake ||
      ! cntools_wallet_materialize_wallet "${stage}" ||
      ! cntools_wallet_create_required_entries_valid "${stage}"; then
+    if [[ -z "${CNTOOLS_WALLET_CREATE_ERROR}" ]] && (( CNTOOLS_WALLET_MATERIAL_ERRORS > 0 )); then
+      local summary=""
+      cntools_wallet_material_summary_into summary "The new wallet's public files could not be made"
+      cntools_wallet_create_set_error "${summary}"
+    fi
     [[ -n "${CNTOOLS_WALLET_CREATE_ERROR}" ]] ||
       cntools_wallet_create_set_error \
         "The generated wallet did not pass complete artifact validation."

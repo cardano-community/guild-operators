@@ -18,6 +18,34 @@ cntools_wallet_id_validate() {
   [[ "${credential}" =~ ^[0-9a-fA-F]{56}$ ]]
 }
 
+# Why a credential file is not one key or script hash, in words
+# ("payment.cred" followed by this). Empty when the validator accepts it.
+cntools_wallet_id_problem_into() {
+  local _cntools_idp_name="${1:-}" _cntools_idp_file="${2:-}" _cntools_idp_nul=''
+  local -a _cntools_idp_lines=()
+  [[ "${_cntools_idp_name}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 2
+  local -n _cntools_idp_ref="${_cntools_idp_name}"
+  _cntools_idp_ref=''
+  cntools_wallet_file_problem_into _cntools_idp_ref "${_cntools_idp_file}" 256
+  [[ -z "${_cntools_idp_ref}" ]] || return 0
+  cntools_wallet_id_validate "${_cntools_idp_file}" && return 0
+  if IFS= read -r -d '' _cntools_idp_nul < "${_cntools_idp_file}"; then
+    _cntools_idp_ref='contains binary data, not a hash'
+  else
+    mapfile -t _cntools_idp_lines < "${_cntools_idp_file}" || true
+    if (( ${#_cntools_idp_lines[@]} == 0 )) ||
+       [[ ${#_cntools_idp_lines[@]} -eq 1 && -z "${_cntools_idp_lines[0]//[[:space:]]/}" ]]; then
+      _cntools_idp_ref='is empty'
+    elif (( ${#_cntools_idp_lines[@]} > 1 )); then
+      _cntools_idp_ref="has ${#_cntools_idp_lines[@]} lines; it must hold one hash on one line"
+    elif (( ${#_cntools_idp_lines[0]} == 56 )); then
+      _cntools_idp_ref='holds characters that are not hexadecimal; a key or script hash is 56 hex characters'
+    else
+      _cntools_idp_ref="holds ${#_cntools_idp_lines[0]} characters; a key or script hash is 56 hex characters"
+    fi
+  fi
+}
+
 cntools_wallet_id_credential_filename() {
   local kind="${1:-}"
   local prefix="${CNTOOLS_WALLET_MULTISIG_PREFIX:-ms_}"
@@ -91,7 +119,8 @@ cntools_wallet_id_generate_key_credential() {
   esac
   cntools_wallet_directory_safe "${wallet_directory}" || return 1
   if cntools_wallet_material_entry_exists "${credential_file}"; then
-    cntools_wallet_material_existing_valid \
+    cntools_wallet_material_existing_check \
+      'Move it out of the wallet folder and CNTools makes it again from the keys or scripts' \
       "${credential_file}" cntools_wallet_id_validate
     return $?
   fi
@@ -99,8 +128,10 @@ cntools_wallet_id_generate_key_credential() {
     return 0
   fi
   cntools_wallet_safe_regular_file "${verification_file}" 65536 || {
-    cntools_wallet_material_log ERROR \
-      "Invalid verification key retained without deriving ${credential_filename} wallet=${wallet_directory##*/}"
+    local key_problem=""
+    cntools_wallet_file_problem_into key_problem "${verification_file}" 65536
+    cntools_wallet_material_problem \
+      "${credential_filename} is missing and cannot be made: ${verification_filename} ${key_problem:-cannot be used}"
     return 1
   }
 
@@ -141,7 +172,8 @@ cntools_wallet_id_generate_script_credential() {
 
   cntools_wallet_directory_safe "${wallet_directory}" || return 1
   if cntools_wallet_material_entry_exists "${credential_file}"; then
-    cntools_wallet_material_existing_valid \
+    cntools_wallet_material_existing_check \
+      'Move it out of the wallet folder and CNTools makes it again from the keys or scripts' \
       "${credential_file}" cntools_wallet_id_validate
     return $?
   fi
@@ -149,8 +181,10 @@ cntools_wallet_id_generate_script_credential() {
     return 0
   fi
   cntools_wallet_safe_regular_file "${script_file}" 65536 || {
-    cntools_wallet_material_log ERROR \
-      "Invalid native script retained without deriving ${credential_filename} wallet=${wallet_directory##*/}"
+    local script_problem=""
+    cntools_wallet_file_problem_into script_problem "${script_file}" 65536
+    cntools_wallet_material_problem \
+      "${credential_filename} is missing and cannot be made: ${script_filename} ${script_problem:-cannot be used}"
     return 1
   }
 

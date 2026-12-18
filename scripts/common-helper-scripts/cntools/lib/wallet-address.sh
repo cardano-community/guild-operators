@@ -23,6 +23,17 @@ cntools_wallet_reward_credential_into() {
 # addresses from validated public keys or native scripts.
 
 declare -ag CNTOOLS_WALLET_ADDRESS_NETWORK_ARGS=()
+# Cached addresses are made from the keys or scripts, so a bad one can be redone.
+declare -g CNTOOLS_WALLET_ADDRESS_REMAKE_HINT='Move it out of the wallet folder and CNTools makes it again from the keys or scripts'
+
+# A key or script an address is made from: a problem is recorded with the file.
+cntools_wallet_address_source_usable() {
+  local source_file="${1:-}" problem=""
+  cntools_wallet_safe_regular_file "${source_file}" 65536 && return 0
+  cntools_wallet_file_problem_into problem "${source_file}" 65536
+  cntools_wallet_material_problem "${source_file##*/} ${problem:-cannot be used}"
+  return 1
+}
 
 cntools_wallet_address_network_arguments() {
   case "${CNTOOLS_NETWORK:-}" in
@@ -97,12 +108,12 @@ cntools_wallet_address_source_arguments() {
     *) return 2 ;;
   esac
   if cntools_wallet_material_entry_exists "${script_file}"; then
-    cntools_wallet_safe_regular_file "${script_file}" 65536 || return 2
+    cntools_wallet_address_source_usable "${script_file}" || return 2
     output_ref=("${script_argument}" "${script_file}")
     return 0
   fi
   if cntools_wallet_material_entry_exists "${verification_file}"; then
-    cntools_wallet_safe_regular_file "${verification_file}" 65536 || return 2
+    cntools_wallet_address_source_usable "${verification_file}" || return 2
     output_ref=("${verification_argument}" "${verification_file}")
     return 0
   fi
@@ -125,7 +136,7 @@ cntools_wallet_address_generate() {
   local -n first_source_ref="${first_source_name}"
   cntools_wallet_directory_safe "${wallet_directory}" || return 1
   if cntools_wallet_material_entry_exists "${target_file}"; then
-    cntools_wallet_material_existing_valid \
+    cntools_wallet_material_existing_check "${CNTOOLS_WALLET_ADDRESS_REMAKE_HINT}" \
       "${target_file}" cntools_wallet_address_validate "${address_kind}"
     return $?
   fi
@@ -176,7 +187,7 @@ cntools_wallet_reward_address_generate() {
 
   cntools_wallet_directory_safe "${wallet_directory}" || return 1
   if cntools_wallet_material_entry_exists "${target_file}"; then
-    cntools_wallet_material_existing_valid \
+    cntools_wallet_material_existing_check "${CNTOOLS_WALLET_ADDRESS_REMAKE_HINT}" \
       "${target_file}" cntools_wallet_address_validate reward
     return $?
   fi
@@ -224,8 +235,8 @@ cntools_wallet_address_materialize() {
 
   cntools_wallet_directory_safe "${wallet_directory}" || return 1
   if ! cntools_wallet_address_network_arguments; then
-    cntools_wallet_material_log ERROR \
-      "Wallet addresses cannot be generated for network=${CNTOOLS_NETWORK:-unset}"
+    cntools_wallet_material_problem \
+      "addresses cannot be made for network ${CNTOOLS_NETWORK:-unset}: CNTools knows mainnet, guild, preprod, preview, dijkstra and musashi"
     return 1
   fi
   if cntools_wallet_address_source_arguments \

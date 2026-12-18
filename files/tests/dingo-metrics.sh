@@ -45,6 +45,14 @@ node_has kes || fail "Dingo adapter does not advertise KES metrics"
     "http://192.0.2.10:18080/metrics" \
     "Dingo Prometheus host and port override"
 )
+(
+  unset NODE_CONFIG DINGO_CONFIG
+  NODE_HOME=/opt/cardano/dingo-test
+  assert_eq "$(node_adapter_start_files)" \
+    "/opt/cardano/dingo-test/files/dingo.yaml
+/opt/cardano/dingo-test/scripts/dingo.env" \
+    "files Dingo reads only at the start"
+)
 
 CONFIGURED_NETWORK=""
 common_configure_known_network() {

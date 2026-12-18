@@ -89,6 +89,14 @@ node_adapter_defaults() {
   NODE_METRICS_URL="${DINGO_PROMETHEUS_URL:-http://${NODE_METRICS_HOST}:${NODE_METRICS_PORT}${NODE_METRICS_PATH}}"
 }
 
+# The files Dingo reads only when it starts, one per line. dingo.sh reload
+# renews only the keys and the operational certificate. gLiveView asks for a
+# restart when one of them is newer than the process.
+node_adapter_start_files() {
+  node_adapter_defaults
+  printf '%s\n' "${NODE_CONFIG}" "${NODE_HOME}/scripts/dingo.env"
+}
+
 dingo_adapter_minimum_cli_version() {
   local manifest="${NODE_HOME}/files/dingo-release.json"
 

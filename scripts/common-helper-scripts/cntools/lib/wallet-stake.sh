@@ -29,13 +29,16 @@ cntools_stake_prepare_wallet() {
 
   cntools_transaction_clear_error
   cntools_wallet_directory_safe "${wallet_directory}" || {
+    local problem=""
+    cntools_wallet_directory_problem_into problem "${wallet_directory}"
     cntools_transaction_set_error \
-      "The selected wallet directory is no longer safe or accessible."
+      "The selected wallet cannot be used: ${problem}."
     return 1
   }
   cntools_wallet_prepare_selected_material "${wallet_directory}" || {
-    cntools_transaction_set_error \
-      "The wallet's public keys and addresses could not be prepared safely."
+    local summary=""
+    cntools_wallet_material_summary_into summary "Wallet ${wallet_directory##*/}"
+    cntools_transaction_set_error "${summary}"
     return 1
   }
   wallet_type="$(cntools_wallet_type "${wallet_directory}")" || return 1

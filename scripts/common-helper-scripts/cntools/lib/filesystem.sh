@@ -135,7 +135,9 @@ cntools_filesystem_mode_into() {
   local -n _cntools_output_ref="${_cntools_output_name}"
   _cntools_output_ref=""
   if _cntools_mode="$(stat -c '%a' -- "${_cntools_path}" 2>/dev/null)"; then
-    :
+    # GNU prints no leading zeros: mode 000 is "0", 044 is "44".
+    [[ "${_cntools_mode}" =~ ^[0-7]{1,4}$ ]] || return 1
+    printf -v _cntools_mode '%03o' "$((8#${_cntools_mode}))"
   elif _cntools_mode="$(stat -f '%Op' "${_cntools_path}" 2>/dev/null)"; then
     # BSD's low subfield omits setuid/setgid/sticky bits. Mask the complete
     # mode instead so trusted shared ancestry is checked consistently.

@@ -32,6 +32,8 @@ jobs:
       run: bash files/tests/docker-deployment.sh
     - name: Common runtime tests
       run: bash files/tests/common-runtime.sh
+    - name: Runtime update lock tests
+      run: bash files/tests/runtime-update-lock.sh
     - name: Cnode runtime transaction tests
       run: bash files/tests/cnode-runtime-transaction.sh
     - name: Systemd helper tests
@@ -44,6 +46,8 @@ jobs:
       run: bash files/tests/gliveview-peer-analysis.sh
     - name: gLiveView pool data tests
       run: bash files/tests/gliveview-pool.sh
+    - name: gLiveView block list tests
+      run: bash files/tests/gliveview-blocks.sh
     - name: gLiveView Mithril signer tests
       run: bash files/tests/gliveview-mithril.sh
     - name: Dingo metrics adapter tests
@@ -80,6 +84,10 @@ jobs:
       run: bash files/tests/cntools-wallet-pool-links.sh
     - name: CNTools pool Calidus status tests
       run: bash files/tests/cntools-pool-calidus-status.sh
+    - name: CNTools wallet error tests
+      run: bash files/tests/cntools-wallet-errors.sh
+    - name: CNTools table layout tests
+      run: bash files/tests/cntools-table-layout.sh
     - name: CNTools amount precision tests
       run: bash files/tests/cntools-amount-precision.sh
     - name: CNTools IPFS gateway tests

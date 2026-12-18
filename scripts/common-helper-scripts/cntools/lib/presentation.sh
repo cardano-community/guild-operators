@@ -177,34 +177,108 @@ cntools_text_number_role() {
 }
 
 
-cntools_text_width() {
-  local value="${1:-}"
-  local character=""
-  local index=0
-  local width=0
+# Terminal columns of one character, as Gum (Lip Gloss) counts them: East
+# Asian wide characters and emoji take two, combining marks none, and the rest
+# one, so · … → — and box lines are one column, not two.
+cntools_text_character_width_into() {
+  local _cntools_tcw_name="${1:-}" _cntools_tcw_character="${2:-}" _cntools_tcw_point=0
+  [[ "${_cntools_tcw_name}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 2
+  local -n _cntools_tcw_ref="${_cntools_tcw_name}"
+  _cntools_tcw_ref=1
+  [[ "${_cntools_tcw_character}" != [[:ascii:]] ]] || return 0
+  printf -v _cntools_tcw_point '%d' "'${_cntools_tcw_character}" 2>/dev/null || return 0
+  if (( (_cntools_tcw_point >= 0x300 && _cntools_tcw_point <= 0x36F) ||
+        (_cntools_tcw_point >= 0x200B && _cntools_tcw_point <= 0x200D) )); then
+    _cntools_tcw_ref=0
+  elif (( (_cntools_tcw_point >= 0x1100 && _cntools_tcw_point <= 0x115F) ||
+          _cntools_tcw_point == 0x231A || _cntools_tcw_point == 0x231B ||
+          (_cntools_tcw_point >= 0x23E9 && _cntools_tcw_point <= 0x23EC) ||
+          _cntools_tcw_point == 0x23F0 || _cntools_tcw_point == 0x23F3 ||
+          (_cntools_tcw_point >= 0x25FD && _cntools_tcw_point <= 0x25FE) ||
+          (_cntools_tcw_point >= 0x2614 && _cntools_tcw_point <= 0x2615) ||
+          (_cntools_tcw_point >= 0x2648 && _cntools_tcw_point <= 0x2653) ||
+          _cntools_tcw_point == 0x267F || _cntools_tcw_point == 0x2693 || _cntools_tcw_point == 0x26A1 ||
+          (_cntools_tcw_point >= 0x26AA && _cntools_tcw_point <= 0x26AB) ||
+          (_cntools_tcw_point >= 0x26BD && _cntools_tcw_point <= 0x26BE) ||
+          (_cntools_tcw_point >= 0x26C4 && _cntools_tcw_point <= 0x26C5) ||
+          _cntools_tcw_point == 0x26CE || _cntools_tcw_point == 0x26D4 || _cntools_tcw_point == 0x26EA ||
+          (_cntools_tcw_point >= 0x26F2 && _cntools_tcw_point <= 0x26F3) ||
+          _cntools_tcw_point == 0x26F5 || _cntools_tcw_point == 0x26FA || _cntools_tcw_point == 0x26FD ||
+          _cntools_tcw_point == 0x2705 || (_cntools_tcw_point >= 0x270A && _cntools_tcw_point <= 0x270B) ||
+          _cntools_tcw_point == 0x2728 || _cntools_tcw_point == 0x274C || _cntools_tcw_point == 0x274E ||
+          (_cntools_tcw_point >= 0x2753 && _cntools_tcw_point <= 0x2755) || _cntools_tcw_point == 0x2757 ||
+          (_cntools_tcw_point >= 0x2795 && _cntools_tcw_point <= 0x2797) ||
+          _cntools_tcw_point == 0x27B0 || _cntools_tcw_point == 0x27BF ||
+          (_cntools_tcw_point >= 0x2B1B && _cntools_tcw_point <= 0x2B1C) ||
+          _cntools_tcw_point == 0x2B50 || _cntools_tcw_point == 0x2B55 ||
+          (_cntools_tcw_point >= 0x2E80 && _cntools_tcw_point <= 0x303E) ||
+          (_cntools_tcw_point >= 0x3041 && _cntools_tcw_point <= 0x33FF) ||
+          (_cntools_tcw_point >= 0x3400 && _cntools_tcw_point <= 0x4DBF) ||
+          (_cntools_tcw_point >= 0x4E00 && _cntools_tcw_point <= 0x9FFF) ||
+          (_cntools_tcw_point >= 0xA000 && _cntools_tcw_point <= 0xA4CF) ||
+          (_cntools_tcw_point >= 0xA960 && _cntools_tcw_point <= 0xA97F) ||
+          (_cntools_tcw_point >= 0xAC00 && _cntools_tcw_point <= 0xD7A3) ||
+          (_cntools_tcw_point >= 0xF900 && _cntools_tcw_point <= 0xFAFF) ||
+          (_cntools_tcw_point >= 0xFE10 && _cntools_tcw_point <= 0xFE19) ||
+          (_cntools_tcw_point >= 0xFE30 && _cntools_tcw_point <= 0xFE6F) ||
+          (_cntools_tcw_point >= 0xFF00 && _cntools_tcw_point <= 0xFF60) ||
+          (_cntools_tcw_point >= 0xFFE0 && _cntools_tcw_point <= 0xFFE6) ||
+          (_cntools_tcw_point >= 0x1F004 && _cntools_tcw_point <= 0x1F0CF) ||
+          (_cntools_tcw_point >= 0x1F18E && _cntools_tcw_point <= 0x1F2FF) ||
+          (_cntools_tcw_point >= 0x1F300 && _cntools_tcw_point <= 0x1F64F) ||
+          (_cntools_tcw_point >= 0x1F680 && _cntools_tcw_point <= 0x1F6FF) ||
+          (_cntools_tcw_point >= 0x1F7E0 && _cntools_tcw_point <= 0x1F7EB) ||
+          (_cntools_tcw_point >= 0x1F90C && _cntools_tcw_point <= 0x1F9FF) ||
+          (_cntools_tcw_point >= 0x1FA70 && _cntools_tcw_point <= 0x1FAFF) ||
+          (_cntools_tcw_point >= 0x20000 && _cntools_tcw_point <= 0x3FFFD) )); then
+    _cntools_tcw_ref=2
+  fi
+}
 
-  for (( index = 0; index < ${#value}; index++ )); do
-    character="${value:index:1}"
-    if [[ "${character}" == [[:ascii:]] ]]; then
-      width=$((width + 1))
-    else
-      width=$((width + 2))
-    fi
+
+cntools_text_width_into() {
+  local _cntools_tw_name="${1:-}" _cntools_tw_value="${2:-}" _cntools_tw_character=''
+  local _cntools_tw_index=0 _cntools_tw_width=0 _cntools_tw_size=0
+  [[ "${_cntools_tw_name}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 2
+  local -n _cntools_tw_ref="${_cntools_tw_name}"
+  if [[ "${_cntools_tw_value}" != *[![:ascii:]]* ]]; then
+    _cntools_tw_ref="${#_cntools_tw_value}"
+    return 0
+  fi
+  for (( _cntools_tw_index = 0; _cntools_tw_index < ${#_cntools_tw_value}; _cntools_tw_index++ )); do
+    _cntools_tw_character="${_cntools_tw_value:_cntools_tw_index:1}"
+    cntools_text_character_width_into _cntools_tw_size "${_cntools_tw_character}" || return 1
+    _cntools_tw_width=$((_cntools_tw_width + _cntools_tw_size))
   done
+  _cntools_tw_ref="${_cntools_tw_width}"
+}
+
+
+cntools_text_width() {
+  local width=0
+  cntools_text_width_into width "${1:-}" || return 1
   printf '%s\n' "${width}"
 }
 
 
+# The first MAXIMUM columns of VALUE into CHUNK and the rest into REST. With
+# WORDS=Y a cut inside a word moves back to the last space when that keeps at
+# least half the line, and the spaces at the cut are dropped, so text breaks
+# between words; identifiers without spaces are still cut where they reach
+# the edge.
 cntools_text_chunk() {
   local _cntools_value="${1:-}"
   local _cntools_maximum="${2:-}"
   local _cntools_chunk_name="${3:-}"
   local _cntools_rest_name="${4:-}"
+  local _cntools_words="${5:-N}"
   local _cntools_character=""
   local _cntools_character_width=0
   local _cntools_display_width=0
   local _cntools_index=0
   local _cntools_chunk=""
+  local _cntools_rest=""
+  local _cntools_head=""
 
   [[ "${_cntools_maximum}" =~ ^[1-9][0-9]*$ &&
      "${_cntools_chunk_name}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ &&
@@ -215,9 +289,8 @@ cntools_text_chunk() {
          _cntools_index < ${#_cntools_value};
          _cntools_index++ )); do
     _cntools_character="${_cntools_value:_cntools_index:1}"
-    _cntools_character_width=2
-    [[ "${_cntools_character}" != [[:ascii:]] ]] ||
-      _cntools_character_width=1
+    cntools_text_character_width_into \
+      _cntools_character_width "${_cntools_character}" || return 1
     if (( _cntools_display_width + _cntools_character_width >
           _cntools_maximum )); then
       break
@@ -227,8 +300,25 @@ cntools_text_chunk() {
       _cntools_display_width + _cntools_character_width
     ))
   done
+  _cntools_rest="${_cntools_value:_cntools_index}"
+  # A character wider than the whole column still has to go somewhere.
+  if [[ -z "${_cntools_chunk}" && -n "${_cntools_rest}" ]]; then
+    _cntools_chunk="${_cntools_rest:0:1}"; _cntools_rest="${_cntools_rest:1}"
+  fi
+  if [[ "${_cntools_words}" == Y && -n "${_cntools_rest}" ]]; then
+    if [[ "${_cntools_rest}" != ' '* && "${_cntools_chunk}" == *' '* ]]; then
+      _cntools_head="${_cntools_chunk% *}"
+      _cntools_head="${_cntools_head%"${_cntools_head##*[! ]}"}"
+      if (( ${#_cntools_head} * 2 >= ${#_cntools_chunk} )); then
+        _cntools_rest="${_cntools_chunk:${#_cntools_head}}${_cntools_rest}"
+        _cntools_chunk="${_cntools_head}"
+      fi
+    fi
+    _cntools_chunk="${_cntools_chunk%"${_cntools_chunk##*[! ]}"}"
+    _cntools_rest="${_cntools_rest#"${_cntools_rest%%[! ]*}"}"
+  fi
   _cntools_chunk_ref="${_cntools_chunk}"
-  _cntools_rest_ref="${_cntools_value:_cntools_index}"
+  _cntools_rest_ref="${_cntools_rest}"
 }
 
 
@@ -256,9 +346,9 @@ cntools_table_wrapped_pair() {
   [[ -n "${value}" ]] || value="—"
   while [[ -n "${label}" || -n "${value}" ]]; do
     cntools_text_chunk \
-      "${label}" "${label_width}" label_chunk label || return 1
+      "${label}" "${label_width}" label_chunk label Y || return 1
     cntools_text_chunk \
-      "${value}" "${value_width}" value_chunk value || return 1
+      "${value}" "${value_width}" value_chunk value Y || return 1
     cntools_text_style_into \
       styled_value_chunk "${value_role}" "${value_chunk}" || return 1
     cntools_table_row_prepared \
@@ -305,11 +395,11 @@ cntools_table_wrapped_triple() {
   [[ -n "${third}" ]] || third="—"
   while [[ -n "${first}" || -n "${second}" || -n "${third}" ]]; do
     cntools_text_chunk \
-      "${first}" "${first_width}" first_chunk first || return 1
+      "${first}" "${first_width}" first_chunk first Y || return 1
     cntools_text_chunk \
-      "${second}" "${second_width}" second_chunk second || return 1
+      "${second}" "${second_width}" second_chunk second Y || return 1
     cntools_text_chunk \
-      "${third}" "${third_width}" third_chunk third || return 1
+      "${third}" "${third_width}" third_chunk third Y || return 1
     cntools_text_style_into \
       styled_first_chunk "${first_role}" "${first_chunk}" || return 1
     cntools_text_style_into \
