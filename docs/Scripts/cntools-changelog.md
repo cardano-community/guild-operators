@@ -8,7 +8,7 @@ and this adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [14.2.4] - Unreleased
 #### Fixed
-- On Musashi, a deployment with no Shelley genesis file to read worked out every slot 15 days, about 1.3 million slots, ahead after the network's respin on 2026-12-18. The start date CNTools falls back on was still the one of the chain before the respin. Deployments with a genesis file were not affected: they read the start from it.
+- On Musashi, a deployment without a Shelley genesis file worked out slots 15 days ahead after the respin on 2026-12-18. The built-in start date was still the old chain's.
 
 ## [14.2.3] - Unreleased
 #### Fixed
