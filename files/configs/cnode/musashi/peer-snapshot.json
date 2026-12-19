@@ -1,40 +1,754 @@
 {
-  "NetworkMagic": 164,
-  "NodeToClientVersion": 23,
-  "Point": {
-    "blockPointHash": "e7ec164717f35dcc3ebbefeac851bad237989e2d0e7bdea2f28e3090b9936e57",
-    "blockPointSlot": 59462
-  },
-  "bigLedgerPools": [
-    {
-      "accumulatedStake": 0.3548387096774194,
-      "relativeStake": 0.3548387096774194,
-      "relays": [
-        {
-          "address": "leios-node.play.dev.cardano.org",
-          "port": 3001
-        }
-      ]
+    "NetworkMagic": 164,
+    "NodeToClientVersion": 23,
+    "Point": {
+        "blockPointHash": "8638815a8cad355ec8d8149493c127c73b6c8127983564eb08da20303f2013cb",
+        "blockPointSlot": 158770
     },
-    {
-      "accumulatedStake": 0.6774193548387096,
-      "relativeStake": 0.3225806451612903,
-      "relays": [
+    "bigLedgerPools": [
         {
-          "address": "leios-node.play.dev.cardano.org",
-          "port": 3001
-        }
-      ]
-    },
-    {
-      "accumulatedStake": 1,
-      "relativeStake": 0.3225806451612903,
-      "relays": [
+            "accumulatedStake": 0.10352847420725388,
+            "relativeStake": 0.10352847420725388,
+            "relays": [
+                {
+                    "address": "leios-node.play.dev.cardano.org",
+                    "port": 3001
+                }
+            ]
+        },
         {
-          "address": "leios-node.play.dev.cardano.org",
-          "port": 3001
+            "accumulatedStake": 0.19762943530385804,
+            "relativeStake": 9.410096109660417e-2,
+            "relays": [
+                {
+                    "address": "leios-node.play.dev.cardano.org",
+                    "port": 3001
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.29172427852994864,
+            "relativeStake": 9.409484322609062e-2,
+            "relays": [
+                {
+                    "address": "leios-node.play.dev.cardano.org",
+                    "port": 3001
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.30129271152522963,
+            "relativeStake": 9.568432995280986e-3,
+            "relays": [
+                {
+                    "address": "rockyrelay3.ddns.net",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.3108611445147292,
+            "relativeStake": 9.568432989499555e-3,
+            "relays": [
+                {
+                    "address": "musashi.happystaking.io",
+                    "port": 3005
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.32042955397805734,
+            "relativeStake": 9.568409463328126e-3,
+            "relays": [
+                {
+                    "address": "leios.preview.hyperlinkpool.kr",
+                    "port": 13030
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.32999796344138543,
+            "relativeStake": 9.568409463328126e-3,
+            "relays": [
+                {
+                    "address": "leios.preview.hyperlinkpool.kr",
+                    "port": 13010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.3394725438495313,
+            "relativeStake": 9.474580408145859e-3,
+            "relays": [
+                {
+                    "address": "musashi-relay1.akyo.org",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.34894712420894797,
+            "relativeStake": 9.474580359416658e-3,
+            "relays": [
+                {
+                    "address": "ncoding.li",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.35842170454069633,
+            "relativeStake": 9.474580331748382e-3,
+            "relays": [
+                {
+                    "address": "74.244.110.154",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.36789628484105985,
+            "relativeStake": 9.474580300363473e-3,
+            "relays": [
+                {
+                    "address": "228.243.58.169",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.3773708651410103,
+            "relativeStake": 9.474580299950514e-3,
+            "relays": [
+                {
+                    "address": "169.58.251.77",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.38684544544096083,
+            "relativeStake": 9.474580299950514e-3,
+            "relays": [
+                {
+                    "address": "169.58.251.74",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.3963200257396725,
+            "relativeStake": 9.474580298711635e-3,
+            "relays": [
+                {
+                    "address": "104.162.140.13",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.40579460603838413,
+            "relativeStake": 9.474580298711635e-3,
+            "relays": [
+                {
+                    "address": "172.237.120.203",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.41526918633709575,
+            "relativeStake": 9.474580298711635e-3,
+            "relays": [
+                {
+                    "address": "172.234.214.232",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.4247437666358074,
+            "relativeStake": 9.474580298711635e-3,
+            "relays": [
+                {
+                    "address": "58.162.140.13",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.43421834693451905,
+            "relativeStake": 9.474580298711635e-3,
+            "relays": [
+                {
+                    "address": "172.105.80.222",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.44369292723323067,
+            "relativeStake": 9.474580298711635e-3,
+            "relays": [
+                {
+                    "address": "40.162.140.13",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.45316750751418505,
+            "relativeStake": 9.474580280954385e-3,
+            "relays": [
+                {
+                    "address": "103.147.114.180",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.4626420877852284,
+            "relativeStake": 9.47458027104336e-3,
+            "relays": [
+                {
+                    "address": "testnut.cardanobikes.com",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.4721166680562718,
+            "relativeStake": 9.47458027104336e-3,
+            "relays": [
+                {
+                    "address": "testnot.cardanobikes.com",
+                    "port": 8011
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.4815912467327196,
+            "relativeStake": 9.474578676447807e-3,
+            "relays": [
+                {
+                    "address": "161.97.121.25",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.4910658253571345,
+            "relativeStake": 9.47457862441493e-3,
+            "relays": [
+                {
+                    "address": "169.58.227.200",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.500540403975768,
+            "relativeStake": 9.4745786186335e-3,
+            "relays": [
+                {
+                    "address": "dojo2.kiwipool.org",
+                    "port": 9740
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.5100149825944015,
+            "relativeStake": 9.4745786186335e-3,
+            "relays": [
+                {
+                    "address": "dojo1.kiwipool.org",
+                    "port": 9740
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.5194895612113831,
+            "relativeStake": 9.474578616981661e-3,
+            "relays": [
+                {
+                    "address": "dojo3.kiwipool.org",
+                    "port": 9740
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.5289641398279519,
+            "relativeStake": 9.474578616568703e-3,
+            "relays": [
+                {
+                    "address": "leios.str8pool.com",
+                    "port": 3489
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.5384387184441076,
+            "relativeStake": 9.474578616155744e-3,
+            "relays": [
+                {
+                    "address": "leios2.str8pool.com",
+                    "port": 3491
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.5479132970602634,
+            "relativeStake": 9.474578616155744e-3,
+            "relays": [
+                {
+                    "address": "leios2.str8pool.com",
+                    "port": 3490
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.5573878756727024,
+            "relativeStake": 9.474578612439109e-3,
+            "relays": [
+                {
+                    "address": "149.118.67.189",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.5668624542847286,
+            "relativeStake": 9.47457861202615e-3,
+            "relays": [
+                {
+                    "address": "musashi.nimuepool.io",
+                    "port": 2772
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.5763370328876697,
+            "relativeStake": 9.474578602941043e-3,
+            "relays": [
+                {
+                    "address": "142.122.135.206",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.5858116114860682,
+            "relativeStake": 9.474578598398491e-3,
+            "relays": [
+                {
+                    "address": "142.127.64.153",
+                    "port": 3010
+                },
+                {
+                    "address": "138.229.21.34",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.59528619008075,
+            "relativeStake": 9.474578594681857e-3,
+            "relays": [
+                {
+                    "address": "musasho.happystaking.io",
+                    "port": 3005
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.6047607686696505,
+            "relativeStake": 9.474578588900428e-3,
+            "relays": [
+                {
+                    "address": "envy-instance-3.uk",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.6142353472585509,
+            "relativeStake": 9.474578588900428e-3,
+            "relays": [
+                {
+                    "address": "envy-instance-2.uk",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.6237099258474513,
+            "relativeStake": 9.474578588900428e-3,
+            "relays": [
+                {
+                    "address": "envy-instance-1.uk",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.633184502436643,
+            "relativeStake": 9.474576589191763e-3,
+            "relays": [
+                {
+                    "address": "eu.altzpool.com",
+                    "port": 3010
+                },
+                {
+                    "address": "sp.altzpool.com",
+                    "port": 3010
+                },
+                {
+                    "address": "sp.altzpool.com",
+                    "port": 3030
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.6426590639165725,
+            "relativeStake": 9.474561479929389e-3,
+            "relays": [
+                {
+                    "address": "otg-relay-2.adamantium.online",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.6521205046555714,
+            "relativeStake": 9.461440738998959e-3,
+            "relays": [
+                {
+                    "address": "62.84.177.82",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.661538772442932,
+            "relativeStake": 9.418267787360655e-3,
+            "relays": [
+                {
+                    "address": "74.122.122.121",
+                    "port": 6400
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.6709570402298798,
+            "relativeStake": 9.418267786947696e-3,
+            "relays": [
+                {
+                    "address": "74.122.122.121",
+                    "port": 6402
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.6803690538990527,
+            "relativeStake": 9.412013669172973e-3,
+            "relays": [
+                {
+                    "address": "46.225.138.73",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.6897810598290017,
+            "relativeStake": 9.412005929948961e-3,
+            "relays": [
+                {
+                    "address": "2.31.118.195",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.6991930657589507,
+            "relativeStake": 9.412005929948961e-3,
+            "relays": [
+                {
+                    "address": "2.31.122.160",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.7085925610624282,
+            "relativeStake": 9.399495303477579e-3,
+            "relays": [
+                {
+                    "address": "74.122.122.121",
+                    "port": 6401
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.7179798568848578,
+            "relativeStake": 9.38729582242953e-3,
+            "relays": [
+                {
+                    "address": "169.58.0.224",
+                    "port": 3012
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.7273671527072872,
+            "relativeStake": 9.38729582242953e-3,
+            "relays": [
+                {
+                    "address": "38.242.149.77",
+                    "port": 3011
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.7367525921890571,
+            "relativeStake": 9.385439481769828e-3,
+            "relays": [
+                {
+                    "address": "x.zw3rkpool.com",
+                    "port": 3010
+                },
+                {
+                    "address": "y.zw3rkpool.com",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.7461380316708269,
+            "relativeStake": 9.385439481769828e-3,
+            "relays": [
+                {
+                    "address": "130.61.104.151",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.7555234711525968,
+            "relativeStake": 9.385439481769828e-3,
+            "relays": [
+                {
+                    "address": "164.68.105.244",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.7649089106343666,
+            "relativeStake": 9.385439481769828e-3,
+            "relays": [
+                {
+                    "address": "x.zw3rkpool.com",
+                    "port": 3009
+                },
+                {
+                    "address": "y.zw3rkpool.com",
+                    "port": 3009
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.7742943501161365,
+            "relativeStake": 9.385439481769828e-3,
+            "relays": [
+                {
+                    "address": "x.zw3rkpool.com",
+                    "port": 3013
+                },
+                {
+                    "address": "y.zw3rkpool.com",
+                    "port": 3013
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.7836797895979063,
+            "relativeStake": 9.385439481769828e-3,
+            "relays": [
+                {
+                    "address": "x.zw3rkpool.com",
+                    "port": 3017
+                },
+                {
+                    "address": "y.zw3rkpool.com",
+                    "port": 3017
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.793065229079676,
+            "relativeStake": 9.385439481769828e-3,
+            "relays": [
+                {
+                    "address": "62.146.183.130",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.8024506685614459,
+            "relativeStake": 9.385439481769828e-3,
+            "relays": [
+                {
+                    "address": "x.zw3rkpool.com",
+                    "port": 3003
+                },
+                {
+                    "address": "y.zw3rkpool.com",
+                    "port": 3003
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.8118361080432157,
+            "relativeStake": 9.385439481769828e-3,
+            "relays": [
+                {
+                    "address": "x.zw3rkpool.com",
+                    "port": 3022
+                },
+                {
+                    "address": "y.zw3rkpool.com",
+                    "port": 3022
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.8212215475249856,
+            "relativeStake": 9.385439481769828e-3,
+            "relays": [
+                {
+                    "address": "x.zw3rkpool.com",
+                    "port": 3018
+                },
+                {
+                    "address": "y.zw3rkpool.com",
+                    "port": 3018
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.8306069870067554,
+            "relativeStake": 9.385439481769828e-3,
+            "relays": [
+                {
+                    "address": "x.zw3rkpool.com",
+                    "port": 3020
+                },
+                {
+                    "address": "y.zw3rkpool.com",
+                    "port": 3020
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.8399924264885252,
+            "relativeStake": 9.385439481769828e-3,
+            "relays": [
+                {
+                    "address": "x.zw3rkpool.com",
+                    "port": 3012
+                },
+                {
+                    "address": "y.zw3rkpool.com",
+                    "port": 3012
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.8493778659702951,
+            "relativeStake": 9.385439481769828e-3,
+            "relays": [
+                {
+                    "address": "x.zw3rkpool.com",
+                    "port": 3016
+                },
+                {
+                    "address": "y.zw3rkpool.com",
+                    "port": 3016
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.8587633054520649,
+            "relativeStake": 9.385439481769828e-3,
+            "relays": [
+                {
+                    "address": "x.zw3rkpool.com",
+                    "port": 3004
+                },
+                {
+                    "address": "y.zw3rkpool.com",
+                    "port": 3004
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.8681487449338346,
+            "relativeStake": 9.385439481769828e-3,
+            "relays": [
+                {
+                    "address": "82.218.22.48",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.8775341844156045,
+            "relativeStake": 9.385439481769828e-3,
+            "relays": [
+                {
+                    "address": "x.zw3rkpool.com",
+                    "port": 3019
+                },
+                {
+                    "address": "y.zw3rkpool.com",
+                    "port": 3019
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.8869196238973743,
+            "relativeStake": 9.385439481769828e-3,
+            "relays": [
+                {
+                    "address": "x.zw3rkpool.com",
+                    "port": 3007
+                },
+                {
+                    "address": "y.zw3rkpool.com",
+                    "port": 3007
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.8963050633791442,
+            "relativeStake": 9.385439481769828e-3,
+            "relays": [
+                {
+                    "address": "34.126.190.89",
+                    "port": 3010
+                }
+            ]
+        },
+        {
+            "accumulatedStake": 0.905690502860914,
+            "relativeStake": 9.385439481769828e-3,
+            "relays": [
+                {
+                    "address": "34.131.230.195",
+                    "port": 3010
+                }
+            ]
         }
-      ]
-    }
-  ]
+    ]
 }
