@@ -6,6 +6,10 @@ All notable CNTools release changes are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [14.2.4] - Unreleased
+#### Fixed
+- On Musashi, a deployment with no Shelley genesis file to read worked out every slot 15 days, about 1.3 million slots, ahead after the network's respin on 2026-12-18. The start date CNTools falls back on was still the one of the chain before the respin. Deployments with a genesis file were not affected: they read the start from it.
+
 ## [14.2.3] - Unreleased
 #### Fixed
 - Pool → List and Show called a Calidus verification key in its extended form "local verification key is invalid", even when it was the registered key. CNTools looked for the type `PaymentExtendedVerificationKeyShelley_ed25519`, which no tool writes; cardano-cli, and cardano-signer with `--vkey-extended`, write `PaymentExtendedVerificationKeyShelley_ed25519_bip32`. Pool → Show now also says why a local Calidus key was not used, and so does the log.

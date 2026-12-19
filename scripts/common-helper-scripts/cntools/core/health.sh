@@ -61,9 +61,10 @@ cntools_health_reference_slot() {
       ;;
     dijkstra|musashi)
       # These networks start again at a respin, so their start is the
-      # deployment's genesis. Without one, the start each had in December 2026.
+      # deployment's genesis. Without one, the start of the chain each had on
+      # 2026-12-18 (Dijkstra's began 2026-10-18, Musashi's 2026-12-18).
       byron_start=1792281600
-      [[ "${network}" != musashi ]] || byron_start=1796256000
+      [[ "${network}" != musashi ]] || byron_start=1797552000
       if [[ -n "${CNTOOLS_SHELLEY_GENESIS:-}" && -f "${CNTOOLS_SHELLEY_GENESIS}" && ! -L "${CNTOOLS_SHELLEY_GENESIS}" ]]; then
         byron_start="$(jq -er '.systemStart | sub("[.][0-9]+Z$"; "Z") | fromdateiso8601 | floor' \
           "${CNTOOLS_SHELLEY_GENESIS}" 2>/dev/null)" || return 1
