@@ -8,7 +8,7 @@ and this adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [14.2.4] - Unreleased
 #### Fixed
-- On Musashi, a deployment without a Shelley genesis file worked out slots 15 days ahead after the respin on 2026-12-18. The built-in start date was still the old chain's.
+- On Musashi, the built-in start date was still the old chain's after the respin on 2026-12-18, so slots worked out without a Shelley genesis file were 15 days ahead. The built-in date is mainly for Amaru and Dingo, which have no genesis files; cardano-node deployments read the start from theirs.
 
 ## [14.2.3] - Unreleased
 #### Fixed
