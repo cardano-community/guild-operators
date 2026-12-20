@@ -28,7 +28,7 @@
   "LeiosAdaptiveEndorsements": {
     "Enabled": true
   },
-  "MinBigLedgerPeersForTrustedState": 1,
+  "MinBigLedgerPeersForTrustedState": 3,
   "MinNodeVersion": "11.3.0.164-rc-2026w51",
   "PreparedForging": true,
   "Protocol": "Cardano",
