@@ -34,6 +34,13 @@ reset_fixtures() {
     cp -R "${ROOT_DIR}/files/configs/cnode/${network}" "${REPO}/files/configs/cnode/${network}"
     cp "${ROOT_DIR}/files/node-implementations/cnode/networks/${network}.json" \
       "${REPO}/files/node-implementations/cnode/networks/${network}.json"
+    # The same start whatever the network publishes today: a snapshot that
+    # names one relay, and the threshold of 1 that goes with it.
+    jq_edit "${REPO}/files/configs/cnode/${network}/peer-snapshot.json" \
+      '.bigLedgerPools |= [.[0] | .relays |= .[:1]]'
+    jq_edit "${REPO}/files/configs/cnode/${network}/config.json" \
+      'if has("Configuration") then .Configuration.Network.MinBigLedgerPeersForTrustedState = 1
+       else .MinBigLedgerPeersForTrustedState = 1 end'
     folder="${network/musashi/leios}"
     for path in "${REPO}/files/configs/cnode/${network}"/*; do
       name="${path##*/}"
@@ -41,8 +48,8 @@ reset_fixtures() {
         submitapi.json|db-sync-config.json) ;;
         config.json)
           # The book's own tracing, relative paths and consensus settings, which
-          # the tool replaces. Like the real book, Musashi says PraosMode and
-          # Dijkstra asks for 3 trusted big ledger peers.
+          # the tool replaces. Musashi's says PraosMode and names no trust
+          # threshold; Dijkstra's asks for 3 trusted big ledger peers.
           jq --arg network "${network}" 'walk(if type == "object" then with_entries(
                 if (.key | endswith("GenesisFile")) then .value = (.value | split("/") | last) else . end
               ) else . end) |
@@ -183,14 +190,22 @@ for network in musashi dijkstra mainnet preprod preview; do
 done
 [[ "$(checkout_hash)" == "${before}" ]] || fail "no upstream change, but the checkout changed"
 
-# The pre-release snapshots name one relay, so a fresh node must not wait for
-# more trusted big ledger peers than that.
-[[ "$(jq -r '.MinBigLedgerPeersForTrustedState' "${REPO}/files/configs/cnode/musashi/config.json")" == "1" ]] ||
-  fail "musashi waits for more big ledger peers than its snapshot has"
-[[ "$(jq -r '.Configuration.Network.MinBigLedgerPeersForTrustedState' "${REPO}/files/configs/cnode/dijkstra/config.json")" == "1" ]] ||
-  fail "dijkstra waits for more big ledger peers than its snapshot has"
 jq -e 'has("MinBigLedgerPeersForTrustedState") | not' "${REPO}/files/configs/cnode/mainnet/config.json" >/dev/null ||
   fail "mainnet overrides the node's trust threshold"
+
+# The fixture snapshots name one relay, so a fresh node must not wait for more
+# trusted big ledger peers than that, whatever the repository had before.
+summary="${TEST_ROOT}/summary.md"
+jq_edit "${REPO}/files/configs/cnode/musashi/config.json" 'del(.MinBigLedgerPeersForTrustedState)'
+bash "${TOOL}" musashi --summary "${summary}" || fail "musashi threshold update failed"
+[[ "$(jq -r '.MinBigLedgerPeersForTrustedState' "${REPO}/files/configs/cnode/musashi/config.json")" == "1" ]] ||
+  fail "musashi waits for more big ledger peers than its snapshot has"
+grep -qF "only 1 distinct relay" "${summary}" || fail "musashi summary does not explain the lower threshold"
+jq_edit "${REPO}/files/configs/cnode/dijkstra/config.json" '.Configuration.Network.MinBigLedgerPeersForTrustedState = 3'
+bash "${TOOL}" dijkstra --summary "${summary}" || fail "dijkstra threshold update failed"
+[[ "$(jq -r '.Configuration.Network.MinBigLedgerPeersForTrustedState' "${REPO}/files/configs/cnode/dijkstra/config.json")" == "1" ]] ||
+  fail "dijkstra waits for more big ledger peers than its snapshot has"
+grep -qF "only 1 distinct relay" "${summary}" || fail "dijkstra summary does not explain the lower threshold"
 
 # A snapshot with enough relays brings back what the book asks for, or the
 # node's default when the book says nothing.
