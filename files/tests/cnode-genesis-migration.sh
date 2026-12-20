@@ -200,15 +200,20 @@ cmp -s "${FILES}/topology.json" "${TEST_ROOT}/peerless.json" || fail "a topology
 grep -qF "has no local roots" "${WARNINGS}" || fail "a topology without peers was not reported"
 
 # --- Musashi and Dijkstra: the shipped trust threshold, in either config layout -----
+# The threshold follows the network's peer snapshot, so it is read from the
+# shipped config and not written here.
 old_deployment musashi
 refresh u
 [[ "$(jq -r '.ConsensusMode' "${FILES}/config.json")" == "GenesisMode" ]] || fail "musashi config is not in GenesisMode"
-[[ "$(jq -r '.MinBigLedgerPeersForTrustedState' "${FILES}/config.json")" == "1" ]] || fail "musashi did not get the shipped trust threshold"
+[[ "$(jq -r '.MinBigLedgerPeersForTrustedState' "${FILES}/config.json")" == \
+   "$(jq -r '.MinBigLedgerPeersForTrustedState' "${ROOT_DIR}/files/configs/cnode/musashi/config.json")" ]] ||
+  fail "musashi did not get the shipped trust threshold"
 
 old_deployment dijkstra
 refresh u
 [[ "$(jq -r '.Configuration.Consensus.ConsensusMode' "${FILES}/config.json")" == "GenesisMode" ]] || fail "dijkstra config is not in GenesisMode"
-[[ "$(jq -r '.Configuration.Network.MinBigLedgerPeersForTrustedState' "${FILES}/config.json")" == "1" ]] ||
+[[ "$(jq -r '.Configuration.Network.MinBigLedgerPeersForTrustedState' "${FILES}/config.json")" == \
+   "$(jq -r '.Configuration.Network.MinBigLedgerPeersForTrustedState' "${ROOT_DIR}/files/configs/cnode/dijkstra/config.json")" ]] ||
   fail "dijkstra did not get the shipped trust threshold"
 jq -e 'has("ConsensusMode") | not' "${FILES}/config.json" >/dev/null || fail "a flat key was added to a nested config"
 
