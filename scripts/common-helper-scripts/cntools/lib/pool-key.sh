@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pool-specific artifact validation and missing-only public derivation in staging.
 # shellcheck disable=SC2034
-# The BLS key type is spelled "…-Mininimal-…" by cardano-cli 11.7, which
+# The BLS key type is spelled "…-Mininimal-…" by cardano-cli 11.8, which
 # reads only that spelling.
 cntools_pool_key_validate() {
   local file="$1" role="$2" kind="$3" expected="" pattern=""

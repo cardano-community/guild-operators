@@ -15,7 +15,7 @@ CNTOOLS_TRANSACTION_MAX_WITNESS_BYTES=524288
 CNTOOLS_TRANSACTION_MAX_PACKAGE_BYTES=16777216
 # The only cardano-cli release CNTools runs: the shared companion pin of every
 # node implementation and network. Its output formats are the ones CNTools reads.
-CNTOOLS_TRANSACTION_CARDANO_CLI_VERSION="11.7.0.0"
+CNTOOLS_TRANSACTION_CARDANO_CLI_VERSION="11.8.0.0"
 CNTOOLS_TRANSACTION_TIMEOUT="${CNTOOLS_TRANSACTION_TIMEOUT:-60}"
 [[ "${CNTOOLS_TRANSACTION_TIMEOUT}" =~ ^[1-9][0-9]*$ ]] ||
   CNTOOLS_TRANSACTION_TIMEOUT=60
@@ -28,7 +28,7 @@ CNTOOLS_TRANSACTION_ED25519_SPKI_PREFIX="302a300506032b6570032100"
 CNTOOLS_TRANSACTION_VALIDATED_CLI_PATH=""
 CNTOOLS_TRANSACTION_VALIDATED_CLI_VERSION=""
 # The era of the transaction being built: "latest" (Conway in cardano-cli
-# 11.7) or "dijkstra". Nodes in the Dijkstra era accept Conway-era
+# 11.8) or "dijkstra". Nodes in the Dijkstra era accept Conway-era
 # transactions, and hardware wallets sign only those, so every transaction is
 # Conway-era unless it needs a Dijkstra feature on a network at protocol 12 or
 # later (see cntools_transaction_era_dijkstra_available). Signing, assembly,

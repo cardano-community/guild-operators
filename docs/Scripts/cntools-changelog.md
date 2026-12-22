@@ -6,6 +6,11 @@ All notable CNTools release changes are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [14.2.6] - Unreleased
+#### Changed
+- CNTools uses cardano-cli 11.8.0.0, which every node type now installs. Transaction reviews list the parts of a native script one by one instead of one line of code, and show the guards of a Dijkstra-era transaction.
+- BLS key registration stays off. cardano-cli 11.9.0.0 has the final BLS key format, but can't read pool data from cardano-node 11.2. On Dijkstra and Musashi, the pool review now also says that a BLS key registered with another tool would be removed.
+
 ## [14.2.5] - Unreleased
 #### Added
 - CNTools works with Dingo on Dijkstra and Musashi, which Guild now deploys there.

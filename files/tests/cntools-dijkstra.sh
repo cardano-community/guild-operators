@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CNTools with cardano-cli 11.7 and the Dijkstra era: only 11.7's certificate
+# CNTools with cardano-cli 11.8 and the Dijkstra era: only 11.8's certificate
 # field names and BLS key files are accepted, the per-transaction era, the
 # review guard against Dijkstra-only fields, the minimum pool margin, the pool's
 # BLS key in a registration, and BLS key registration being off until a
@@ -32,7 +32,7 @@ cntools_wallet_register_set_error() { CNTOOLS_WALLET_REGISTER_ERROR="$1"; }
 # ── margins ──────────────────────────────────────────────────────────────────
 for case in "0|0/1" "1|1/1" "0.035|7/200" "0.05|1/20" "7500000/100000000|3/40" "12345678/100000000|6172839/50000000" \
             "100000000/100000000|1/1" "0/100000000|0/1"; do
-  assert_eq "$(cntools_pool_margin_rational "${case%%|*}")" "${case#*|}" "margin ${case%%|*} as cardano-cli 11.7 shows it"
+  assert_eq "$(cntools_pool_margin_rational "${case%%|*}")" "${case#*|}" "margin ${case%%|*} as cardano-cli 11.8 shows it"
 done
 cntools_pool_margin_rational 2 >/dev/null && fail "a margin above 1 has a fraction"
 cntools_pool_margin_meets_minimum 1500000/100000000 0.015 || fail "1.5 % meets a 1.5 % minimum"
@@ -93,7 +93,7 @@ cntools_bech32_encode_into pool_bech32 "${CNTOOLS_POOL_REG_HEX}" pool
 cntools_bech32_encode_into reward_bech32 "e0${CNTOOLS_POOL_REG_REWARD_HASH}" stake_test
 assert_eq "$(cntools_pool_parameters_view_json | jq -c '{"pool id", "vrf key hash", margin, "reward account"}')" \
   "{\"pool id\":\"${pool_bech32}\",\"vrf key hash\":\"${CNTOOLS_POOL_REG_VRF_HASH}\",\"margin\":\"1/50\",\"reward account\":\"${reward_bech32}\"}" \
-  "pool parameters in the 11.7 names"
+  "pool parameters in the 11.8 names"
 # A decoded body built from the expected parameters; $1 = BLS key JSON or null.
 pool_view() {
   local params=''
@@ -147,7 +147,7 @@ for network in preprod dijkstra musashi; do
 done
 cntools_pool_registration_hardware_signer() { return 0; }
 cntools_pool_registration_era_select && fail "a hardware signer's modification that would remove the BLS key"
-[[ "${CNTOOLS_WALLET_REGISTER_ERROR}" == *"until a cardano-cli release"* ]] || fail "a hardware signer is told to sign with CLI keys"
+[[ "${CNTOOLS_WALLET_REGISTER_ERROR}" == *"until it can use a cardano-cli release"* ]] || fail "a hardware signer is told to sign with CLI keys"
 
 # Turned back on, a registration carries the pool's key from its folder.
 CNTOOLS_POOL_BLS_REGISTRATION=Y
