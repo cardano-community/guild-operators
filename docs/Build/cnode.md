@@ -308,7 +308,7 @@ which only overrides entries in `release.json`.
 
 | Network | Magic | cardano-node | cardano-cli | cardano-db-sync |
 | --- | --- | --- | --- | --- |
-| [dijkstra](https://book.world.dev.cardano.org/adv-dijkstra.html) | 6 | 11.2.0 (pre-release) | 11.8.0.0, the shared pin | `dijkstra-0-0` CI build, which reports 13.8.0.0 |
+| [dijkstra](https://book.world.dev.cardano.org/adv-dijkstra.html) | 6 | 11.2.4, the shared pin | 11.8.0.0, the shared pin | `dijkstra-0-0` CI build, which reports 13.8.0.0 |
 | [musashi](https://book.world.dev.cardano.org/adv-musashi.html) | 164 | The newest [Leios release](https://github.com/input-output-hk/ouroboros-leios/releases) | 11.8.0.0, the shared pin | None published |
 
 Musashi's Leios builds roll about weekly, so its node is not pinned: `-s d`
@@ -322,7 +322,7 @@ update.
 The overlays pin no cardano-cli: like every other network, both use the
 `release.json` companion. The Leios archive holds only the node and an older
 CLI, which isn't installed, so on Musashi `bech32` and
-`cardano-submit-api` come from cardano-node 11.2.0. No Koios endpoint is configured
+`cardano-submit-api` come from cardano-node 11.2.4. No Koios endpoint is configured
 for either network, so CNTools works from the local node unless you set
 `KOIOS_API`. The Mithril helpers don't support these networks.
 
@@ -337,8 +337,9 @@ because the cardano-cli release that fixes their key files needs a newer node
 These networks deploy from `alpha` unless you pass `-b`. Their config files
 change often, so a scheduled job, `pins.yml`, watches what each network requires and
 proposes a pull request for a person to merge: it updates the config, genesis files and
-peer snapshot with `files/tools/update-network-pins.sh`, and on Dijkstra also the node
-pin, read from `MinNodeVersion` in the book's config. It then checks the result on a
+peer snapshot with `files/tools/update-network-pins.sh`. If `MinNodeVersion` in the book's
+Dijkstra config asks for a newer node than the shared pin, it also gives Dijkstra a node
+pin of its own until the shared pin has caught up. It then checks the result on a
 real node. A changed genesis is flagged as a respin. You
 get an update by redeploying, and nothing changes on its own. db-sync on Dijkstra and
 the Dijkstra CLI stay manual, as nothing upstream names them. You can also run the tool

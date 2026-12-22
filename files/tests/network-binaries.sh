@@ -80,10 +80,13 @@ for overlay in "${ROOT_DIR}"/files/node-implementations/cnode/networks/*.json; d
     printf '  newest release     %s\n' "${tag}"
     check_component cardano-node latest "${url}" "${sha}"
   else
+    # An overlay without a node of its own installs the shared one.
+    node_release="${overlay}"
+    jq -e 'has("version")' "${overlay}" >/dev/null || node_release="${SHARED_RELEASE}"
     check_component cardano-node \
-      "$(jq -er '.version' "${overlay}")" \
-      "$(jq -er --arg arch "${ARCHITECTURE}" '.artifacts[$arch].url' "${overlay}")" \
-      "$(jq -er --arg arch "${ARCHITECTURE}" '.artifacts[$arch].sha256' "${overlay}")"
+      "$(jq -er '.version' "${node_release}")" \
+      "$(jq -er --arg arch "${ARCHITECTURE}" '.artifacts[$arch].url' "${node_release}")" \
+      "$(jq -er --arg arch "${ARCHITECTURE}" '.artifacts[$arch].sha256' "${node_release}")"
   fi
   # Every network installs the shared cardano-cli pin; no overlay has its own.
   check_component cardano-cli \
