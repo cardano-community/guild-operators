@@ -59,7 +59,7 @@ The `-i` component letters are:
 | `p` | Install or update PostgREST |
 | `r` | Reinstall HAProxy and its monitoring layer |
 | `m` | Install or update monitoring scripts |
-| `g` | Install or update the `pg_cardano` extension |
+| `g` | Install or update the `pg_cardano` extension. Its packages need a PostgreSQL minor release of November 2026 or later (15.20, 16.16, 17.12, 18.7) |
 | `c` | Overwrite HAProxy and PostgREST configuration |
 | `d` | Overwrite systemd definitions |
 
