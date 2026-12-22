@@ -21,7 +21,7 @@ own `-n`, `-t` and `-p` values and your own folder in the paths.
 
 - Upgrade one relay first, and check it before you move on to the other relays
   and the block producer.
-- This release runs cardano-node 11.2.4 and cardano-cli 11.8.0.0. `master`
+- This release runs cardano-node 11.2.4 and cardano-cli 11.9.0.0. `master`
   installed 11.0.1 and 11.0.0.0, so the first run installs the new versions
   with `-s d`. The new node may replay the ledger when it restarts, which can
   take several hours.

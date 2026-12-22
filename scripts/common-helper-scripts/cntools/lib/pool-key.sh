@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Pool-specific artifact validation and missing-only public derivation in staging.
 # shellcheck disable=SC2034
-# The BLS key type is spelled "…-Mininimal-…" by cardano-cli 11.8, which
-# reads only that spelling.
+# BLS keys in the final format of cardano-cli 11.9: the public key is written
+# uncompressed. Keys made by 11.8 and earlier are refused, as the node does.
 cntools_pool_key_validate() {
   local file="$1" role="$2" kind="$3" expected="" pattern=""
   case "${role}:${kind}" in
@@ -12,8 +12,8 @@ cntools_pool_key_validate() {
     kes:verification) expected='KesVerificationKey_ed25519_kes_2^6'; pattern='^5820[0-9a-fA-F]{64}$' ;;
     vrf:signing) expected=VrfSigningKey_PraosVRF; pattern='^5840[0-9a-fA-F]{128}$' ;;
     vrf:verification) expected=VrfVerificationKey_PraosVRF; pattern='^5820[0-9a-fA-F]{64}$' ;;
-    bls:signing) expected=BlsSigningKey_bls12-381-BLS-Signature-Mininimal-Signature-Size; pattern='^5820[0-9a-fA-F]{64}$' ;;
-    bls:verification) expected=BlsVerificationKey_bls12-381-BLS-Signature-Mininimal-Signature-Size; pattern='^5860[0-9a-fA-F]{192}$' ;;
+    bls:signing) expected=BlsSigningKey_bls12-381-BLS-Signature-Minimal-Signature-Size; pattern='^5820[0-9a-fA-F]{64}$' ;;
+    bls:verification) expected=BlsVerificationKey_bls12-381-BLS-Signature-Minimal-Signature-Size; pattern='^58c0[0-9a-fA-F]{384}$' ;;
     *) return 2 ;;
   esac
   cntools_pool_public_file_safe "${file}" || return 1

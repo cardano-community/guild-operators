@@ -12,8 +12,7 @@ cntools_pool_parse_local() {
   [[ "$(jq 'length' "${file}")" != 0 ]] || return 4
   record="$(jq -er --arg hex "${hex}" --arg bech "${bech}" '
     if length != 1 then error("unexpected pools") else (.[$hex] // .[$bech]) end |
-    select(type == "object" and has("poolParams") and has("retiring")) |
-    select(.poolParams | type == "object" and length > 0) |
+    select(type == "object" and has("accountId") and has("futureStakePoolParams") and has("retiring")) |
     if .retiring == null then "registered\u001f-"
     elif (.retiring | type == "number" and . >= 0 and floor == . and . <= 2147483647)
       then "retiring\u001f" + (.retiring | tostring)

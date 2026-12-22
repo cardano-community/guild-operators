@@ -66,7 +66,7 @@ cntools_pool_retirement_collect() {
   CNTOOLS_WALLET_REGISTER_DEPOSIT=0
   # The refund is the deposit paid at registration; chain data has it, the
   # protocol parameter is the fallback.
-  CNTOOLS_POOL_RETIRE_DEPOSIT="$(jq -r '.current.spsDeposit // .current.deposit // empty | tostring' <<< "${CNTOOLS_POOL_REG_STATE}")"
+  CNTOOLS_POOL_RETIRE_DEPOSIT="$(jq -r '.current.deposit // empty | tostring' <<< "${CNTOOLS_POOL_REG_STATE}")"
   [[ "${CNTOOLS_POOL_RETIRE_DEPOSIT}" =~ ^[0-9]+$ ]] ||
     cntools_wallet_query_json_uint_field CNTOOLS_POOL_RETIRE_DEPOSIT "${CNTOOLS_FUNDING_PROTOCOL}" stakePoolDeposit || CNTOOLS_POOL_RETIRE_DEPOSIT=''
   CNTOOLS_POOL_REG_PROTOCOL_STATE="$(jq -cS . "${CNTOOLS_FUNDING_PROTOCOL}")" || return 1
@@ -83,8 +83,8 @@ cntools_pool_retirement_reward_check() {
   CNTOOLS_POOL_RETIRE_REWARD_ADDRESS='' CNTOOLS_POOL_RETIRE_REWARD_STATE=unknown
   # Unit separators keep empty fields (tabs are whitespace to read).
   IFS=$'\037' read -r pending_key pending_script current_key current_script koios < <(jq -r '
-    [.pending.spsAccountId.keyHash // "", .pending.spsAccountId.scriptHash // "", .current.spsAccountId.keyHash // "",
-     .current.spsAccountId.scriptHash // "", .current.reward_addr // ""] | map(tostring) | join("\u001f")' <<< "${CNTOOLS_POOL_REG_STATE}" 2>/dev/null) || return 0
+    [.pending.accountId.keyHash // "", .pending.accountId.scriptHash // "", .current.accountId.keyHash // "",
+     .current.accountId.scriptHash // "", .current.reward_addr // ""] | map(tostring) | join("\u001f")' <<< "${CNTOOLS_POOL_REG_STATE}" 2>/dev/null) || return 0
   if [[ -n "${pending_key}" ]]; then credential="${pending_key}"
   elif [[ -n "${pending_script}" ]]; then credential="${pending_script}" kind=script
   elif [[ -n "${current_key}" ]]; then credential="${current_key}"

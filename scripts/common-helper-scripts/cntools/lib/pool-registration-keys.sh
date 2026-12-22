@@ -68,8 +68,8 @@ cntools_pool_owner_add() {
 cntools_pool_registration_chain_settings() {
   local settings=''
   if [[ "$(jq -c '.pending // {}' <<< "${CNTOOLS_POOL_REG_STATE}")" != '{}' ]]; then
-    settings="$(jq -c '.pending | {pledgeLovelace:(.spsPledge|tostring),costLovelace:(.spsCost|tostring),margin:(.spsMargin|tostring),
-      reward:.spsAccountId.keyHash,owners:.spsOwners,relays:.spsRelays,metadata:(.spsMetadata // null)}' <<< "${CNTOOLS_POOL_REG_STATE}")" || return 1
+    settings="$(jq -c '.pending | {pledgeLovelace:(.pledge|tostring),costLovelace:(.cost|tostring),margin:(.margin|tostring),
+      reward:.accountId.keyHash,owners,relays,metadata}' <<< "${CNTOOLS_POOL_REG_STATE}")" || return 1
   else
     settings="$(jq -c '.current' <<< "${CNTOOLS_POOL_REG_STATE}")" || return 1
   fi
@@ -106,15 +106,18 @@ cntools_pool_registration_baseline_set() {
     CNTOOLS_POOL_REG_BASELINE="$(cntools_pool_registration_settings_canonical "${settings}")" || CNTOOLS_POOL_REG_BASELINE=''
 }
 
-# Changed settings as review labels ("Pledge, Margin"); empty for a no-op.
+# Changed settings as review labels ("Pledge, Margin"); empty for a no-op. From
+# protocol 12 on, a BLS key the pool doesn't have on chain yet is a change too.
 cntools_pool_registration_changes_into() {
   # Locals avoid "changes": callers pass that name to be assigned by printf -v.
-  local prc_output="$1" prc_current='' prc_list=''
+  local prc_output="$1" prc_current='' prc_list='' prc_bls='' prc_role=''
   [[ -n "${CNTOOLS_POOL_REG_BASELINE}" ]] || { printf -v "${prc_output}" '%s' ''; return 0; }
   prc_current="$(cntools_pool_registration_settings_canonical "$(cntools_pool_registration_current_settings)")" || return 1
   prc_list="$(jq -rn --argjson old "${CNTOOLS_POOL_REG_BASELINE}" --argjson new "${prc_current}" '
     [["pledge","Pledge"],["cost","Fixed cost"],["margin","Margin"],["reward","Reward account"],["owners","Owners"],
      ["relays","Relays"],["metadata","Metadata"]] | map(select($old[.[0]] != $new[.[0]]) | .[1]) | join(", ")')" || return 1
+  cntools_pool_registration_bls_preview_into prc_bls prc_role
+  case "${prc_bls}" in 'New · '*|'Added · '*|'Replaces '*) prc_list+="${prc_list:+, }BLS key" ;; esac
   printf -v "${prc_output}" '%s' "${prc_list}"
 }
 

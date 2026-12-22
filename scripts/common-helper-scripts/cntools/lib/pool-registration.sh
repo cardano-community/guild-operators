@@ -19,16 +19,6 @@ CNTOOLS_POOL_REG_MIN_MARGIN=0
 CNTOOLS_POOL_REG_BLS_SKEY=''
 CNTOOLS_POOL_REG_BLS_EXPECTED=null
 CNTOOLS_POOL_REG_BLS_NOTE=''
-# BLS key registration is off on every network for now. cardano-cli 11.8.0.0
-# labels BLS key files "...-Mininimal-...", writes the public key compressed
-# and computes the proof of possession with the older domain tag; nodes from
-# 11.3 on, such as Musashi's, refuse all three. 11.9.0.0 fixes them, but its
-# "query pool-state" fails on node 11.2 (cardano-cli#1530), so it can't be the
-# pin yet. Set this to Y when the pinned cardano-cli is 11.9 or later.
-CNTOOLS_POOL_BLS_REGISTRATION=N
-# cardano-cli 11.8 reads the key a Musashi pool has on chain as null, so the
-# review can't say that there is none.
-CNTOOLS_POOL_BLS_OFF_NOTE='None · CNTools registers no BLS keys for now, and a key the pool registered with another tool would be removed'
 
 cntools_pool_registration_operation_set() {
   # The title is the menu label; the noun and intent keep the verb.
@@ -103,9 +93,8 @@ cntools_pool_registration_state_into() {
   format="${CNTOOLS_POOL_CHAIN_SOURCE[index]}"
   if [[ "${format}" == 'Local node' ]]; then
     pool_state="$(jq -cS --arg retirement "${CNTOOLS_POOL_RETIREMENT[index]}" --argjson pending "${CNTOOLS_POOL_FUTURE[index]}" '
-      {registered:true,retirement:$retirement,current:{pledgeLovelace:(.spsPledge|tostring),costLovelace:(.spsCost|tostring),
-       margin:(.spsMargin|tostring),vrf:.spsVrf,reward:.spsAccountId.keyHash,owners:(.spsOwners|sort),
-       relays:.spsRelays,metadata:(.spsMetadata // null),bls:(.spsBlsKey.bksKey.blsPubKey // null)},pending:$pending}' <<< "${CNTOOLS_POOL_CURRENT[index]}")" || return 1
+      {registered:true,retirement:$retirement,current:{pledgeLovelace:(.pledge|tostring),costLovelace:(.cost|tostring),
+       margin:(.margin|tostring),vrf,reward:.accountId.keyHash,owners:(.owners|sort),relays,metadata,blsKey},pending:$pending}' <<< "${CNTOOLS_POOL_CURRENT[index]}")" || return 1
   elif [[ "${format}" == 'Koios API' ]]; then
     address="$(jq -er .reward_addr <<< "${CNTOOLS_POOL_CURRENT[index]}")" || return 1
     cntools_wallet_reward_credential_into reward "${address}" || return 1
@@ -119,7 +108,7 @@ cntools_pool_registration_state_into() {
        relays:(.relays|map(if .dns != null then {"single host name":{dnsName:.dns,port:.port}}
          elif .srv != null then {"multi host name":{dnsName:.srv}}
          else {"single host address":{IPv4:.ipv4,IPv6:.ipv6,port:.port}} end)),
-       metadata:(if .meta_url == null and .meta_hash == null then null else {url:.meta_url,hash:.meta_hash} end)},pending:{}}' \
+       metadata:(if .meta_url == null and .meta_hash == null then null else {url:.meta_url,hash:.meta_hash} end),blsKey:(.bls_key // null)},pending:{}}' \
        <<< "${CNTOOLS_POOL_CURRENT[index]}")" || return 1
   else return 1; fi
   jq -e '.current | (.reward|type == "string" and test("^[0-9a-f]{56}$")) and
@@ -183,7 +172,7 @@ cntools_pool_registration_collect() {
     cntools_wallet_register_set_error 'The local VRF key differs from the registered pool. Recover its original VRF key before modification.'; return 1
   fi
   if [[ "${registered}" == true && "$(jq -c '.pending // {}' <<< "${CNTOOLS_POOL_REG_STATE}")" != '{}' &&
-        "$(jq -r .pending.spsVrf <<< "${CNTOOLS_POOL_REG_STATE}")" != "${CNTOOLS_POOL_REG_VRF_HASH}" ]]; then
+        "$(jq -r .pending.vrf <<< "${CNTOOLS_POOL_REG_STATE}")" != "${CNTOOLS_POOL_REG_VRF_HASH}" ]]; then
     cntools_wallet_register_set_error 'A pending pool update uses a different VRF key. Resolve its VRF identity before modifying; the pending update will not be overwritten silently.'; return 1
   fi
   cntools_wallet_query_json_uint_field CNTOOLS_POOL_REG_MIN_COST "${CNTOOLS_FUNDING_PROTOCOL}" minPoolCost &&
@@ -284,26 +273,24 @@ cntools_pool_registration_bls_generate() {
   cntools_transaction_log POOL "BLS key created pool=${directory##*/}"
 }
 
+# The BLS key the pool has on chain, empty without one. An update that waits
+# for the next epoch counts before the parameters in force.
+cntools_pool_registration_bls_registered() {
+  jq -r '(if (.pending // {}) != {} then .pending else .current end) | .blsKey // empty | ascii_downcase' <<< "${CNTOOLS_POOL_REG_STATE}"
+}
+
 # Choose the era of a registration or modification. On a network at protocol
-# 12 or later, with BLS key registration on (CNTOOLS_POOL_BLS_REGISTRATION), it
-# is a Dijkstra-era transaction that carries the pool's BLS key (created in the
-# pool folder when there is none). It stays Conway-era without a BLS key while
-# registration is off, and for a hardware signer. Both are refused when the
-# pool already has a BLS key on chain: the registration would remove it.
+# 12 or later it is a Dijkstra-era transaction that carries the pool's BLS key
+# (created in the pool folder when there is none). With a hardware signer it
+# stays Conway-era without a BLS key, and is refused when the pool already has
+# one on chain: the registration would remove it.
 cntools_pool_registration_era_select() {
   local directory="${CNTOOLS_POOL_DIRECTORIES[CNTOOLS_POOL_REG_INDEX]}" skey='' vkey='' registered='' public=''
   cntools_transaction_era_reset
   CNTOOLS_POOL_REG_BLS_SKEY=''; CNTOOLS_POOL_REG_BLS_EXPECTED=null; CNTOOLS_POOL_REG_BLS_NOTE=''
   [[ "${CNTOOLS_WALLET_REGISTER_OPERATION}" != pool-retire ]] || return 0
   cntools_transaction_era_dijkstra_available "${CNTOOLS_WALLET_REGISTER_PROTOCOL_FILE:-${CNTOOLS_FUNDING_PROTOCOL:-}}" || return 0
-  registered="$(jq -r '.current.bls // empty' <<< "${CNTOOLS_POOL_REG_STATE}")"
-  if [[ "${CNTOOLS_POOL_BLS_REGISTRATION}" != Y ]]; then
-    if [[ -n "${registered}" ]]; then
-      cntools_wallet_register_set_error "This pool has a BLS key on chain. CNTools doesn't register BLS keys until it can use a cardano-cli release with the final key format, and a registration without the key would remove it. Leave the pool unchanged for now."; return 1
-    fi
-    CNTOOLS_POOL_REG_BLS_NOTE="${CNTOOLS_POOL_BLS_OFF_NOTE}"
-    return 0
-  fi
+  registered="$(cntools_pool_registration_bls_registered)" || return 1
   if cntools_pool_registration_hardware_signer; then
     if [[ -n "${registered}" ]]; then
       cntools_wallet_register_set_error 'This pool has a BLS key on chain. Hardware wallets sign Conway-era transactions only, and a Conway-era registration would remove the key. Sign with CLI keys to keep it.'; return 1
@@ -323,14 +310,14 @@ cntools_pool_registration_era_select() {
     CNTOOLS_POOL_REG_BLS_NOTE="New · created in ${skey}; the block producer needs it to vote"
   fi
   cntools_pool_key_validate "${directory}/${skey}" bls signing && cntools_pool_key_validate "${directory}/${vkey}" bls verification || {
-    cntools_wallet_register_set_error "The pool's BLS key files ${skey} and ${vkey} are invalid."; return 1;
+    cntools_wallet_register_set_error "The pool's BLS key files ${skey} and ${vkey} are invalid, or cardano-cli 11.8 or earlier made them in a format nodes refuse. Move both out of the pool folder, and CNTools creates a new pair."; return 1;
   }
   public="$(jq -r '.cborHex[4:] | ascii_downcase' "${directory}/${vkey}")" || return 1
   CNTOOLS_POOL_REG_BLS_SKEY="${directory}/${skey}"
   CNTOOLS_POOL_REG_BLS_EXPECTED="$(jq -cn --arg key "${public}" '{blsPubKey:$key}')" || return 1
   if [[ -z "${CNTOOLS_POOL_REG_BLS_NOTE}" ]]; then
     if [[ -z "${registered}" ]]; then CNTOOLS_POOL_REG_BLS_NOTE="Added · ${public:0:16}…"
-    elif [[ "${registered,,}" == "${public}" ]]; then CNTOOLS_POOL_REG_BLS_NOTE="Kept · ${public:0:16}…"
+    elif [[ "${registered}" == "${public}" ]]; then CNTOOLS_POOL_REG_BLS_NOTE="Kept · ${public:0:16}…"
     else CNTOOLS_POOL_REG_BLS_NOTE="Replaces the registered key · ${public:0:16}…"; fi
   fi
   CNTOOLS_TRANSACTION_ERA=dijkstra
@@ -348,13 +335,7 @@ cntools_pool_registration_bls_preview_into() {
     pbp_text="${CNTOOLS_POOL_REG_BLS_NOTE}"; [[ "${pbp_text}" != None* ]] || pbp_role=warning; return 0
   fi
   cntools_transaction_era_dijkstra_available "${CNTOOLS_WALLET_REGISTER_PROTOCOL_FILE:-${CNTOOLS_FUNDING_PROTOCOL:-}}" || return 0
-  registered="$(jq -r '.current.bls // empty' <<< "${CNTOOLS_POOL_REG_STATE}")"
-  if [[ "${CNTOOLS_POOL_BLS_REGISTRATION}" != Y ]]; then
-    pbp_role=warning
-    if [[ -n "${registered}" ]]; then pbp_text='Would be removed · CNTools registers no BLS keys for now'
-    else pbp_text="${CNTOOLS_POOL_BLS_OFF_NOTE}"; fi
-    return 0
-  fi
+  registered="$(cntools_pool_registration_bls_registered)" || return 0
   if cntools_pool_registration_hardware_signer; then
     pbp_role=warning
     if [[ -n "${registered}" ]]; then pbp_text='Would be removed · sign with CLI keys to keep it'
@@ -365,7 +346,7 @@ cntools_pool_registration_bls_preview_into() {
   if [[ ! -e "${directory}/${skey}" ]]; then pbp_text="New · created in ${skey} when the transaction is built"; pbp_role=accent; return 0; fi
   public="$(jq -r '.cborHex[4:] | ascii_downcase' "${directory}/${vkey}" 2>/dev/null)" || public=''
   if [[ -z "${registered}" ]]; then pbp_text="Added · ${public:0:16}…"; pbp_role=accent
-  elif [[ "${registered,,}" == "${public}" ]]; then pbp_text="Kept · ${public:0:16}…"
+  elif [[ "${registered}" == "${public}" ]]; then pbp_text="Kept · ${public:0:16}…"
   else pbp_text="Replaces the registered key · ${public:0:16}…"; pbp_role=warning; fi
 }
 
@@ -453,7 +434,7 @@ cntools_pool_registration_validate_body() {
     (if $operation == "pool-retire" then .certificates[0]["Pool retirement"] == $params else
       (.certificates[0]["Pool registration"]["pool params"] |
         (if $bls == null then has("bls key") | not
-         else ."bls key".blsPubKey == $bls.blsPubKey and (."bls key".blsPossessionProof | type == "string" and test("^[0-9a-f]{96}$")) end) and
+         else ."bls key".blsPubKey == $bls.blsPubKey and (."bls key".blsPossessionProof | type == "string" and test("^[0-9a-f]{192}$")) end) and
         (del(."bls key") | .owners |= sort) == $viewParams) end) and
     (.inputs|sort) == $inputs and .fee == $fee and
     (."validity range"["upper bound"]|if . == null then "" else tostring end) == $expiry and ."validity range"["lower bound"] == null and

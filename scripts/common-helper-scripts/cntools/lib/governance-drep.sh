@@ -286,7 +286,7 @@ cntools_drep_lifecycle_plan_create() {
 }
 
 # These are the CLI's authoritative decoded certificate fields, in the names
-# cardano-cli 11.8 uses. Never rely on intent JSON alone.
+# cardano-cli 11.9 uses. Never rely on intent JSON alone.
 cntools_drep_lifecycle_validate_body() {
   local view="" kind="" credential='DRep credential' amount=deposit anchor=anchor expected="null" inputs="[]" credential_type=keyHash lower=''
   [[ "${CNTOOLS_DREP_LIFECYCLE_KIND:-key}" != script ]] || credential_type=scriptHash

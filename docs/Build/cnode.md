@@ -292,7 +292,7 @@ the common environment is explicitly replaced with `-s s`.
 The current manifest was verified against the official
 [cardano-node 11.2.4 release](https://github.com/IntersectMBO/cardano-node/releases/tag/11.2.4)
 and
-[cardano-cli 11.8.0.0 release](https://github.com/IntersectMBO/cardano-cli/releases/tag/cardano-cli-11.8.0.0),
+[cardano-cli 11.9.0.0 release](https://github.com/IntersectMBO/cardano-cli/releases/tag/cardano-cli-11.9.0.0),
 using their published GitHub release-asset digests.
 The companion Koios bundles, pinned Catalyst Toolbox and GHCup binaries,
 openBlockPerf installer, and hardware-wallet support files were fully
@@ -308,8 +308,8 @@ overrides entries in `release.json`.
 
 | Network | Magic | cardano-node | cardano-cli | cardano-db-sync |
 | --- | --- | --- | --- | --- |
-| [dijkstra](https://book.world.dev.cardano.org/adv-dijkstra.html) | 6 | 11.2.4, the shared pin | 11.8.0.0, the shared pin | None published |
-| [musashi](https://book.world.dev.cardano.org/adv-musashi.html) | 164 | The newest [Leios release](https://github.com/input-output-hk/ouroboros-leios/releases) | 11.8.0.0, the shared pin | None published |
+| [dijkstra](https://book.world.dev.cardano.org/adv-dijkstra.html) | 6 | 11.2.4, its own pin | 11.9.0.0, the shared pin | None published |
+| [musashi](https://book.world.dev.cardano.org/adv-musashi.html) | 164 | The newest [Leios release](https://github.com/input-output-hk/ouroboros-leios/releases) | 11.9.0.0, the shared pin | None published |
 
 Musashi's Leios builds roll about weekly, so its node is not pinned: `-s d`
 installs the newest Leios release each time, checked against the SHA-256 digest
@@ -328,9 +328,8 @@ for either network, so CNTools works from the local node unless you set
 
 Both networks are in the Dijkstra era (protocol 12). A block producer there can
 register a BLS key with its pool, which places it in the pool set the Leios
-voting committee is drawn from. CNTools doesn't register BLS keys for now,
-because the cardano-cli release that fixes their key files needs a newer node
-(see [Dijkstra era](../Scripts/cntools-common.md#dijkstra-era)). When
+voting committee is drawn from. **Pool → Register / Modify** in CNTools creates
+and registers it (see [Dijkstra era](../Scripts/cntools-common.md#dijkstra-era)). When
 `bls.skey` is in the folder of `POOL_NAME`, `cnode.sh` starts the node with
 `--shelley-bls-key`, if the node release has that option.
 
