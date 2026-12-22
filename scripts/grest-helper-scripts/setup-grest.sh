@@ -360,7 +360,12 @@ SGVERSION=v1.5.0rc
   }
 
   deploy_pgcardano_ext() {
+    local pg_major pg_version pg_libdir pgcardano_lib output
     printf "[Re]Installing pg_cardano extension..\n"
+    # Ask the server itself: when several PostgreSQL versions are installed, pg_config can belong to another one
+    IFS='|' read -r pg_major pg_version pg_libdir < <(psql -qtAX -d "${PGDATABASE}" -c "SELECT current_setting('server_version_num')::int / 10000, split_part(current_setting('server_version'), ' ', 1), setting FROM pg_config WHERE name = 'PKGLIBDIR'" 2>/dev/null)
+    [[ "${pg_major}" =~ ^[0-9]+$ && -d "${pg_libdir}" ]] || err_exit "Could not read the PostgreSQL version and library folder from database ${PGDATABASE}"
+    pgcardano_lib="${pg_libdir}/pg_cardano.so"
     pushd ~/tmp >/dev/null || err_exit
     ARCH=$(uname -m)
     if [ -z "${ARCH##*aarch64*}" ]; then
@@ -369,25 +374,30 @@ SGVERSION=v1.5.0rc
       pgcardano_binary=linux_amd64.tar.gz
     fi
     # The share holds the pg_cardano release files under the names they have on GitHub
-    pgcardano_asset_url="https://share.koios.rest/api/public/dl/xFdZDfM4/bin/pg_cardano_v1.3.0_${pgcardano_binary}"
+    pgcardano_asset_url="https://share.koios.rest/api/public/dl/xFdZDfM4/bin/pg_cardano_v1.3.1_${pgcardano_binary}"
     if curl -sL -f -m ${CURL_TIMEOUT} -o pg_cardano.tar.gz "${pgcardano_asset_url}"; then
       tar xf pg_cardano.tar.gz &>/dev/null && rm -f pg_cardano.tar.gz
       pushd pg_cardano >/dev/null || err_exit
       [[ -f install.sh ]] || err_exit "pg_cardano tar downloaded but install.sh script not found after attempting to extract package!"
-      # install.sh copies the new library over the installed one. A session that has the installed one loaded then fails
-      # and takes PostgreSQL down with it, so move that file away first: such sessions keep it until they end.
-      pgcardano_lib="$(pg_config --pkglibdir)/pg_cardano.so"
-      [[ -f "${pgcardano_lib}" ]] && sudo mv -f "${pgcardano_lib}" "${pgcardano_lib}.old"
-      if ! ./install.sh >/dev/null 2>&1; then
-        [[ -f "${pgcardano_lib}.old" ]] && sudo mv -f "${pgcardano_lib}.old" "${pgcardano_lib}"
-        err_exit "pg_cardano: Execution of install.sh script failed!"
+      # Keep the installed library until the new one has loaded
+      [[ -f "${pgcardano_lib}" ]] && sudo cp -pf "${pgcardano_lib}" "${pgcardano_lib}.old"
+      # Without --pg-version, install.sh asks which version to use when several are installed
+      if ! output=$(./install.sh --pg-version "${pg_major}" 2>&1); then
+        sudo rm -f "${pgcardano_lib}.old"
+        err_exit "pg_cardano: Execution of install.sh script failed! ${output}"
       fi
-      sudo rm -f "${pgcardano_lib}.old"
     else
       # Stop here: carrying on would re-create the extension from the files already installed, as if the update had worked
       err_exit "Could not download ${pgcardano_asset_url}"
     fi
-    psql -qtAX -d ${PGDATABASE} -c "DROP EXTENSION IF EXISTS pg_cardano;CREATE EXTENSION pg_cardano;" >/dev/null
+    # Both statements run in one transaction, so a failure leaves the installed extension as it was
+    if ! output=$(psql -qtAX -d ${PGDATABASE} -c "DROP EXTENSION IF EXISTS pg_cardano;CREATE EXTENSION pg_cardano;" 2>&1); then
+      [[ -f "${pgcardano_lib}.old" ]] && sudo mv -f "${pgcardano_lib}.old" "${pgcardano_lib}"
+      # The packages are built against the newest PostgreSQL minor releases and use functions that older ones lack
+      [[ "${output}" == *"undefined symbol"* ]] && output+=" - PostgreSQL ${pg_version} is too old for this pg_cardano package: update PostgreSQL ${pg_major} to its latest minor release, restart it and try again."
+      err_exit "pg_cardano was not updated: ${output}"
+    fi
+    sudo rm -f "${pgcardano_lib}.old"
     # Sessions opened before the update keep the old library, and PostgREST keeps its sessions open: restart it if it runs
     sudo systemctl try-restart "${CNODE_VNAME}-postgrest.service" 2>/dev/null || true
   }

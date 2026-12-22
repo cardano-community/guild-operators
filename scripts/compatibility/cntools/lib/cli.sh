@@ -186,7 +186,7 @@ ck_cli_transaction() {
   cp "$dir/view.json" "$CK_CASE_DIR/decoded.json"
 }
 # The certificate fields CNTools compares in a decoded transaction, in the
-# names cardano-cli 11.7 uses (renamed in cardano-cli#1488). CNTools reads only
+# names cardano-cli 11.8 uses (renamed in cardano-cli#1488). CNTools reads only
 # these, so a candidate that names them differently must fail here.
 ck_cli_certificate_views() {
   local kind='' margin='' dir="$CK_WORK/views" input=''
@@ -218,7 +218,7 @@ ck_cli_dijkstra_pool() {
   ck_require_file "$CK_WORK/base.addr" && ck_require_file "$CK_WORK/cold.vkey" && ck_require_file "$CK_WORK/vrf.vkey" || return 78
   mkdir -p "$dir"; addr="$(< "$CK_WORK/base.addr")"
   CK_SECRET=Y ck_cli "$dir/out" dijkstra node key-gen-BLS --verification-key-file "$dir/bls.vkey" --signing-key-file "$dir/bls.skey" || return
-  # cardano-cli 11.7 spells the key type "Mininimal"; CNTools reads only that.
+  # cardano-cli 11.8 spells the key type "Mininimal"; CNTools reads only that.
   ck_assert "$dir/bls.vkey" '.type == "BlsVerificationKey_bls12-381-BLS-Signature-Mininimal-Signature-Size" and (.cborHex | test("^5860[0-9a-f]{192}$"))' 'BLS verification key envelope' || return
   jq -e '.type == "BlsSigningKey_bls12-381-BLS-Signature-Mininimal-Signature-Size" and (.cborHex | test("^5820[0-9a-f]{64}$"))' "$dir/bls.skey" >/dev/null || { ck_note 'Unexpected BLS signing key envelope'; return 1; }
   public="$(jq -r '.cborHex[4:]' "$dir/bls.vkey")"
@@ -283,7 +283,7 @@ ck_cli_minimum_ada() {
   ck_cli "$CK_WORK/minimum-plain" latest transaction calculate-min-required-utxo --protocol-params-file "$CK_HOME/lib/data/protocol.json" --tx-out "$addr+10000000" || return
   ck_cli "$CK_WORK/minimum-assets" latest transaction calculate-min-required-utxo --protocol-params-file "$CK_HOME/lib/data/protocol.json" --tx-out "$addr+10000000 + 1 $policy.74657374" || return
   plain="$(< "$CK_WORK/minimum-plain")"; assets="$(< "$CK_WORK/minimum-assets")"
-  # cardano-cli 11.7 prints "Coin <lovelace>", the only form CNTools reads.
+  # cardano-cli 11.8 prints "Coin <lovelace>", the only form CNTools reads.
   [[ "$plain" =~ ^Coin\ ([0-9]+)$ ]] || { ck_note 'Unexpected minimum-ADA output'; return 1; }; minimum="${BASH_REMATCH[1]}"
   [[ "$assets" =~ ^Coin\ ([0-9]+)$ ]] || { ck_note 'Unexpected token minimum-ADA output'; return 1; }
   (( BASH_REMATCH[1] > minimum && minimum > 0 )) || { ck_note 'Token minimum-ADA should exceed an equivalent ADA-only output'; return 1; }

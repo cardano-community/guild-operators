@@ -30,7 +30,7 @@ size. No extra fee margin is added.
 It also builds a Dijkstra-era pool registration with a newly generated BLS key,
 using the synthetic Dijkstra parameters in `lib/data/protocol-dijkstra.json`,
 and a transaction with a direct deposit that CNTools must refuse. CNTools reads
-only the output formats of the pinned cardano-cli 11.7.0.0: the decoded pool
+only the output formats of the pinned cardano-cli 11.8.0.0: the decoded pool
 and DRep certificates, the BLS key files, and the fee and minimum-ADA text are
 checked against them, so a candidate that changes any of them fails.
 
