@@ -19,14 +19,16 @@ CNTOOLS_POOL_REG_MIN_MARGIN=0
 CNTOOLS_POOL_REG_BLS_SKEY=''
 CNTOOLS_POOL_REG_BLS_EXPECTED=null
 CNTOOLS_POOL_REG_BLS_NOTE=''
-# BLS key registration is off on every network for now. cardano-cli 11.7.0.0
-# (cardano-crypto-class 2.6.0.0) labels BLS key files "...-Mininimal-..." and
-# computes the proof of possession with the older domain tag. cardano-base
-# master fixes both (cardano-base#695), but no release has the fix yet:
-# Musashi's Leios node already uses it and refuses 11.7's key files, and later
-# releases may too (cardano-keys#16). Set this to Y once a pinned cardano-cli
-# release has both fixes.
+# BLS key registration is off on every network for now. cardano-cli 11.8.0.0
+# labels BLS key files "...-Mininimal-...", writes the public key compressed
+# and computes the proof of possession with the older domain tag; nodes from
+# 11.3 on, such as Musashi's, refuse all three. 11.9.0.0 fixes them, but its
+# "query pool-state" fails on node 11.2 (cardano-cli#1530), so it can't be the
+# pin yet. Set this to Y when the pinned cardano-cli is 11.9 or later.
 CNTOOLS_POOL_BLS_REGISTRATION=N
+# cardano-cli 11.8 reads the key a Musashi pool has on chain as null, so the
+# review can't say that there is none.
+CNTOOLS_POOL_BLS_OFF_NOTE='None · CNTools registers no BLS keys for now, and a key the pool registered with another tool would be removed'
 
 cntools_pool_registration_operation_set() {
   # The title is the menu label; the noun and intent keep the verb.
@@ -297,9 +299,9 @@ cntools_pool_registration_era_select() {
   registered="$(jq -r '.current.bls // empty' <<< "${CNTOOLS_POOL_REG_STATE}")"
   if [[ "${CNTOOLS_POOL_BLS_REGISTRATION}" != Y ]]; then
     if [[ -n "${registered}" ]]; then
-      cntools_wallet_register_set_error "This pool has a BLS key on chain. CNTools doesn't register BLS keys until a cardano-cli release fixes their key files and proofs, and a registration without the key would remove it. Leave the pool unchanged for now."; return 1
+      cntools_wallet_register_set_error "This pool has a BLS key on chain. CNTools doesn't register BLS keys until it can use a cardano-cli release with the final key format, and a registration without the key would remove it. Leave the pool unchanged for now."; return 1
     fi
-    CNTOOLS_POOL_REG_BLS_NOTE='None · CNTools registers no BLS keys until a cardano-cli release fixes their key files and proofs'
+    CNTOOLS_POOL_REG_BLS_NOTE="${CNTOOLS_POOL_BLS_OFF_NOTE}"
     return 0
   fi
   if cntools_pool_registration_hardware_signer; then
@@ -350,7 +352,7 @@ cntools_pool_registration_bls_preview_into() {
   if [[ "${CNTOOLS_POOL_BLS_REGISTRATION}" != Y ]]; then
     pbp_role=warning
     if [[ -n "${registered}" ]]; then pbp_text='Would be removed · CNTools registers no BLS keys for now'
-    else pbp_text='None · CNTools registers no BLS keys until a cardano-cli release fixes their key files and proofs'; fi
+    else pbp_text="${CNTOOLS_POOL_BLS_OFF_NOTE}"; fi
     return 0
   fi
   if cntools_pool_registration_hardware_signer; then

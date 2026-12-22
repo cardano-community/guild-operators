@@ -47,7 +47,7 @@ assert_eq "$(jq -er '.companions | has("cardano-db-sync")' "${BASE_RELEASE}")" "
 # --- pinned versions ------------------------------------------------------------
 render_release dijkstra
 assert_eq "$(jq -er '.version' "${RELEASE}")" "11.2.0" "Dijkstra node"
-assert_eq "$(jq -er '.companions["cardano-cli"].version' "${RELEASE}")" "11.7.0.0" "Dijkstra cli"
+assert_eq "$(jq -er '.companions["cardano-cli"].version' "${RELEASE}")" "11.8.0.0" "Dijkstra cli"
 assert_eq "$(jq -er '.companions["cardano-db-sync"].version' "${RELEASE}")" "13.8.0.0" "Dijkstra db-sync"
 [[ "$(jq -er '.artifacts["linux-x86_64"].url' "${RELEASE}")" == */cardano-node/releases/download/11.2.0/* ]] ||
   fail "Dijkstra node comes from the 11.2.0 release"
@@ -71,7 +71,7 @@ musashi_selects linux-aarch64 cardano-node-leios-aarch64-linux.tar.gz ||
   fail "Musashi picks the checksum file as an archive"
 ! musashi_selects linux-aarch64 cardano-node-leios-aarch64-darwin.tar.gz ||
   fail "Musashi picks the macOS archive"
-assert_eq "$(jq -er '.companions["cardano-cli"].version' "${RELEASE}")" "11.7.0.0" "Musashi cli"
+assert_eq "$(jq -er '.companions["cardano-cli"].version' "${RELEASE}")" "11.8.0.0" "Musashi cli"
 assert_eq "$(jq -er '.companions | has("cardano-db-sync")' "${RELEASE}")" "false" "Musashi has no db-sync build"
 assert_eq "$(jq -er '.companions["cardano-node-support"].version' "${RELEASE}")" "11.2.0" "Musashi support tools"
 assert_eq "$(jq -c '.tools' "${RELEASE}")" "$(jq -c '.tools' "${BASE_RELEASE}")" "tools stay in release.json"
@@ -342,7 +342,7 @@ reports() { # $1 = binary, $2 = version
 
 install_network dijkstra
 reports cardano-node 11.2.0
-reports cardano-cli 11.7.0.0
+reports cardano-cli 11.8.0.0
 reports cardano-db-sync 13.8.0.0
 reports cardano-submit-api 11.2.0
 reports bech32 11.2.0
@@ -352,7 +352,7 @@ reports cardano-node 11.9.0.164
 assert_eq "${LEIOS_URL}" \
   "https://github.com/input-output-hk/ouroboros-leios/releases/download/rc-2026w99/cardano-node-leios-x86_64-linux.tar.gz" \
   "Musashi installs the newest published Leios release"
-reports cardano-cli 11.7.0.0
+reports cardano-cli 11.8.0.0
 reports cardano-submit-api 11.2.0
 reports bech32 11.2.0
 [[ ! -e "${NODE_HOME}/bin/cardano-db-sync" ]] || fail "Musashi has no db-sync to install"
