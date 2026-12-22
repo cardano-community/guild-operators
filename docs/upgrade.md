@@ -254,8 +254,12 @@ Check the switch with `gLiveView.sh`, or with the node's metrics: the
 enough big ledger peers, 1 while it syncs and 2 once it has caught up.
 
 An Amaru deployment gets the same peer snapshot in `files/peer-snapshot.json`
-on every refresh. Its retired bootstrap peer is removed from `AMARU_PEER`, and
-`AMARU_PEERS_SNAPSHOT` added, with `-s u`.
+on every refresh. With `-s u` its `amaru.env` is brought up to this release: the
+retired bootstrap peer is removed from `AMARU_PEER` and `AMARU_PEERS_SNAPSHOT`
+added, peer limits copied from an earlier template go back to Amaru's own, block
+arrivals are logged again, and two more ledger snapshots are kept. Settings you
+chose yourself stay. A refresh without `-s u` lists what it would change. Dingo
+needs no configuration change.
 
 ### Moving to per-deployment binaries {: #per-deployment-binaries}
 

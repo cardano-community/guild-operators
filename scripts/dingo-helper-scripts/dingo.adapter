@@ -81,6 +81,12 @@ node_adapter_defaults() {
   : "${NODE_METRICS_PATH:=/metrics}"
   : "${PROM_HOST:=${NODE_METRICS_HOST}}"
   : "${PROM_PORT:=${NODE_METRICS_PORT}}"
+  # Dijkstra and Musashi keep their genesis files in the deployment. CNTools
+  # reads its KES and slot timing from them.
+  if [[ "${NODE_NETWORK}" =~ ^(dijkstra|musashi)$ ]]; then
+    : "${GENESIS_JSON:=${NODE_HOME}/files/shelley-genesis.json}"
+    : "${BYRON_GENESIS_JSON:=${NODE_HOME}/files/byron-genesis.json}"
+  fi
   NODE_CAN_FORGE="Y"
   NODE_HAS_N2C="Y"
   NODE_HAS_LOCAL_QUERY="Y"
@@ -145,6 +151,20 @@ dingo_adapter_resolve_cardano_cli() {
   NODE_TX_TOOL="${CCLI}"
 }
 
+# The network's timing: known constants for the public networks, or the genesis
+# files guild-deploy.sh installs for the pre-release ones.
+dingo_adapter_configure_network() {
+  case "${NODE_NETWORK}" in
+    dijkstra|musashi)
+      common_configure_genesis_network "${NODE_NETWORK}" "${NODE_HOME}/files"
+      ;;
+    *)
+      declare -F common_configure_known_network >/dev/null 2>&1 || return 0
+      common_configure_known_network "${NODE_NETWORK}"
+      ;;
+  esac
+}
+
 node_adapter_init() {
   local profile="${1:-full}"
 
@@ -156,15 +176,11 @@ node_adapter_init() {
         printf 'curl is required to collect Dingo metrics.\n' >&2
         return 1
       }
-      if declare -F common_configure_known_network >/dev/null 2>&1; then
-        common_configure_known_network "${NODE_NETWORK}" || return 1
-      fi
+      dingo_adapter_configure_network || return 1
       return 0
       ;;
     offline|light|local|full)
-      if declare -F common_configure_known_network >/dev/null 2>&1; then
-        common_configure_known_network "${NODE_NETWORK}" || return 1
-      fi
+      dingo_adapter_configure_network || return 1
       dingo_adapter_resolve_cardano_cli || return 1
       export CARDANO_NODE_SOCKET_PATH
       SOCKET="${CARDANO_NODE_SOCKET_PATH}"
@@ -186,7 +202,7 @@ node_adapter_init() {
 node_adapter_validate() {
   node_adapter_defaults
   [[ "${NODE_IMPLEMENTATION}" == "dingo" ]] || return 1
-  [[ "${NODE_NETWORK}" =~ ^(mainnet|preprod|preview)$ ]] || return 1
+  [[ "${NODE_NETWORK}" =~ ^(mainnet|preprod|preview|dijkstra|musashi)$ ]] || return 1
   [[ -x "${NODE_BINARY}" ]]
 }
 
@@ -573,21 +589,7 @@ dingo_adapter_sync_state() {
           )"
         fi
         ;;
-      gap_blocks)
-        text="Gap blocks"
-        value="$(dingo_metric_select "${metrics}" dingo_mithril_sync_gap_blocks 2>/dev/null || true)"
-        node_metric_value_is_numeric "${value}" && rate="${value} blocks"
-        ;;
-      backfill)
-        text="Backfill"
-        progress="$(dingo_metric_select "${metrics}" dingo_mithril_sync_backfill_percent 2>/dev/null || true)"
-        value="$(dingo_metric_select "${metrics}" dingo_mithril_sync_backfill_blocks_per_second 2>/dev/null || true)"
-        if node_metric_value_is_numeric "${value}" &&
-           awk -v value="${value}" 'BEGIN { exit !(value > 0) }'; then
-          rate="$(LC_NUMERIC=C awk -v value="${value}" 'BEGIN { printf "%.0f blk/s", value }')"
-        fi
-        ;;
-      post_ledger_state|index_rebuild)
+      post_ledger_state)
         text="Finalising bootstrap"
         ;;
       complete)
@@ -645,6 +647,13 @@ dingo_adapter_alerts() {
   esac
   value="$(dingo_metric_select "${metrics}" dingo_mithril_sync_errors_total 2>/dev/null || true)"
   [[ "${value}" =~ ^[1-9][0-9]*$ ]] && alerts+=("Mithril sync errors")
+  # Both counters stay at 0 while the live UTxO set and the ledger agree.
+  for value in missing_inputs duplicate_outputs; do
+    value="$(dingo_metric_select "${metrics}" "dingo_utxo_set_${value}_total" 2>/dev/null || true)"
+    [[ "${value}" =~ ^[1-9][0-9]*$ ]] || continue
+    alerts+=("UTxO set mismatch")
+    break
+  done
 
   if (( ${#alerts[@]} > 0 )); then
     local joined
@@ -655,11 +664,53 @@ dingo_adapter_alerts() {
   fi
 }
 
+# The local roots of the topology, each with what the peer does: connected,
+# fetching blocks from this node, and sending it transactions. An access point
+# listed in two groups is one entry.
+dingo_adapter_local_roots() {
+  local metrics="${1:-}"
+  local entry value
+  NODE_LOCAL_ROOTS=()
+  while IFS= read -r entry; do
+    [[ -z "${entry}" ]] || NODE_LOCAL_ROOTS+=("${entry}")
+  done < <(awk '
+    /^dingo_metrics_peerSelection_local_root_[a-z_]+\{/ {
+      name = $0
+      sub(/\{.*/, "", name)
+      sub(/^dingo_metrics_peerSelection_local_root_/, "", name)
+      if (!match($0, /[{,]access_point="[^"|]*"/)) next
+      point = substr($0, RSTART + 15, RLENGTH - 16)
+      closing = index($0, "}")
+      split(substr($0, closing + 1), parts, " ")
+      if (point == "" || parts[1] !~ /^[01]$/) next
+      if (!(point in seen)) { seen[point] = 1; order[++count] = point }
+      if (parts[1] == 1) state[point, name] = 1
+    }
+    END {
+      for (item = 1; item <= count; item++) {
+        point = order[item]
+        printf "%s|%d|%d|%d\n", point, state[point, "connected"],
+          state[point, "following_chain"], state[point, "sending_txs"]
+      }
+    }
+  ' <<< "${metrics}" | LC_ALL=C sort)
+  # Peers that fetch this node'"'"'s chain, over any connection: a relay that
+  # dials in from another port than its own does not count for its local root.
+  value="$(dingo_metric_select "${metrics}" \
+    dingo_metrics_peerSelection_connections_following_chain_by_source 2>/dev/null || true)"
+  if [[ "${value}" =~ ^[0-9]+$ ]]; then
+    node_metric_set conn_following "${value}"
+  else
+    node_metric_unset conn_following
+  fi
+}
+
 dingo_adapter_producer_metrics() {
   local metrics="${1:-}"
   local value
 
   for value in leader_lost leader_sched_slots leader_sched_epoch \
+    leader_next_slot slot_battles_won slot_battles_lost \
     forge_keys_valid opcert_counter_disk opcert_counter_chain; do
     node_metric_unset "${value}"
   done
@@ -671,16 +722,27 @@ dingo_adapter_producer_metrics() {
   fi
   value="$(dingo_metric_select "${metrics}" dingo_forge_missed_leader_slots_total 2>/dev/null || true)"
   node_metric_value_is_numeric "${value}" && node_metric_set leader_lost "${value}"
-  value="$(dingo_metric_select "${metrics}" dingo_metrics_leader_last_evaluated_epoch_int 2>/dev/null || true)"
-  if [[ "${value}" =~ ^[0-9]+$ ]]; then
+  # The schedule Dingo works out itself. Until the current epoch has one, these
+  # describe the previous epoch, which says nothing about this one.
+  value="$(dingo_metric_select "${metrics}" dingo_leader_schedule_epoch 2>/dev/null || true)"
+  if [[ "${value}" =~ ^[0-9]+$ ]] && node_metric_has epochnum && [[ "${value}" == "${epochnum:-}" ]]; then
     node_metric_set leader_sched_epoch "${value}"
-    value="$(dingo_metric_select "${metrics}" dingo_metrics_leader_last_epoch_slots_won_int 2>/dev/null || true)"
+    value="$(dingo_metric_select "${metrics}" dingo_leader_schedule_leader_slots 2>/dev/null || true)"
     if [[ "${value}" =~ ^[0-9]+$ ]]; then
       node_metric_set leader_sched_slots "${value}"
     else
       node_metric_unset leader_sched_epoch
     fi
   fi
+  # 0 means that no slot is left in the schedules it has.
+  value="$(dingo_metric_select "${metrics}" dingo_leader_next_slot 2>/dev/null || true)"
+  [[ "${value}" =~ ^[1-9][0-9]*$ ]] && node_metric_set leader_next_slot "${value}"
+  # Slot battles by outcome, which Dingo settles a security parameter of blocks
+  # later.
+  value="$(dingo_metric_select "${metrics}" dingo_forge_slot_battle_outcomes_total result=won 2>/dev/null || true)"
+  [[ "${value}" =~ ^[0-9]+$ ]] && node_metric_set slot_battles_won "${value}"
+  value="$(dingo_metric_select "${metrics}" dingo_forge_slot_battle_outcomes_total result=lost 2>/dev/null || true)"
+  [[ "${value}" =~ ^[0-9]+$ ]] && node_metric_set slot_battles_lost "${value}"
   value="$(dingo_metric_select "${metrics}" dingo_forge_credentials_valid 2>/dev/null || true)"
   [[ "${value}" == "0" || "${value}" == "1" ]] && node_metric_set forge_keys_valid "${value}"
   # The on-chain counter is NaN until the pool's first block.
@@ -755,6 +817,14 @@ dingo_adapter_custom_metrics() {
     node_metric_unset_custom dingo_forge_latency
   fi
 
+  # Dingo's own Mithril signer exports these while it is enabled.
+  value=""
+  prometheus_first_metric_value value dingo_mithril_signer_signatures_submitted_total || value=""
+  dingo_set_optional_custom_metric dingo_signer_signatures "${value}" "Mithr sigs"
+  dingo_set_nonzero_error_counter \
+    dingo_mithril_signer_errors_total \
+    dingo_signer_errors "Mithr errs"
+
   dingo_set_nonzero_error_counter \
     dingo_forge_validation_failed_total \
     dingo_forge_validation_failures "Valid fail"
@@ -782,6 +852,10 @@ dingo_adapter_custom_metrics() {
   dingo_set_nonzero_error_counter \
     dingo_ledger_replay_recovery_nonconverging_total \
     dingo_replay_errors "Replay err"
+  # A checkpoint of the UTxO set needs room on the disk for a copy.
+  dingo_set_nonzero_error_counter \
+    dingo_utxo_set_checkpoints_skipped_total \
+    dingo_checkpoint_skips "Ckpt skips"
   value="$(dingo_metric_select "${metrics}" dingo_mithril_fallbacks_total 2>/dev/null || true)"
   dingo_set_nonzero_custom_metric dingo_mithril_fallbacks "${value}" "Mithril fb"
 }
@@ -913,6 +987,7 @@ node_adapter_collect_metrics() {
   fi
   dingo_adapter_alerts "${normalized_metrics}"
   dingo_adapter_producer_metrics "${normalized_metrics}"
+  dingo_adapter_local_roots "${normalized_metrics}"
   dingo_adapter_custom_metrics "${normalized_metrics}"
   dingo_adapter_info_metrics "${normalized_metrics}"
 

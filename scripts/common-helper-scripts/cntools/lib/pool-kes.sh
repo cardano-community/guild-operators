@@ -78,11 +78,14 @@ cntools_kes_period_collect() {
   if cntools_transaction_local_backend_ready && cntools_funding_tip_into tip local; then
     CNTOOLS_KES_PERIOD_SOURCE='Local node'
   elif cntools_health_local_metric_into tip cardano_node_metrics_currentKESPeriod_int; then
-    # A node without a local query (Amaru) reports the period itself.
+    # A producer without a local query (Amaru) reports the period itself.
     CNTOOLS_KES_CURRENT="${tip}" CNTOOLS_KES_PERIOD_SOURCE='Node metrics'
     return 0
   elif [[ "${CNTOOLS_KOIOS_ENABLED:-N}" == Y ]] && cntools_funding_tip_into tip koios; then
     CNTOOLS_KES_PERIOD_SOURCE='Koios API'
+  elif tip="$(cntools_health_reference_slot)" && [[ "${tip}" =~ ^[0-9]+$ ]]; then
+    # An Amaru relay reports none, but the slot follows from the time.
+    CNTOOLS_KES_PERIOD_SOURCE='System clock'
   else return 0; fi
   CNTOOLS_KES_CURRENT=$((tip / slots))
 }

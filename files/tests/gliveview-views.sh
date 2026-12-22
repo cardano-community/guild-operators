@@ -256,6 +256,76 @@ glv_data_init
 assert_eq "${D_BLOCKLOG_DB}" "${TEST_ROOT}/cnode/blocklog.db" "block log set by an adapter"
 unset BLOCKLOG_DB
 
+# ── a node that works out its leader schedule itself ─────────────────────────
+declare -A METRIC=()
+node_metric_has() { [[ -n "${METRIC[$1]+set}" ]]; }
+glv_metric_cell() { ! node_metric_has "$2" || glv_cell "$1" "$3" "${!2}" "${5:-}"; }
+glv_load "${GLIVEVIEW}" glv_slot_time glv_own_schedule glv_data_reference_slot glv_data_clock glv_panel_roots \
+  glv_main_begin glv_main_room glv_main_add ui_box_top ui_panel glv_fmt_span
+glv_pool_tick() { :; }; glv_chain_tick() { :; }; glv_mithril_tick() { :; }
+glv_data_init
+# Preprod: four Byron epochs of 20 s slots, then one slot a second.
+SHELLEY_TRANS_EPOCH=4; BYRON_EPOCH_LENGTH=21600; BYRON_SLOT_LENGTH=20000
+BYRON_GENESIS_START_SEC=1654041600; SLOT_LENGTH=1; EPOCH_LENGTH=432000
+glv_slot_time text 86400 || fail "the first Shelley slot has a time"
+assert_eq "${text}" 1655769600 "the first Shelley slot"
+printf -v now '%(%s)T' -1
+leader_next_slot=$((now + 3600 - 1655769600 + 86400))
+leader_sched_epoch=300; leader_sched_slots=7; slot_battles_won=2; slot_battles_lost=1
+METRIC=([leader_next_slot]=1 [leader_sched_epoch]=1 [leader_sched_slots]=1 [slot_battles_won]=1 [slot_battles_lost]=1)
+glv_data_clock
+(( D_NEXT_IN >= 3598 && D_NEXT_IN <= 3600 )) || fail "time to the next slot the node reports: ${D_NEXT_IN}"
+assert_eq "${D_NEXT_AT}" "$((now + 3600))" "when that slot is"
+cells=()
+glv_production_cells cells results
+printf '%s\n' "${cells[@]}" | grep -qx 'Scheduled|7|' || fail "leader slots of the epoch: ${cells[*]}"
+printf '%s\n' "${cells[@]}" | grep -qx 'Battles|2W 1L|' || fail "slot battles by outcome: ${cells[*]}"
+# The slot has passed: nothing until the node reports the one after it.
+leader_next_slot=$((leader_next_slot - 3700))
+glv_data_clock
+assert_eq "${D_NEXT_IN}|${D_NEXT_AT}" "|" "a slot that has passed"
+unset 'METRIC[leader_next_slot]'
+glv_data_clock
+assert_eq "${D_NEXT_IN}|${D_NEXT_AT}" "|" "no slot to come"
+glv_own_schedule || fail "the node still has a schedule of its own"
+D_SCHEDULE_EPOCH=300
+if glv_own_schedule; then fail "a block log comes first"; fi
+
+# ── the peers of the topology ────────────────────────────────────────────────
+UI_DASHES="${UI_SPACES// /─}"; UI_DOUBLE="${UI_SPACES// /═}"; UI_HELP=''; UI_FOCUS=''
+declare -gA UI_PANEL_KEY=() UI_PANEL_TITLE=()
+glv_strip_lines() { printf '%s\n' "$@" | glv_strip; }
+D_NOW=2000
+NODE_LOCAL_ROOTS=("relay1.example.com:3001|1|1|0" "[2001:db8::1]:3001|0|0|0")
+D_ROOTS_DOWN=(["[2001:db8::1]:3001"]=1280)
+glv_main_begin 40
+glv_panel_roots 84
+text="$(glv_strip_lines "${P_ROOTS[@]}")"
+grep -Eq '\[2001:db8::1\]:3001 +○ down for 12 min +— +—' <<< "${text}" || fail "the peer that is down: ${text}"
+grep -Eq 'relay1.example.com:3001 +● connected +yes +no' <<< "${text}" || fail "the peer that is up: ${text}"
+grep -q '1 of 2 connected' <<< "${text}" || fail "how many are up: ${text}"
+[[ "$(sed -n 3p <<< "${text}")" == *"2001:db8"* ]] || fail "the one that is down comes first: ${text}"
+P_ROOTS=()
+NODE_LOCAL_ROOTS=(); glv_panel_roots 84
+assert_eq "${#P_ROOTS[@]}" 0 "no panel without local roots"
+
+# The Connections panel shows five rows. Followers is one of them on a node that
+# counts them, and no row on a node that doesn't, whose variable reads 0.
+glv_load "${GLIVEVIEW}" glv_view_peers glv_metric_cell ui_fmt_int
+(
+  glv_peers_select() { PEER_SELECTED=(); PEER_COUNT=(0 0 0 0 0); PEER_AVERAGE=''; }
+  glv_panel_peers() { :; }; glv_panel_roots() { :; }; glv_main_add() { :; }; ui_panel() { :; }
+  glv_main_room() { GLV_ROOM=0; }
+  glv_cells_panel() { local -n _cells="$5"; printf '%s\n' "${_cells[@]:0:$7}"; }
+  node_peer_state_available=false
+  conn_outgoing=16 conn_incoming=1 conn_duplex=16 conn_bi_dir=0 conn_uni_dir=16 conn_following=0
+  METRIC=([conn_outgoing]=1 [conn_incoming]=1 [conn_duplex]=1 [conn_bi_dir]=1 [conn_uni_dir]=1)
+  [[ "$(glv_view_peers 120)" != *Followers* ]] || fail "Followers on a node that reports none"
+  METRIC[conn_following]=1 conn_following=3
+  [[ "$(glv_view_peers 120)" == *'Followers|3|'* ]] || fail "Followers is not among the rows shown"
+) || exit 1
+METRIC=()
+
 # ── a block log without block results ────────────────────────────────────────
 if command -v sqlite3 >/dev/null 2>&1; then
   mkdir -p "${BLOCKLOG_DIR}"

@@ -317,4 +317,56 @@ Deployment failed: dingo deployment profile failed.' 1)" || status=$?
 [[ "$(tail -n 1 <<< "${out}")" == "FAIL: the deploy failed: Newest dingo release metadata did not select exactly one valid asset." ]] ||
   fail "unexpected failure line: $(tail -n 1 <<< "${out}")"
 
+# ---- latest-release-check.sh starts Dingo from genesis and from a snapshot -----------
+# A deploy that installs a launcher whose node reports a rising slot. Its bootstrap
+# prints BOOTSTRAP_SAYS and ends with BOOTSTRAP_STATUS.
+cat > "${check_tree}/scripts/cnode-helper-scripts/guild-deploy.sh" <<'DEPLOY'
+root="${GUILD_SMOKE_PARENT}/releasecheck"
+mkdir -p "${root}/bin" "${root}/scripts" "${root}/db"
+printf '#!/bin/sh\n' | tee "${root}/bin/dingo" > "${root}/bin/cardano-cli"
+cat > "${root}/scripts/dingo.sh" <<'LAUNCHER'
+#!/usr/bin/env bash
+root="$(cd "$(dirname "$0")/.." && pwd -P)"
+case "$1" in
+  bootstrap)
+    [[ -z "$(ls -A "${root}/db")" ]] || { echo "the database folder is not empty"; exit 9; }
+    printf '%s\n' "${BOOTSTRAP_SAYS}"
+    exit "${BOOTSTRAP_STATUS}" ;;
+  run) touch "${root}/db/chain"; echo run >> "${root}/runs"; exec sleep 60 ;;
+esac
+LAUNCHER
+cat > "${root}/scripts/env" <<'ENV'
+node_metric_has() { [[ "$1" == slotnum ]]; }
+node_adapter_collect_metrics() { slotnum="$(date +%s)"; }
+ENV
+chmod 0755 "${root}/bin/dingo" "${root}/bin/cardano-cli" "${root}/scripts/dingo.sh"
+DEPLOY
+dingo_check() { # $1 = what the bootstrap prints, $2 = its exit status, $3 = free GB it asks for
+  rm -rf -- "${TEST_ROOT}/dingo-check"
+  mkdir -p "${TEST_ROOT}/dingo-check"
+  BOOTSTRAP_SAYS="$1" BOOTSTRAP_STATUS="$2" GUILD_SMOKE_BOOTSTRAP_GB="${3:-0}" GUILD_SMOKE_POLL=1 \
+    GUILD_SMOKE_PARENT="${TEST_ROOT}/dingo-check" \
+    bash "${check_tree}/files/tests/latest-release-check.sh" dingo base 2>&1
+}
+status=0
+out="$(dingo_check imported 0)" || status=$?
+[[ "${status}" -eq 0 && "$(tail -n 1 <<< "${out}")" == "latest-release-check: PASS" ]] ||
+  fail "a release that works ended with status ${status}: ${out}"
+[[ "$(wc -l < "${TEST_ROOT}/dingo-check/releasecheck/runs")" -eq 2 ]] || fail "Dingo was not started both ways"
+status=0
+out="$(dingo_check 'msg="download failed: Get https://example.com: dial tcp: lookup example.com: no such host"' 1)" || status=$?
+[[ "${status}" -eq 2 && "$(tail -n 1 <<< "${out}")" == "COULD NOT TEST: the bootstrap failed: no such host" ]] ||
+  fail "a snapshot that can't be downloaded ended with status ${status}: ${out}"
+status=0
+out="$(dingo_check 'write /db/blob/1.vlog: no space left on device' 1)" || status=$?
+[[ "${status}" -eq 2 ]] || fail "a full disk ended with status ${status}: ${out}"
+status=0
+out="$(dingo_check 'msg="import failed: unexpected ledger state"' 1)" || status=$?
+[[ "${status}" -eq 1 && "$(tail -n 1 <<< "${out}")" == "FAIL: the bootstrap failed" ]] ||
+  fail "a snapshot the release can't import ended with status ${status}: ${out}"
+status=0
+out="$(dingo_check imported 0 99999999)" || status=$?
+[[ "${status}" -eq 2 && "$(tail -n 1 <<< "${out}")" == "COULD NOT TEST: the Mithril snapshot needs 99999999 GB of free disk"* ]] ||
+  fail "too little disk ended with status ${status}: ${out}"
+
 printf 'node-release-pin: PASS\n'

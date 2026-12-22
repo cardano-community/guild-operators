@@ -62,11 +62,11 @@ glv_load "${GLIVEVIEW}" ui_colour_256 ui_colour ui_theme ui_put ui_gap ui_putw u
   glv_notices_load glv_data_pending glv_notices_check glv_notices_node glv_mithril_enabled glv_notices_mithril \
   glv_launch_text glv_fmt_span \
   glv_notice_colour glv_pulse_now glv_event_colour \
-  glv_data_feed glv_gap_colour glv_status glv_slots \
+  glv_data_feed glv_data_roots glv_notices_roots glv_gap_colour glv_status glv_slots \
   glv_attention glv_kes_colour glv_opcert_text glv_pool_vital glv_binary_state glv_binary_pin \
   glv_main_begin glv_main_room glv_main_add glv_page_window glv_view_notices glv_key_notices \
   glv_row_split glv_row_event glv_fork_text glv_pool_label glv_pool_own
-eval "$(grep -E '^(GLV_RAIL_W|GLV_SLIM_W|VIEW_KEYS|VIEW_NAMES|GLV_VERSION|UI_RESET|UI_BOLD|UI_REVERSE|UI_L|UI_LW|GLV_TITLE_SHOWN|GLV_TITLE_PUSHED|GLV_ROWS_MAX|GLV_EVENTS_MAX|GLV_NOTICE_NEEDS_NODE|GLV_NOTICE_QUIET|GLV_FEED_SECONDS|GLV_FEED_BLOCKS|PAGE_LISTS)=' "${GLIVEVIEW}")"
+eval "$(grep -E '^(GLV_RAIL_W|GLV_SLIM_W|VIEW_KEYS|VIEW_NAMES|GLV_VERSION|UI_RESET|UI_BOLD|UI_REVERSE|UI_L|UI_LW|GLV_TITLE_SHOWN|GLV_TITLE_PUSHED|GLV_ROWS_MAX|GLV_EVENTS_MAX|GLV_NOTICE_NEEDS_NODE|GLV_NOTICE_QUIET|GLV_FEED_SECONDS|GLV_FEED_BLOCKS|GLV_ROOTS_SECONDS|PAGE_LISTS)=' "${GLIVEVIEW}")"
 printf -v UI_SPACES '%500s' ''
 UI_DASHES="${UI_SPACES// /─}"
 UI_DOUBLE="${UI_SPACES// /═}"
@@ -92,6 +92,7 @@ glv_vitals() {
 }
 glv_next_block() { :; }
 declare -A METRIC=()
+NODE_LOCAL_ROOTS=()
 node_metric_has() { [[ -n "${METRIC[$1]+set}" ]]; }
 NODE_CAPABILITIES="metrics n2c topology_file"
 node_has() { [[ " ${NODE_CAPABILITIES} " == *" $1 "* ]]; }
@@ -299,6 +300,69 @@ conn_total=1
 glv_notices_check
 assert_eq "${N_LEVEL[peers]:-}" "" "a session of unknown direction is no reason for the notice"
 unset NODE_IMPLEMENTATION
+
+# ── peers of the topology that are not connected ─────────────────────────────
+# roots <seconds> <entry>...: a collection that long after the last one, with
+# these local roots.
+roots() {
+  D_COLLECTED_AT=$((D_COLLECTED_AT + $1)); D_NOW="${D_COLLECTED_AT}"
+  shift
+  NODE_LOCAL_ROOTS=("$@")
+  glv_data_roots
+  glv_notices_check
+}
+fresh_state
+D_IMPL=Dingo; D_ROLE=Core; D_TIP_GAP=20
+METRIC=([conn_following]=1); conn_following=2
+roots 0 "relay1.example.com:3001|1|1|1" "[2001:db8::1]:3001|0|0|0"
+roots 299 "relay1.example.com:3001|1|1|1" "[2001:db8::1]:3001|0|0|0"
+assert_eq "${N_LEVEL[roots]:-}" "" "a relay that restarts is back within five minutes"
+roots 1 "relay1.example.com:3001|1|1|1" "[2001:db8::1]:3001|0|0|0"
+assert_eq "${N_LEVEL[roots]:-}|${N_TITLE[roots]:-}" "warning|Relay not connected" "a relay that stays away"
+[[ "${N_TEXT[roots]}" == "[2001:db8::1]:3001 in the node's topology, not connected for up to 5 min."* ]] ||
+  fail "the notice names the relay: ${N_TEXT[roots]}"
+# A second one is a new notice for an acknowledgement.
+key="${N_KEY[roots]:-}"
+roots 300 "relay1.example.com:3001|0|0|0" "[2001:db8::1]:3001|0|0|0"
+assert_eq "${N_TITLE[roots]:-}" "Relay not connected" "the second one has just gone"
+roots 300 "relay1.example.com:3001|0|0|0" "[2001:db8::1]:3001|0|0|0"
+assert_eq "${N_TITLE[roots]:-}" "2 peers not connected" "two relays that stay away"
+[[ "${N_TEXT[roots]}" == "[2001:db8::1]:3001, relay1.example.com:3001 in"* ]] || fail "both are named: ${N_TEXT[roots]}"
+[[ "${N_KEY[roots]:-}" != "${key}" ]] || fail "an acknowledged notice comes back when another relay goes"
+roots 5 "relay1.example.com:3001|1|0|1" "[2001:db8::1]:3001|1|0|1"
+assert_eq "${N_LEVEL[roots]:-}" "" "both are back"
+# On a relay the same peer is no relay of its own.
+D_ROLE=Relay
+roots 5 "producer.example.com:3001|0|0|0"
+roots 300 "producer.example.com:3001|0|0|0"
+assert_eq "${N_TITLE[roots]:-}" "Peer not connected" "a relay's own peer"
+# Five minutes after a start at the earliest.
+D_UPTIME=200
+roots 5 "producer.example.com:3001|0|0|0"
+assert_eq "${N_LEVEL[roots]:-}" "" "a node that has just started"
+
+# A producer whose blocks nobody fetches.
+fresh_state
+D_IMPL=Dingo; D_ROLE=Core; D_TIP_GAP=20
+METRIC=([conn_following]=1); conn_following=0
+roots 0 "relay1.example.com:3001|1|0|1"
+roots 299 "relay1.example.com:3001|1|0|1"
+assert_eq "${N_LEVEL[unfollowed]:-}" "" "nobody follows for a moment"
+roots 1 "relay1.example.com:3001|1|0|1"
+assert_eq "${N_LEVEL[unfollowed]:-}|${N_TITLE[unfollowed]:-}" "error|No relay takes blocks" "nobody fetches the producer's blocks"
+D_TIP_GAP=5000
+roots 5 "relay1.example.com:3001|1|0|1"
+assert_eq "${N_LEVEL[unfollowed]:-}" "" "a node that syncs has nothing to give"
+D_TIP_GAP=20; D_ROLE=Relay
+roots 5 "relay1.example.com:3001|1|0|1"
+assert_eq "${N_LEVEL[unfollowed]:-}" "" "a relay without followers loses no block"
+D_ROLE=Core; conn_following=1
+roots 5 "relay1.example.com:3001|1|1|1"
+assert_eq "${N_LEVEL[unfollowed]:-}" "" "a relay follows again"
+# A node that does not report any of this.
+METRIC=()
+roots 900
+assert_eq "${N_LEVEL[unfollowed]:-}${N_LEVEL[roots]:-}" "" "no figures, no notice"
 
 # ── a node that does not follow the chain ────────────────────────────────────
 # step <seconds> <blocks> <gap>: a collection that long after the last one,

@@ -6,7 +6,7 @@ the same `guild-deploy.sh` entrypoint:
 | Implementation | Selector | Default folder | Networks | Deployment status |
 | --- | --- | --- | --- | --- |
 | cardano-node | `cnode` | `/opt/cardano/cnode` | mainnet, preprod, preview, guild, dijkstra, musashi | Default, supported deployment |
-| Dingo | `dingo` | `/opt/cardano/dingo` | mainnet, preprod, preview | Experimental relay deployment, plus block production on preprod and preview |
+| Dingo | `dingo` | `/opt/cardano/dingo` | mainnet, preprod, preview, dijkstra, musashi | Experimental relay deployment, plus block production on the testnets |
 | Amaru | `amaru` | `/opt/cardano/amaru` | mainnet, preprod, preview | Experimental rolling-release deployment, relay or block producer |
 
 Omitting `-i` selects `cnode`, preserving the existing install path and
@@ -308,10 +308,10 @@ available for cnode and Amaru. See the
 | Shared environment and adapter | Yes | Yes | Yes |
 | gLiveView | Yes, native Prometheus | Yes, native Prometheus | Yes, managed OTLP-to-Prometheus bridge |
 | CNTools 14 interface | Skeleton only | Skeleton only | Skeleton only |
-| cardano-cli local queries | Yes | Not exposed through the profile | No compatible node-to-client socket |
-| db-sync, Ogmios, standalone Mithril helpers | Existing support | Not deployed | Not deployed |
-| Block production | Yes | Experimental on preprod/preview, not on mainnet | Experimental |
-| Leader schedule in the block log | CNCLI, with block results | No | `amaru-leaderlog.sh`, with block results |
+| cardano-cli local queries | Yes | Yes | No compatible node-to-client socket |
+| db-sync, Ogmios, standalone Mithril helpers | Existing support | Not deployed; Dingo has its own Mithril bootstrap and signer | Not deployed |
+| Block production | Yes | Experimental on the testnets, not on mainnet | Experimental |
+| Leader schedule in the block log | CNCLI, with block results | No; gLiveView shows the next slot Dingo reports | `amaru-leaderlog.sh`, with block results |
 
 Dingo samples carry an upstream `network` label; the shared parser accepts
 labelled and unlabelled Prometheus samples. Amaru samples pass through

@@ -215,7 +215,7 @@ for custom_metric in "${NODE_CUSTOM_METRICS[@]}"; do
   (( ${#NODE_METRIC_LABEL[${custom_metric}]} <= 10 )) ||
     fail "Dingo custom label is clipped by gLiveView: ${NODE_METRIC_LABEL[${custom_metric}]}"
 done
-for relay_hidden in leader_lost leader_sched_slots forge_keys_valid \
+for relay_hidden in leader_lost leader_sched_slots leader_next_slot slot_battles_won forge_keys_valid \
   dingo_slot_battles dingo_forge_sync_skips node_alert sync_phase; do
   node_metric_has "${relay_hidden}" &&
     fail "Dingo relay reported producer or status field ${relay_hidden}"
@@ -275,8 +275,22 @@ dingo_metrics_slotBattlesTotal_int{network="preview"} 2
 dingo_forge_sync_skip_total{network="preview"} 4
 dingo_forge_validation_failed_total{network="preview"} 0
 dingo_forge_missed_leader_slots_total{network="preview"} 1
-dingo_metrics_leader_last_evaluated_epoch_int{network="preview"} 835
-dingo_metrics_leader_last_epoch_slots_won_int{network="preview"} 4
+dingo_leader_schedule_epoch{network="preview"} 834
+dingo_leader_schedule_leader_slots{network="preview"} 4
+dingo_leader_next_slot{network="preview"} 72090123
+dingo_forge_slot_battle_outcomes_total{network="preview",result="lost"} 1
+dingo_forge_slot_battle_outcomes_total{network="preview",result="won"} 3
+dingo_metrics_peerSelection_connections_following_chain_by_source{network="preview",source="topology-local-root"} 1
+dingo_metrics_peerSelection_connections_following_chain_by_source{network="preview",source="inbound"} 2
+dingo_metrics_peerSelection_local_root_connected{access_point="relay1.example.com:3001",group="0",network="preview"} 1
+dingo_metrics_peerSelection_local_root_connected{access_point="[2001:db8::1]:3001",group="0",network="preview"} 0
+dingo_metrics_peerSelection_local_root_connected{access_point="relay1.example.com:3001",group="1",network="preview"} 1
+dingo_metrics_peerSelection_local_root_following_chain{access_point="relay1.example.com:3001",group="0",network="preview"} 1
+dingo_metrics_peerSelection_local_root_following_chain{access_point="[2001:db8::1]:3001",group="0",network="preview"} 0
+dingo_metrics_peerSelection_local_root_sending_txs{access_point="relay1.example.com:3001",group="0",network="preview"} 0
+dingo_mithril_signer_rounds_total{network="preview"} 12
+dingo_mithril_signer_signatures_submitted_total{network="preview"} 8
+dingo_mithril_signer_errors_total{network="preview"} 1
 dingo_forge_credentials_valid{network="preview"} 1
 dingo_forge_opcert_counter_loaded{network="preview"} 7
 dingo_forge_opcert_counter_onchain{network="preview"} NaN
@@ -291,7 +305,13 @@ node_adapter_collect_metrics ||
   fail "Dingo metrics collection rejected a producer scrape"
 assert_eq "${leader_lost}" "1" "Dingo lost leader slots"
 assert_eq "${leader_sched_slots}" "4" "Dingo scheduled leader slots"
-assert_eq "${leader_sched_epoch}" "835" "Dingo leader schedule epoch"
+assert_eq "${leader_sched_epoch}" "834" "Dingo leader schedule epoch"
+assert_eq "${leader_next_slot}" "72090123" "Dingo next leader slot"
+assert_eq "${slot_battles_won}|${slot_battles_lost}" "3|1" "Dingo slot battles by outcome"
+assert_eq "${conn_following}" "3" "peers that follow Dingo's chain"
+assert_eq "${NODE_LOCAL_ROOTS[*]}" \
+  "[2001:db8::1]:3001|0|0|0 relay1.example.com:3001|1|1|0" "Dingo local roots"
+assert_eq "${dingo_signer_signatures}|${dingo_signer_errors}" "8|1" "Dingo's own Mithril signer"
 assert_eq "${forge_keys_valid}" "1" "Dingo forging credential state"
 assert_eq "${opcert_counter_disk}" "7" "Dingo loaded OpCert counter"
 node_metric_has opcert_counter_chain &&
@@ -316,6 +336,10 @@ assert_eq "${didntadopt}" "1" "Dingo non-adopted forged blocks"
 assert_eq "${could_not_forge}" "1" "Dingo failed forge attempts"
 assert_eq "${dingo_slot_battles}" "2" "Dingo slot battles"
 assert_eq "${dingo_forge_sync_skips}" "4" "Dingo forge sync skips"
+for custom_metric in "${NODE_CUSTOM_METRICS[@]}"; do
+  (( ${#NODE_METRIC_LABEL[${custom_metric}]} <= 10 )) ||
+    fail "Dingo custom label is clipped by gLiveView: ${NODE_METRIC_LABEL[${custom_metric}]}"
+done
 for producer_metric in \
   forging_enabled kesperiod remaining_kes_periods opcert_start_kes \
   opcert_expiry_kes about_to_lead isleader not_leader adopted didntadopt \
@@ -323,6 +347,32 @@ for producer_metric in \
   node_metric_has "${producer_metric}" ||
     fail "Dingo producer metric '${producer_metric}' was marked unavailable"
 done
+
+# Until the current epoch has a schedule, Dingo reports the previous epoch's,
+# and 0 for a next slot it does not have.
+DINGO_METRICS_FIXTURE='
+cardano_node_metrics_blockNum_int{network="preview"} 12346
+cardano_node_metrics_forging_enabled{network="preview"} 1
+cardano_node_metrics_epoch_int{network="preview"} 835
+dingo_leader_schedule_epoch{network="preview"} 834
+dingo_leader_schedule_leader_slots{network="preview"} 4
+dingo_leader_next_slot{network="preview"} 0
+dingo_utxo_set_missing_inputs_total{network="preview"} 0
+dingo_utxo_set_duplicate_outputs_total{network="preview"} 2
+dingo_utxo_set_checkpoints_skipped_total{network="preview"} 1
+'
+node_metric_reset_availability
+node_adapter_collect_metrics ||
+  fail "Dingo metrics collection rejected a producer without a schedule"
+node_metric_has leader_sched_slots &&
+  fail "the previous epoch's leader slots were reported for this epoch"
+node_metric_has leader_next_slot &&
+  fail "a next leader slot was reported without one"
+assert_eq "${node_alert}" "UTxO set mismatch" "Dingo's UTxO set disagrees with its ledger"
+assert_eq "${dingo_checkpoint_skips}" "1" "Dingo skipped UTxO set checkpoints"
+node_metric_has dingo_signer_signatures &&
+  fail "a Mithril signer that is not enabled was reported"
+assert_eq "${#NODE_LOCAL_ROOTS[@]}" "0" "local roots of the last scrape are gone"
 
 DINGO_METRICS_FIXTURE='
 cardano_node_metrics_blockNum_int{network="preview"} 12346

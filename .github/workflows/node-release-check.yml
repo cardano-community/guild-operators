@@ -17,7 +17,9 @@ env:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    # A release that fails is followed by a search for the newest one that works,
+    # up to five more checks. Dingo's take most of an hour each at worst.
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
@@ -35,6 +37,16 @@ jobs:
           ref: ${{ env.PINS_BRANCH }}
           token: ${{ secrets.REPO_SCOPED_TOKEN }}
           fetch-depth: 0
+      # Dingo's Mithril snapshot of Preview needs about 30 GB, more than a runner
+      # has free beside the toolchains it comes with, which this check never uses.
+      # Dingo also refuses a database below a folder that everyone can write to, which
+      # /opt may be there.
+      - name: Make room for Dingo's database
+        if: matrix.implementation == 'dingo'
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          sudo chmod go-w /opt
+          df -h /
       - name: Check the release and propose what's needed
         run: |
           git config user.name "${{ secrets.REPO_SCOPED_USER }}"

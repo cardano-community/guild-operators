@@ -1288,25 +1288,47 @@ run_alternate_profile_test() (
     [[ "${dingo_pool_mode}" == "700" ]] ||
       fail "Dingo pool root is not mode 0700"
     # Since 0.94, Dingo refuses a socket folder that group or other users can
-    # write to, unless it has the sticky bit (issue 1937).
+    # write to, unless it has the sticky bit (issue 1937). Its bootstrap checks
+    # the database folder and every folder above it the same way.
     dingo_folder_mode() {
       stat -c '%a' "$1" 2>/dev/null || stat -f '%Lp' "$1"
     }
-    dingo_umask_target="${NODE_PARENT}/dingo-umask"
+    dingo_umask_target="${NODE_PARENT}/dingo-umask/below"
     (
       umask 0002
       NODE_HOME="${dingo_umask_target}"
       dingo_deploy_prepare_layout
     ) >/dev/null || fail "Dingo layout failed under umask 0002"
-    [[ "$(dingo_folder_mode "${dingo_umask_target}/sockets")" == "755" ]] ||
-      fail "Dingo left its socket folder writable by the group under umask 0002"
-    for dingo_unsafe_mode in 0775 0777; do
-      chmod "${dingo_unsafe_mode}" "${NODE_HOME}/sockets"
-      dingo_deploy_prepare_layout >/dev/null ||
-        fail "Dingo layout refresh failed with socket folder mode ${dingo_unsafe_mode}"
-      [[ "$(dingo_folder_mode "${NODE_HOME}/sockets")" == "755" ]] ||
-        fail "Dingo did not repair socket folder mode ${dingo_unsafe_mode}"
+    for dingo_folder in "${dingo_umask_target%/below}" "${dingo_umask_target}" \
+      "${dingo_umask_target}/db" "${dingo_umask_target}/sockets"; do
+      [[ "$(dingo_folder_mode "${dingo_folder}")" == "755" ]] ||
+        fail "Dingo left ${dingo_folder} writable by the group under umask 0002"
     done
+    for dingo_unsafe_mode in 0775 0777; do
+      chmod "${dingo_unsafe_mode}" "${NODE_HOME}" "${NODE_HOME}/db" "${NODE_HOME}/sockets"
+      dingo_deploy_prepare_layout >/dev/null ||
+        fail "Dingo layout refresh failed with folder mode ${dingo_unsafe_mode}"
+      for dingo_folder in "${NODE_HOME}" "${NODE_HOME}/db" "${NODE_HOME}/sockets"; do
+        [[ "$(dingo_folder_mode "${dingo_folder}")" == "755" ]] ||
+          fail "Dingo did not repair mode ${dingo_unsafe_mode} of ${dingo_folder}"
+      done
+    done
+    # A parent folder may be shared, so it is only named. A sticky one is fine.
+    chmod 0775 "${dingo_umask_target%/below}"
+    dingo_output="$(NODE_HOME="${dingo_umask_target}" dingo_deploy_warn_bootstrap_folders 2>&1)"
+    [[ "${dingo_output}" == *"sudo chmod go-w ${dingo_umask_target%/below}"* ]] ||
+      fail "Dingo did not name a parent folder its bootstrap refuses: ${dingo_output}"
+    [[ "$(dingo_folder_mode "${dingo_umask_target%/below}")" == "775" ]] ||
+      fail "Dingo changed a parent folder"
+    chmod 1777 "${dingo_umask_target%/below}"
+    dingo_output="$(NODE_HOME="${dingo_umask_target}" dingo_deploy_warn_bootstrap_folders 2>&1)"
+    [[ "${dingo_output}" != *"${dingo_umask_target%/below}"* ]] ||
+      fail "Dingo warned of a sticky parent folder: ${dingo_output}"
+    rmdir "${dingo_umask_target}/db"
+    ln -s "${NODE_PARENT}" "${dingo_umask_target}/db"
+    dingo_output="$(NODE_HOME="${dingo_umask_target}" dingo_deploy_warn_bootstrap_folders 2>&1)"
+    [[ "${dingo_output}" == *"${dingo_umask_target}/db is a symbolic link"* ]] ||
+      fail "Dingo did not name a linked database folder: ${dingo_output}"
     chmod 1775 "${NODE_HOME}/sockets"
     dingo_deploy_prepare_layout >/dev/null ||
       fail "Dingo layout refresh failed with a sticky socket folder"
@@ -1315,6 +1337,49 @@ run_alternate_profile_test() (
       fail "Dingo changed a sticky socket folder"
     chmod 0755 "${NODE_HOME}/sockets"
     assert_rendered_yaml "${NODE_HOME}/files/dingo.yaml" "${default_port}"
+    if [[ "${network}" =~ ^(dijkstra|musashi)$ ]]; then
+      # The network's genesis files come from the cnode profile, and Dingo gets
+      # a node config that names them without a folder.
+      local genesis_file genesis_source="${REPO_ROOT}/files/configs/cnode/${network}"
+      grep -Fxq "cardanoConfig: \"${NODE_HOME}/files/cardano-config.json\"" "${NODE_HOME}/files/dingo.yaml" ||
+        fail "Dingo is not pointed at the installed ${network} genesis files"
+      while IFS= read -r genesis_file; do
+        [[ "${genesis_file}" != */* ]] || fail "${network} genesis path is not relative: ${genesis_file}"
+        cmp -s "${genesis_source}/${genesis_file}" "${NODE_HOME}/files/${genesis_file}" ||
+          fail "${network} ${genesis_file} was not installed for Dingo"
+      done < <(jq -r '.. | objects | to_entries[] | select(.key | endswith("GenesisFile")) | .value' \
+        "${NODE_HOME}/files/cardano-config.json")
+      [[ "$(find "${NODE_HOME}/files" -maxdepth 1 -name '*-genesis.json' | wc -l)" -eq 5 ]] ||
+        fail "${network} did not get its five genesis files"
+
+      # A restarted network: an old database keeps its genesis files until -s f.
+      jq '.systemStart = "2020-01-01T00:00:00Z"' "${genesis_source}/shelley-genesis.json" \
+        > "${NODE_HOME}/files/shelley-genesis.json"
+      : > "${NODE_HOME}/db/.old-network"
+      dingo_deploy_install_network_files 2> "${test_root}/restart.err" ||
+        fail "Dingo failed on a restarted ${network}"
+      grep -Fq "${network} was restarted with new genesis files. This deployment keeps following the old network" \
+        "${test_root}/restart.err" || fail "Dingo did not report the restarted ${network}"
+      [[ "$(jq -r '.systemStart' "${NODE_HOME}/files/shelley-genesis.json")" == 2020-* ]] ||
+        fail "Dingo changed the genesis files under an existing database"
+      DINGO_DEPLOY_FORCE_CONFIG=Y dingo_deploy_install_network_files 2> "${test_root}/restart.err" ||
+        fail "Dingo failed to follow a restarted ${network} with -s f"
+      grep -Fq "that database belongs to the old network" "${test_root}/restart.err" ||
+        fail "Dingo did not warn about the old ${network} database"
+      cmp -s "${genesis_source}/shelley-genesis.json" "${NODE_HOME}/files/shelley-genesis.json" ||
+        fail "Dingo -s f did not install the restarted ${network}'s genesis"
+      jq '.systemStart = "2020-01-01T00:00:00Z"' "${genesis_source}/shelley-genesis.json" \
+        > "${NODE_HOME}/files/shelley-genesis.json"
+      rm -f -- "${NODE_HOME}/db/.old-network"
+      dingo_deploy_install_network_files 2> "${test_root}/restart.err" ||
+        fail "Dingo failed to follow a restarted ${network} without a database"
+      [[ ! -s "${test_root}/restart.err" ]] || fail "Dingo warned about a database that isn't there"
+      cmp -s "${genesis_source}/shelley-genesis.json" "${NODE_HOME}/files/shelley-genesis.json" ||
+        fail "Dingo without a database did not follow the restarted ${network}"
+    else
+      ! grep -q cardanoConfig "${NODE_HOME}/files/dingo.yaml" ||
+        fail "Dingo does not use its built-in genesis files on ${network}"
+    fi
   else
     assert_not_exists "${NODE_HOME}/chain"
     assert_not_exists "${NODE_HOME}/ledger"
@@ -1366,7 +1431,11 @@ run_alternate_profile_test() (
   guidance_output="$(
     SYSTEMD_UNIT_DIR="${guidance_unit_dir}" "${next_steps_function}"
   )"
-  grep -F "Bootstrap node state:" <<< "${guidance_output}" >/dev/null ||
+  # Dijkstra and Musashi have no Mithril snapshot to bootstrap from.
+  local bootstrap_guidance="Bootstrap node state:"
+  [[ ! "${network}" =~ ^(dijkstra|musashi)$ ]] ||
+    bootstrap_guidance="Nothing to bootstrap: Dingo syncs ${network} from genesis"
+  grep -F "${bootstrap_guidance}" <<< "${guidance_output}" >/dev/null ||
     fail "${implementation} omitted bootstrap guidance for an empty state"
   grep -F "Deploy the systemd service" <<< "${guidance_output}" >/dev/null ||
     fail "${implementation} omitted service guidance when units were absent"
@@ -1382,7 +1451,7 @@ run_alternate_profile_test() (
   guidance_output="$(
     SYSTEMD_UNIT_DIR="${guidance_unit_dir}" "${next_steps_function}"
   )"
-  grep -F "Bootstrap node state:" <<< "${guidance_output}" >/dev/null ||
+  grep -F "${bootstrap_guidance}" <<< "${guidance_output}" >/dev/null ||
     fail "${implementation} lost bootstrap guidance after service deployment"
   if grep -F "Deploy the systemd service" <<< "${guidance_output}" >/dev/null; then
     fail "${implementation} suggested redeploying an installed service"
@@ -1419,6 +1488,8 @@ run_alternate_profile_test() (
   # Both alternate adapters expose the common monitoring contract used by
   # gLiveView and populate immutable timing constants for their public network.
   # shellcheck source=/dev/null
+  . "${NODE_HOME}/scripts/lib/env.library"
+  # shellcheck source=/dev/null
   . "${NODE_HOME}/scripts/lib/node-api.library"
   # shellcheck source=/dev/null
   . "${NODE_HOME}/scripts/adapters/${implementation}.adapter"
@@ -1431,6 +1502,14 @@ run_alternate_profile_test() (
   case "${network}" in
     mainnet) expected_network_name="Mainnet" expected_epoch_length=432000 ;;
     preprod) expected_network_name="PreProd" expected_epoch_length=432000 ;;
+    dijkstra|musashi)
+      # Timing of a network that restarts comes from the installed genesis.
+      expected_network_name="$(tr '[:lower:]' '[:upper:]' <<< "${network:0:1}")${network:1}"
+      expected_epoch_length="$(jq -er '.epochLength' "${REPO_ROOT}/files/configs/cnode/${network}/shelley-genesis.json")"
+      [[ "${GENESIS_JSON}" == "${NODE_HOME}/files/shelley-genesis.json" ]] ||
+        fail "${implementation} adapter did not name the installed Shelley genesis"
+      [[ -z "${KOIOS_API:-}" ]] || fail "${implementation} set a Koios API for ${network}"
+      ;;
     *) expected_network_name="Preview" expected_epoch_length=86400 ;;
   esac
   [[ "${NODE_NETWORK_NAME}" == "${expected_network_name}" ]] ||
@@ -1549,6 +1628,7 @@ run_alternate_profile_test() (
         "$*" \
         "${CARDANO_SHELLEY_KES_AGENT_SOCKET:-unset}" \
         "${SHELLEY_KES_KEY:-unset}" > "${DINGO_ROLE_CAPTURE:?}"' \
+      'env | grep -E "^DINGO_(PLUGINS|UTXORPC|MITHRIL|LEIOS)" | sort > "${DINGO_ROLE_CAPTURE}.env" || true' \
       > "${NODE_HOME}/bin/dingo"
     chmod 0755 "${NODE_HOME}/bin/dingo"
 
@@ -1557,6 +1637,38 @@ run_alternate_profile_test() (
       fail "Dingo without pool credentials did not run as a relay"
     [[ "$(sed -n '2p' "${dingo_capture}")" == "unset" ]] ||
       fail "Dingo relay inherited a KES credential path"
+
+    # The UTxO RPC API stays off: in the template, and for a dingo.yaml from
+    # before the setting. A port the operator set anywhere is theirs.
+    grep -A4 '^plugins:' "${NODE_HOME}/files/dingo.yaml" | grep -Fxq '        port: 0' ||
+      fail "Dingo template does not turn the UTxO RPC API off"
+    assert_dingo_env() { # $1 = expected line, or an absent variable with a leading !
+      if [[ "$1" == '!'* ]]; then
+        ! grep -q "^${1#!}=" "${dingo_capture}.env" ||
+          fail "Dingo started with $(grep "^${1#!}=" "${dingo_capture}.env")"
+      else
+        grep -Fxq -- "$1" "${dingo_capture}.env" ||
+          fail "Dingo started without $1: $(tr '\n' ' ' < "${dingo_capture}.env")"
+      fi
+    }
+    assert_dingo_env '!DINGO_PLUGINS_API_UTXORPC_CONFIG_PORT'
+    command cp -p -- "${NODE_HOME}/files/dingo.yaml" "${test_root}/dingo.yaml.new"
+    sed '/^plugins:/,/^        port: 0/d' "${test_root}/dingo.yaml.new" > "${NODE_HOME}/files/dingo.yaml"
+    ! grep -q utxorpc "${NODE_HOME}/files/dingo.yaml" || fail "the older dingo.yaml still names utxorpc"
+    DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" run
+    assert_dingo_env 'DINGO_PLUGINS_API_UTXORPC_CONFIG_PORT=0'
+    DINGO_PLUGINS_API_UTXORPC_CONFIG_PORT=9191 DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" run
+    assert_dingo_env 'DINGO_PLUGINS_API_UTXORPC_CONFIG_PORT=9191'
+    DINGO_UTXORPC_PORT=9191 DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" run
+    assert_dingo_env '!DINGO_PLUGINS_API_UTXORPC_CONFIG_PORT'
+    command cp -p -- "${test_root}/dingo.yaml.new" "${NODE_HOME}/files/dingo.yaml"
+
+    # A relay leaves the Mithril signer off without failing.
+    DINGO_MITHRIL_SIGNER_ENABLED=true DINGO_ROLE_CAPTURE="${dingo_capture}" \
+      "${launcher}" run 2> "${test_root}/dingo-signer.err"
+    assert_dingo_env 'DINGO_MITHRIL_SIGNER_ENABLED=false'
+    grep -Fq 'Mithril signer stays off' "${test_root}/dingo-signer.err" ||
+      fail "Dingo did not say that a relay leaves the Mithril signer off"
 
     mkdir -p "${dingo_pool_dir}"
     # Pool settings come from the common env, exactly as CNTools sees them.
@@ -1583,7 +1695,7 @@ run_alternate_profile_test() (
         "${launcher}" run >/dev/null 2> "${producer_refusal}"; then
         fail "Dingo started with pool keys on mainnet"
       fi
-      grep -F "Dingo block production is limited to preprod and preview" \
+      grep -F "Dingo block production is limited to the testnets" \
         "${producer_refusal}" >/dev/null ||
         fail "Dingo did not explain why it refused pool keys on mainnet"
       rm -f -- "${dingo_pool_dir}/hot.skey" "${dingo_pool_dir}/vrf.skey"
@@ -1608,6 +1720,38 @@ run_alternate_profile_test() (
         fail "Dingo producer did not receive its VRF key path"
       [[ "$(sed -n '4p' "${dingo_capture}")" == "${dingo_pool_dir}/op.cert" ]] ||
         fail "Dingo producer did not receive its operational certificate path"
+      # The signer uses the producer's own files plus the cold verification key.
+      assert_dingo_env '!DINGO_MITHRIL_SIGNER_ENABLED'
+      DINGO_MITHRIL_SIGNER_ENABLED=N DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" run
+      assert_dingo_env 'DINGO_MITHRIL_SIGNER_ENABLED=false'
+      if DINGO_MITHRIL_SIGNER_ENABLED=Y DINGO_ROLE_CAPTURE="${dingo_capture}" \
+        "${launcher}" run >/dev/null 2> "${test_root}/dingo-signer.err"; then
+        fail "Dingo started a Mithril signer it cannot run"
+      fi
+      printf '{}\n' > "${dingo_pool_dir}/cold.vkey"
+      if [[ "${network}" =~ ^(dijkstra|musashi)$ ]]; then
+        grep -Fq "${network} has no Mithril aggregator" "${test_root}/dingo-signer.err" ||
+          fail "Dingo did not say why it cannot sign on ${network}"
+        # Leios voting: cnode.sh takes the same key file.
+        assert_dingo_env '!DINGO_LEIOS_VOTE_SIGNING_KEY_FILE'
+        printf '{}\n' > "${dingo_pool_dir}/bls.skey"
+        chmod 0644 "${dingo_pool_dir}/bls.skey"
+        ! DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" run >/dev/null 2>&1 ||
+          fail "Dingo accepted a BLS signing key that others can read"
+        chmod 0600 "${dingo_pool_dir}/bls.skey"
+        DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" run
+        assert_dingo_env "DINGO_LEIOS_VOTE_SIGNING_KEY_FILE=${dingo_pool_dir}/bls.skey"
+      else
+        grep -Fq "needs the pool cold verification key: ${dingo_pool_dir}/cold.vkey" \
+          "${test_root}/dingo-signer.err" ||
+          fail "Dingo did not name the missing cold verification key"
+        DINGO_MITHRIL_SIGNER_ENABLED=Y DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" run
+        assert_dingo_env 'DINGO_MITHRIL_SIGNER_ENABLED=true'
+        assert_dingo_env "DINGO_MITHRIL_SIGNER_KES_KEY=${dingo_pool_dir}/hot.skey"
+        assert_dingo_env "DINGO_MITHRIL_SIGNER_OPERATIONAL_CERT=${dingo_pool_dir}/op.cert"
+        assert_dingo_env "DINGO_MITHRIL_SIGNER_COLD_VKEY=${dingo_pool_dir}/cold.vkey"
+        assert_dingo_env "DINGO_MITHRIL_SIGNER_STM_KEY=${dingo_pool_dir}/mithril-signer.key"
+      fi
       CARDANO_SHELLEY_KES_AGENT_SOCKET="${test_root}/kes-agent.socket" \
         SHELLEY_KES_KEY="${test_root}/stray.skey" \
         DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" run
@@ -1663,11 +1807,19 @@ run_alternate_profile_test() (
         "${launcher}" run >/dev/null 2>&1; then
         fail "Dingo accepted a partial block-producer credential set"
       fi
-      DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" bootstrap
-      [[ "$(sed -n '1p' "${dingo_capture}")" == "false" ]] ||
-        fail "Dingo bootstrap did not suppress block production"
-      [[ "$(sed -n '5p' "${dingo_capture}")" == *"sync --mithril" ]] ||
-        fail "Dingo bootstrap did not invoke Mithril sync"
+      if [[ "${network}" =~ ^(dijkstra|musashi)$ ]]; then
+        if DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" bootstrap 2> "${test_root}/dingo-bootstrap.err"; then
+          fail "Dingo tried a Mithril bootstrap on ${network}"
+        fi
+        grep -Fq "it syncs from genesis" "${test_root}/dingo-bootstrap.err" ||
+          fail "Dingo did not say how ${network} syncs"
+      else
+        DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" bootstrap
+        [[ "$(sed -n '1p' "${dingo_capture}")" == "false" ]] ||
+          fail "Dingo bootstrap did not suppress block production"
+        [[ "$(sed -n '5p' "${dingo_capture}")" == *"sync --mithril" ]] ||
+          fail "Dingo bootstrap did not invoke Mithril sync"
+      fi
       printf '{}\n' > "${dingo_pool_dir}/op.cert"
       chmod 0644 "${dingo_pool_dir}/op.cert"
 
@@ -1737,11 +1889,11 @@ run_alternate_profile_test() (
     local common_env="${NODE_HOME}/scripts/env"
     printf '%s\n' \
       '#!/usr/bin/env bash' \
-      'printf "%s\n%s\n%s\n%s\n" \
+      'printf "%s\n%s\n%s\n%s\n%s\n" \
         "${AMARU_OPERATOR_KES:-unset}" \
         "${AMARU_OPERATOR_VRF:-unset}" \
         "${AMARU_OPERATOR_CERT:-unset}" \
-        "$*" > "${AMARU_ROLE_CAPTURE:?}"' \
+        "$*" "${AMARU_PEERS_SHARING:-unset}" > "${AMARU_ROLE_CAPTURE:?}"' \
       > "${NODE_HOME}/bin/amaru"
     chmod 0755 "${NODE_HOME}/bin/amaru"
     amaru_role_launch() {
@@ -1758,6 +1910,30 @@ run_alternate_profile_test() (
       fail "Amaru without pool credentials received an operational certificate path"
     [[ "$(sed -n '4p' "${amaru_capture}")" == "node run" ]] ||
       fail "Amaru run did not invoke node run"
+    [[ "$(sed -n '5p' "${amaru_capture}")" == "unset" ]] ||
+      fail "Amaru relay does not follow Amaru's own peer sharing default"
+
+    # Tests against other nodes and the way back from a fork.
+    amaru_role_launch probe relay.example.com:3001
+    [[ "$(sed -n '4p' "${amaru_capture}")" == "peer probe relay.example.com:3001 --all" ]] ||
+      fail "Amaru probe did not run every test"
+    amaru_role_launch probe relay.example.com:3001 --ping=3
+    [[ "$(sed -n '4p' "${amaru_capture}")" == "peer probe relay.example.com:3001 --ping=3" ]] ||
+      fail "Amaru probe did not keep to the tests asked for"
+    if amaru_role_launch probe >/dev/null 2>&1; then
+      fail "Amaru probe accepted no target"
+    fi
+    SYSTEMCTL_BIN=false amaru_role_launch rollback 331 >/dev/null </dev/null
+    [[ "$(sed -n '4p' "${amaru_capture}")" == "node rollback --epoch 331" ]] ||
+      fail "Amaru rollback did not pass the epoch on"
+    : > "${amaru_capture}"
+    if SYSTEMCTL_BIN=true amaru_role_launch rollback 331 >/dev/null 2>&1 </dev/null; then
+      fail "Amaru rollback accepted a running service"
+    fi
+    if amaru_role_launch rollback latest >/dev/null 2>&1 </dev/null; then
+      fail "Amaru rollback accepted something that is no epoch"
+    fi
+    [[ ! -s "${amaru_capture}" ]] || fail "a refused Amaru rollback still ran the binary"
 
     # Key variables do not belong in amaru.env: the launcher drops them and
     # says so, instead of letting them select the role.
@@ -1799,6 +1975,11 @@ run_alternate_profile_test() (
       fail "Amaru producer did not receive its operational certificate path"
     [[ ! -s "${amaru_role_err}" ]] ||
       fail "Amaru producer start printed an unexpected message"
+    [[ "$(sed -n '5p' "${amaru_capture}")" == "false" ]] ||
+      fail "Amaru producer shares peer addresses"
+    AMARU_PEERS_SHARING=true amaru_role_launch run
+    [[ "$(sed -n '5p' "${amaru_capture}")" == "true" ]] ||
+      fail "Amaru producer overrode the operator's peer sharing setting"
     AMARU_OPERATOR_KES="${test_root}/stray.skey" \
       AMARU_OPERATOR_VRF="${test_root}/stray-vrf.skey" \
       AMARU_OPERATOR_CERT="${test_root}/stray.cert" \
@@ -2158,12 +2339,25 @@ run_alternate_profile_test() (
   ) || exit 1
 )
 
-assert_openssl3_deployment_contract cnode
-assert_openssl3_deployment_contract dingo
-assert_openssl3_deployment_contract amaru
-run_alternate_profile_test dingo preview 3001
-run_alternate_profile_test dingo mainnet 3001
-run_alternate_profile_test amaru preprod 3000
-run_alternate_profile_test amaru mainnet 3000
+# With arguments, run only those cases, such as openssl or dingo:musashi. Each
+# case has its own temporary folder, so several can run side by side.
+cases=("$@")
+(( ${#cases[@]} > 0 )) || cases=(
+  openssl
+  dingo:preview dingo:mainnet dingo:musashi dingo:dijkstra
+  amaru:preprod amaru:mainnet
+)
+for test_case in "${cases[@]}"; do
+  case "${test_case}" in
+    openssl)
+      assert_openssl3_deployment_contract cnode
+      assert_openssl3_deployment_contract dingo
+      assert_openssl3_deployment_contract amaru
+      ;;
+    dingo:*) run_alternate_profile_test dingo "${test_case#*:}" 3001 ;;
+    amaru:*) run_alternate_profile_test amaru "${test_case#*:}" 3000 ;;
+    *) fail "unknown test case: ${test_case}" ;;
+  esac
+done
 
 printf 'alternate deployment tests passed\n'
