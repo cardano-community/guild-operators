@@ -69,8 +69,8 @@ AMARU_MIGRATE_VERIFY_TIMEOUT=3
 amaru_migrate_load_libraries
 
 reset_case() {
-  # The template sets no static peer, so one from an earlier case must not linger.
-  unset AMARU_PEER
+  # The template sets no static peer and no limit, so one from an earlier case must not linger.
+  unset AMARU_PEER AMARU_PEERS_MIX AMARU_PEERS_MAX_UPSTREAM AMARU_PEERS_MAX_DOWNSTREAM
   write_amaru_env
   write_cnode_manifest cnode preview
   rm -f -- "${CALLS}" "${AMARU_MIGRATE_STATE}"
@@ -126,14 +126,13 @@ amaru_migrate_read_cnode
 assert_eq "${CNODE_PORT}" "6000" "cnode port from the node's command line"
 assert_eq "${CNODE_SOCKET}" "${CNODE_HOME_DIR}/sockets/node.socket" "cnode socket from the node's command line"
 
-# --- prepare: peers and peer mix ---------------------------------------------
-# The floor covers every static peer with one upstream slot to spare: static
-# peers also take spare slots first, which would leave no room for a discovered peer.
+# --- prepare: peers ------------------------------------------------------------
+# Amaru keeps every static peer connected, outside its upstream limit, so only
+# the peers are written; limits left at Amaru's defaults stay there.
 amaru_migrate_configure_peers >/dev/null
 assert_env AMARU_PEER "10.0.0.5:6000,[2001:db8::7]:6000,relay2.example.com:3001"
-assert_env AMARU_PEERS_MIX "static!3@15m, inbound~6, shared~6, snapshot~3@1h, ledger~3@24h"
-assert_env AMARU_PEERS_MAX_UPSTREAM "4"
-assert_env AMARU_PEERS_MAX_DOWNSTREAM "50"
+grep -qE '^AMARU_PEERS_(MIX|MAX_UPSTREAM|MAX_DOWNSTREAM)=' "${AMARU_MIGRATE_ENV_FILE}" &&
+  fail "the migration should leave the peer mix and limits at Amaru's defaults"
 compgen -G "${AMARU_HOME_DIR}/scripts/archive/amaru.env.*" >/dev/null || fail "amaru.env backup missing"
 
 # Static peers the operator already set in amaru.env are kept after cnode's.
@@ -142,16 +141,27 @@ amaru_migrate_set_env AMARU_PEER "relay9.example.com:3001"
 amaru_migrate_load_amaru_env
 amaru_migrate_configure_peers >/dev/null
 assert_env AMARU_PEER "10.0.0.5:6000,[2001:db8::7]:6000,relay2.example.com:3001,relay9.example.com:3001"
-assert_env AMARU_PEERS_MIX "static!4@15m, inbound~6, shared~6, snapshot~3@1h, ledger~3@24h"
-assert_env AMARU_PEERS_MAX_UPSTREAM "5"
+
+# static!n in an operator's peer mix would drop the peers after the nth. A
+# limit set too low for the public port is raised.
+reset_case
+amaru_migrate_set_env AMARU_PEERS_MIX "static!2@15m, inbound~6, ledger~3@24h"
+amaru_migrate_set_env AMARU_PEERS_MAX_UPSTREAM "8"
+amaru_migrate_set_env AMARU_PEERS_MAX_DOWNSTREAM "10"
+amaru_migrate_load_amaru_env
+amaru_migrate_configure_peers >/dev/null
+assert_env AMARU_PEERS_MIX "static@15m, inbound~6, ledger~3@24h"
+assert_env AMARU_PEERS_MAX_UPSTREAM "8"
+assert_env AMARU_PEERS_MAX_DOWNSTREAM "50"
 
 reset_case
 printf '{"localRoots":[{"accessPoints":[{"address":"10.0.0.5","port":6000},{"address":"10.0.0.6","port":6000}]}]}\n' > "${TEMP_ROOT}/two.json"
 CNODE_TOPOLOGY="${TEMP_ROOT}/two.json"
+amaru_migrate_set_env AMARU_PEERS_MIX "static!2@15m, inbound~6, ledger~3@24h"
+amaru_migrate_load_amaru_env
 amaru_migrate_configure_peers >/dev/null
 assert_env AMARU_PEER "10.0.0.5:6000,10.0.0.6:6000"
-grep -q '^AMARU_PEERS_MIX=' "${AMARU_MIGRATE_ENV_FILE}" && fail "default peer mix should be kept for two static peers"
-assert_env AMARU_PEERS_MAX_UPSTREAM "3"
+assert_env AMARU_PEERS_MIX "static!2@15m, inbound~6, ledger~3@24h"
 
 # A cnode with only the template's placeholders leaves Amaru without static
 # peers, which is fine: it finds them from its peer snapshot.
@@ -161,7 +171,6 @@ printf '{"localRoots":[{"accessPoints":[{"address":"127.0.0.1","port":6000,"desc
 CNODE_TOPOLOGY="${TEMP_ROOT}/template.json"
 amaru_migrate_configure_peers >/dev/null || fail "a cnode without real local roots should still migrate"
 grep -q '^AMARU_PEER=' "${AMARU_MIGRATE_ENV_FILE}" && fail "a static peer was set from placeholders"
-assert_env AMARU_PEERS_MAX_UPSTREAM "3"
 
 reset_case
 printf '{"localRoots":[{"accessPoints":[{"address":"10.0.0.5","port":6000}]}]}\n' > "${TEMP_ROOT}/one.json"
@@ -169,8 +178,6 @@ CNODE_TOPOLOGY="${TEMP_ROOT}/one.json"
 amaru_migrate_set_env AMARU_PEERS_MAX_DOWNSTREAM "80"
 amaru_migrate_load_amaru_env
 amaru_migrate_configure_peers >/dev/null
-grep -q '^AMARU_PEERS_MIX=' "${AMARU_MIGRATE_ENV_FILE}" && fail "default peer mix should be kept for two static peers"
-assert_env AMARU_PEERS_MAX_UPSTREAM "3"
 assert_env AMARU_PEERS_MAX_DOWNSTREAM "80"
 
 # --- prepare: refusals before anything changes ---------------------------------

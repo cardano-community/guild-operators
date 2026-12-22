@@ -28,8 +28,7 @@ Later refreshes run the deployment's own copy,
 
 A mainnet relay is deployed the same way with `-n mainnet`. The deployment
 then prints a reminder that Amaru is still under heavy development and that
-running it on mainnet is at your own responsibility, and its environment
-template accepts up to 50 inbound connections instead of 10.
+running it on mainnet is at your own responsibility.
 
 When `-t` is omitted the target directory and service name default to `amaru`.
 The supported selective-install flags are:
@@ -252,19 +251,17 @@ runtime role without regenerating the unit. `amaru.sh -d` reports the mode it
 detects at install time.
 
 A block producer normally connects only to the operator's own relays, so
-restrict its node-to-node port at the firewall. The template's peer settings
-are sized for a relay: Amaru's default peer mix also fills upstream slots with
-peers it discovers. `AMARU_PEERS_MIX` lists the sources Amaru takes upstream
-peers from, and a source that is left out is disabled. For a producer, list
-only your own relays in `AMARU_PEER`, keep only the `static` source, and set
-its floor and `AMARU_PEERS_MAX_UPSTREAM` to the number of relays. With two
-relays:
+restrict its node-to-node port at the firewall. Then list the relays in
+`AMARU_PEER` and set `AMARU_PEERS_MAX_UPSTREAM` to 0. Amaru always connects to the
+peers in `AMARU_PEER`, outside that limit, and with 0 it looks for no others:
 
 ```bash
 AMARU_PEER="relay1.example.com:3000,relay2.example.com:3000"
-AMARU_PEERS_MIX="static!2"
-AMARU_PEERS_MAX_UPSTREAM="2"
+AMARU_PEERS_MAX_UPSTREAM="0"
 ```
+
+`amaru.sh` also turns peer sharing off on a producer, so Amaru does not tell other
+nodes about your relays. An `AMARU_PEERS_SHARING` you set in `amaru.env` wins.
 
 ## Bootstrap and service
 
@@ -309,11 +306,31 @@ of them in the journal:
 journalctl -u amaru -n 200 | grep intersect_not_found
 ```
 
-`amaru node rollback --epoch <epoch>` takes the ledger back to the start of an
-epoch before the fork, but only with ledger snapshots of the epochs before that
-one. The shipped `AMARU_DB_LEDGER_MAX_EXTRA_SNAPSHOTS="0"` keeps none to spare,
-and Amaru then answers that too few historical epochs would be left. What
-remains is a new bootstrap:
+Take the databases back to the start of the epoch in which the fork began, or an
+earlier one, with the node stopped. For a fork that began in epoch 260:
+
+```bash
+sudo systemctl stop amaru
+```
+
+```bash
+/opt/cardano/amaru/scripts/amaru.sh rollback 260
+```
+
+```bash
+sudo systemctl start amaru
+```
+
+Amaru needs the ledger snapshots of the three epochs before the one it goes back
+to, and it keeps few of them. The shipped
+`AMARU_DB_LEDGER_MAX_EXTRA_SNAPSHOTS="2"` keeps two more than it needs, so it can go
+back about two epochs. Each takes about 0.7 GB on preprod and 2 GB on mainnet. A
+deployment from before this release still keeps none to spare until
+`guild-deploy.sh -s u` updates its `amaru.env`, and the snapshots build up from then
+on.
+
+When the fork is older than that, Amaru refuses the rollback and changes nothing.
+What remains is a new bootstrap:
 
 ```bash
 sudo systemctl stop amaru
@@ -363,22 +380,31 @@ commands stop and require a corrected deployment instead of managing the
 wrong target.
 
 The default node-to-node listener is TCP 3000 on `0.0.0.0`. `AMARU_PEERS_MAX_DOWNSTREAM`
-also caps accepted inbound connections: 10 by default on the testnets, 50 on
-mainnet; raise it for a busier public relay. Outbound connections reuse the listen port as their source port
+caps the inbound connections it accepts, 100 by default; raise it for a busier
+public relay. Outbound connections reuse the listen port as their source port
 when the operating system allows it, so firewall rules that match on source
 port should allow the relay port in both directions. Set
 `AMARU_PEERS_EPHEMERAL_OUTBOUND_PORT=true` to use ephemeral ports instead.
 
 To keep your own relays or block producer connected, add them to `AMARU_PEER`
-as a comma-separated `host:port` list. Amaru's default peer mix reserves two
-upstream slots for these static peers, so discovered peers cannot displace
-them. With more than two, uncomment `AMARU_PEERS_MIX`, raise the static floor,
-and raise `AMARU_PEERS_MAX_UPSTREAM` by the same amount:
+as a comma-separated `host:port` list:
 
 ```bash
 AMARU_PEER="relay1.example.com:3000,relay2.example.com:3000,10.0.0.5:3000"
-AMARU_PEERS_MIX="static!3@15m, inbound~6, shared~6, snapshot~3@1h, ledger~3@24h"
-AMARU_PEERS_MAX_UPSTREAM="4"
+```
+
+Amaru always connects to these peers. They take no part in the peer mix and do not
+count toward `AMARU_PEERS_MAX_UPSTREAM`, which limits only the peers Amaru finds
+itself. An `AMARU_PEERS_MIX` from before Amaru 10.11.20261210 may still name a
+`static` source: Amaru ignores it with a warning, and `guild-deploy.sh -s u` removes
+it. After a peer misbehaved, or the connection to it failed, Amaru waits up to two
+minutes before it dials again.
+
+`amaru.sh probe` tries peers without touching the node. It says whether the
+connection and the handshake work, and shows the peer's tip:
+
+```bash
+/opt/cardano/amaru/scripts/amaru.sh probe relay1.example.com:3000 10.0.0.5:3000
 ```
 
 Restart the service afterwards. A deployment refresh keeps an existing
@@ -467,9 +493,10 @@ It reads three sources:
 - **The node's journal.** Amaru logs every led slot as a consensus event:
   `forge.forged` with the block hash and parent, `forge.missed_slot` with a
   reason such as `woke_late` or `tip_ahead`, and `forge.forge_failed`. Its
-  `blockperf` traces say when the header
+  `blockperf` lines say when the header
   of each block was first announced to the node, in milliseconds after that
-  block's slot started. When no header was logged, the time its body arrived
+  block's slot started. Amaru logs them at debug level, so `AMARU_LOG` needs
+  `amaru::blockperf=debug`, as the Guild profile sets it. When no header was logged, the time its body arrived
   is used instead.
   The validate unit runs with the `systemd-journal` group to read them. A
   manual run needs a user in that group.
@@ -550,8 +577,8 @@ as in the first step below, run:
 /opt/cardano/amaru/scripts/migrate-from-cnode.sh rollback  # back to cnode
 ```
 
-`prepare` sets the peer limits described below and raises
-`AMARU_PEERS_MAX_DOWNSTREAM` to at least 50. `switch` rolls back on its own if
+`prepare` puts cnode's local peers in `AMARU_PEER`, and raises an
+`AMARU_PEERS_MAX_DOWNSTREAM` you set below 50 to that. `switch` rolls back on its own if
 Amaru does not come up on cnode's port and follow the chain. Use `-c <path>` when
 cnode is not in `/opt/cardano/cnode`. The script refuses block producers and
 deployments without a Guild manifest. If you have customised the scripts or set
@@ -575,12 +602,8 @@ jq -r '[.localRoots[].accessPoints[] | "\(.address):\(.port)"] | join(",")' /opt
 ```
 
 Leave out the cnode template's `127.0.0.1` placeholders and the relay's own
-address. Count every peer in `AMARU_PEER`. Amaru's default peer mix reserves
-two upstream slots for static peers. With more, set
-`AMARU_PEERS_MIX` with a static floor of that count, such as `static!3` for three
-peers, and set `AMARU_PEERS_MAX_UPSTREAM` one higher. Static peers also take
-spare upstream slots first, so without that extra slot the relay would not keep
-a discovered peer.
+address. Amaru finds its other peers by itself, so the peer limits can stay as they
+are. `amaru.sh probe` tells you whether each peer answers.
 
 Then bootstrap and start Amaru, and follow it with
 `/opt/cardano/amaru/scripts/gLiveView.sh` until it reaches the tip. Both nodes
@@ -589,14 +612,11 @@ relay, Amaru reached the tip about 13 minutes after bootstrap. It used up to
 0.6 GiB next to cardano-node's 3.7 GiB.
 
 To switch, stop and disable cnode, give Amaru cnode's port (`CNODE_PORT` in
-cnode's `env`, 6000 by default), and restart it. `AMARU_PEERS_MAX_DOWNSTREAM` also
-caps accepted inbound connections, 10 by default on the testnets, which a public
-relay quickly reaches, so raise it at the same time:
+cnode's `env`, 6000 by default), and restart it:
 
 ```bash
 sudo systemctl disable --now cnode
-sed -i -e 's|^AMARU_PEERS_LISTEN_ON=.*|AMARU_PEERS_LISTEN_ON="0.0.0.0:6000"|' \
-  -e 's|^AMARU_PEERS_MAX_DOWNSTREAM=.*|AMARU_PEERS_MAX_DOWNSTREAM="50"|' /opt/cardano/amaru/scripts/amaru.env
+sed -i 's|^AMARU_PEERS_LISTEN_ON=.*|AMARU_PEERS_LISTEN_ON="0.0.0.0:6000"|' /opt/cardano/amaru/scripts/amaru.env
 /opt/cardano/amaru/scripts/amaru.sh restart
 ```
 
@@ -660,8 +680,9 @@ blocks first, read from Amaru's log in the journal. See the
 Epoch progress is calculated from Amaru's latest locally validated epoch and
 epoch slot. While the node is catching up this is local-ledger epoch progress,
 not a network synchronization percentage. The chain figures show the local
-block and slot together with a timing-derived tip gap. The latest block delay
-is derived from Amaru's header and block-fetch timings, and the System page
+block and slot together with a timing-derived tip gap. Amaru reports the latest
+block delay and the share of blocks received within 1, 3 and 5 seconds itself,
+and the System page
 lists Amaru's own samples in the `Amaru metrics` panel. The full rail shows
 Amaru's logo under the title on terminals 110 columns and wider. See the
 [Amaru section of the gLiveView guide](../Scripts/gliveview.md#amaru) for
@@ -678,8 +699,8 @@ slots and luck come from the block log that `amaru-leaderlog.sh` keeps, see
 [Leader schedule](#leader-schedule), and the block results from
 [Block validation](#block-validation). Until the block log holds any result,
 gLiveView shows how many leader slots have passed and how many are to come
-instead of adopted and lost blocks. On a relay the network-derived KES period
-is on the Node & network page.
+instead of adopted and lost blocks. On a relay the current KES period, worked
+out from the time, is on the Node & network page.
 
 Metrics absent from the current scrape are omitted rather than displayed as
 zero.

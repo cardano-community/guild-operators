@@ -341,11 +341,10 @@ deployment_set_branch() (
     .deploymentStatus == "deployed" and
     (.implementation == "cnode" or .implementation == "dingo" or .implementation == "amaru") and
     (
-      (.implementation == "cnode" and
-        (.network == "mainnet" or .network == "guild" or .network == "preprod" or .network == "preview" or
-         .network == "dijkstra" or .network == "musashi")) or
-      ((.implementation == "dingo" or .implementation == "amaru") and
-        (.network == "mainnet" or .network == "preprod" or .network == "preview"))
+      .network == "mainnet" or .network == "preprod" or .network == "preview" or
+      (.implementation == "cnode" and .network == "guild") or
+      ((.implementation == "cnode" or .implementation == "dingo") and
+        (.network == "dijkstra" or .network == "musashi"))
     ) and
     (.branch | type == "string" and length > 0) and
     (.repository | type == "string" and test("^[A-Za-z0-9_.-]+/guild-operators$")) and

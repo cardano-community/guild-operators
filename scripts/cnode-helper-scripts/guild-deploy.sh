@@ -2617,7 +2617,7 @@ dispatcher_set_defaults() {
       err_exit "Deployment manifest is missing authoritative target metadata: ${DEPLOYMENT_FILE}"
     [[ "${stored_implementation}" = "${NODE_IMPLEMENTATION}" ]] || err_exit "Target ${NODE_HOME} belongs to '${stored_implementation}', not '${NODE_IMPLEMENTATION}'. Choose another -t value."
     case "${stored_implementation}:${stored_network}" in
-      cnode:mainnet|cnode:guild|cnode:preprod|cnode:preview|cnode:dijkstra|cnode:musashi|dingo:mainnet|dingo:preprod|dingo:preview|amaru:mainnet|amaru:preprod|amaru:preview) ;;
+      cnode:mainnet|cnode:guild|cnode:preprod|cnode:preview|cnode:dijkstra|cnode:musashi|dingo:mainnet|dingo:preprod|dingo:preview|dingo:dijkstra|dingo:musashi|amaru:mainnet|amaru:preprod|amaru:preview) ;;
       *) err_exit "Unsupported network '${stored_network}' for '${stored_implementation}' in ${DEPLOYMENT_FILE}." ;;
     esac
     [[ -n "${stored_service}" && "${stored_service}" = "${NODE_SERVICE}" ]] ||
@@ -2675,7 +2675,7 @@ dispatcher_set_defaults() {
     elif [[ "${NODE_IMPLEMENTATION}" = "cnode" ]]; then
       err_exit "Could not determine the network of legacy target ${NODE_HOME}; specify it with -n."
     else
-      err_exit "The ${NODE_IMPLEMENTATION} profile requires -n preprod or -n preview."
+      err_exit "The ${NODE_IMPLEMENTATION} profile requires a network: specify it with -n, for example -n preprod or -n preview."
     fi
   fi
   if [[ -z "${BRANCH:-}" ]]; then

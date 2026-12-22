@@ -602,8 +602,9 @@ Verify the node's health afterwards.
 
 Amaru deployments have no Shelley genesis file and no local node query. On
 mainnet, preprod and preview CNTools takes the KES constants from Guild's
-network table and the current KES period from Amaru's metrics, so KES health
-and KES Rotate work there without a typed period.
+network table and the current KES period from Amaru's metrics, from Koios, or, when
+neither has it, from this host's clock, so KES health and KES Rotate work there
+without a typed period.
 
 For offline cold-key signing:
 

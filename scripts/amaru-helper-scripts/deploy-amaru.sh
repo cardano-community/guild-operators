@@ -382,53 +382,153 @@ amaru_deploy_retired_default_peer() {
   esac
 }
 
-# Bring a preserved amaru.env up to date with the peer settings of this release.
-# Only the retired template peer is dropped from AMARU_PEER; peers the operator
-# added stay. A file without AMARU_PEERS_SNAPSHOT gets the shipped snapshot.
-# The file changes only with -s u; otherwise the refresh records that it would.
+# amaru_deploy_env_value <file> <key>: the active KEY="value" in amaru.env. The
+# last one counts, as it does when amaru.sh reads the file.
+amaru_deploy_env_value() {
+  sed -n "s/^$2=\"\{0,1\}\([^\"]*\).*/\1/p" "$1" | tail -n 1
+}
+
+# amaru_deploy_env_edit <file> <key> [<value>]: set every active KEY= line of
+# the file to the value, or comment it out when no value is given.
+amaru_deploy_env_edit() {
+  local file="$1" key="$2" edited
+  edited="$(KEY="${key}" VALUE="${3:-}" SET="$#" awk '
+    index($0, ENVIRON["KEY"] "=") == 1 {
+      if (ENVIRON["SET"] < 3) { print "#" $0 } else { printf "%s=\"%s\"\n", ENVIRON["KEY"], ENVIRON["VALUE"] }
+      next
+    }
+    { print }' "${file}")" || return 1
+  printf '%s\n' "${edited}" > "${file}"
+}
+
+# Amaru's own peer mix; an amaru.env that spells it out can leave it out.
+AMARU_DEPLOY_DEFAULT_PEERS_MIX="inbound~6, shared~6, snapshot~3@1h, ledger~3@24h"
+AMARU_DEPLOY_BLOCKPERF_LOG="amaru::blockperf=debug"
+
+# amaru_deploy_update_environment <file>: bring a copy of a preserved amaru.env
+# up to date with this release, and add what changed to AMARU_DEPLOY_ENV_CHANGES.
+# Only values an earlier template or migrate-from-cnode.sh wrote are replaced;
+# what the operator chose stays.
+amaru_deploy_update_environment() {
+  local file="$1" value kept retired mix floor upstream downstream
+  AMARU_DEPLOY_ENV_CHANGES=()
+
+  # Only the retired template peer goes; peers the operator added stay.
+  retired="$(amaru_deploy_retired_default_peer "${NETWORK}")"
+  value="$(amaru_deploy_env_value "${file}" AMARU_PEER)"
+  kept="$(printf '%s\n' "${value//,/$'\n'}" | awk -v retired="${retired}" 'NF && $0 != retired' | paste -sd, -)"
+  if [[ "${kept}" != "${value}" ]]; then
+    if [[ -n "${kept}" ]]; then
+      amaru_deploy_env_edit "${file}" AMARU_PEER "${kept}" || return 1
+    else
+      amaru_deploy_env_edit "${file}" AMARU_PEER || return 1
+    fi
+    AMARU_DEPLOY_ENV_CHANGES+=("AMARU_PEER without the retired bootstrap peer ${retired}")
+  fi
+  if ! grep -q '^AMARU_PEERS_SNAPSHOT=' "${file}"; then
+    printf '# Big ledger peers to start from. guild-deploy.sh refreshes this file.\nAMARU_PEERS_SNAPSHOT="%s/files/peer-snapshot.json"\n' \
+      "${NODE_HOME}" >> "${file}" || return 1
+    AMARU_DEPLOY_ENV_CHANGES+=("AMARU_PEERS_SNAPSHOT set to the shipped peer snapshot")
+  fi
+
+  # Amaru logs block arrivals at debug level only since 10.11.20261127.
+  value="$(amaru_deploy_env_value "${file}" AMARU_LOG)"
+  if [[ -z "${value}" ]]; then
+    printf 'AMARU_LOG="error,amaru=info,%s,amaru_pure_stage=warn"\n' "${AMARU_DEPLOY_BLOCKPERF_LOG}" >> "${file}" || return 1
+    AMARU_DEPLOY_ENV_CHANGES+=("AMARU_LOG with the block arrivals (${AMARU_DEPLOY_BLOCKPERF_LOG})")
+  elif [[ "${value}" != *blockperf* && ! ",${value// /}," =~ ,(amaru=)?(debug|trace), ]]; then
+    amaru_deploy_env_edit "${file}" AMARU_LOG "${value},${AMARU_DEPLOY_BLOCKPERF_LOG}" || return 1
+    AMARU_DEPLOY_ENV_CHANGES+=("AMARU_LOG with the block arrivals (${AMARU_DEPLOY_BLOCKPERF_LOG})")
+  fi
+
+  # Since 10.11.20261210 Amaru keeps every AMARU_PEER connected and outside the
+  # upstream limit. A static term in the mix has no other effect than that
+  # static!n drops the addresses after the nth.
+  mix="$(amaru_deploy_env_value "${file}" AMARU_PEERS_MIX)"
+  upstream="$(amaru_deploy_env_value "${file}" AMARU_PEERS_MAX_UPSTREAM)"
+  if [[ ",${mix// /}," =~ ,static(!([0-9]+))?[~@,] ]]; then
+    floor="${BASH_REMATCH[2]}"
+    kept="$(printf '%s\n' "${mix//,/$'\n'}" | awk '{ gsub(/^[ \t]+|[ \t]+$/, "") } NF && !/^static/ { printf "%s%s", separator, $0; separator = ", " }')"
+    if [[ -z "${kept}" ]]; then
+      # Only its own peers: that is what no selected upstream peers means now.
+      amaru_deploy_env_edit "${file}" AMARU_PEERS_MIX || return 1
+      if [[ -n "${upstream}" ]]; then
+        amaru_deploy_env_edit "${file}" AMARU_PEERS_MAX_UPSTREAM 0 || return 1
+      else
+        printf 'AMARU_PEERS_MAX_UPSTREAM="0"\n' >> "${file}" || return 1
+      fi
+      upstream=0
+      AMARU_DEPLOY_ENV_CHANGES+=("AMARU_PEERS_MAX_UPSTREAM=\"0\" (only the peers in AMARU_PEER) instead of a static peer mix")
+    else
+      if [[ "${kept}" == "${AMARU_DEPLOY_DEFAULT_PEERS_MIX}" ]]; then
+        amaru_deploy_env_edit "${file}" AMARU_PEERS_MIX || return 1
+        # The limit that went with that mix: the static peers and one more.
+        [[ -z "${floor}" || "${upstream}" != "$(( floor + 1 ))" ]] || upstream=3
+      else
+        amaru_deploy_env_edit "${file}" AMARU_PEERS_MIX "${kept}" || return 1
+      fi
+      AMARU_DEPLOY_ENV_CHANGES+=("AMARU_PEERS_MIX without its static term")
+    fi
+  fi
+  downstream="$(amaru_deploy_env_value "${file}" AMARU_PEERS_MAX_DOWNSTREAM)"
+  # The limits earlier templates copied from Amaru, which has raised its own.
+  if [[ "${upstream}" == 3 ]]; then
+    amaru_deploy_env_edit "${file}" AMARU_PEERS_MAX_UPSTREAM || return 1
+    AMARU_DEPLOY_ENV_CHANGES+=("AMARU_PEERS_MAX_UPSTREAM commented out, for Amaru's own default (50)")
+  fi
+  if [[ "${downstream}" == "$([[ "${NETWORK}" == mainnet ]] && printf 50 || printf 10)" ]]; then
+    amaru_deploy_env_edit "${file}" AMARU_PEERS_MAX_DOWNSTREAM || return 1
+    AMARU_DEPLOY_ENV_CHANGES+=("AMARU_PEERS_MAX_DOWNSTREAM commented out, for Amaru's own default (100)")
+  fi
+
+  if [[ "$(amaru_deploy_env_value "${file}" AMARU_DB_LEDGER_MAX_EXTRA_SNAPSHOTS)" == 0 ]]; then
+    amaru_deploy_env_edit "${file}" AMARU_DB_LEDGER_MAX_EXTRA_SNAPSHOTS 2 || return 1
+    AMARU_DEPLOY_ENV_CHANGES+=("AMARU_DB_LEDGER_MAX_EXTRA_SNAPSHOTS=\"2\", so amaru.sh rollback can leave a fork")
+  fi
+}
+
+# Bring a preserved amaru.env up to date with this release. The file changes
+# only with -s u; otherwise the refresh records what would change.
 amaru_deploy_migrate_environment() {
-  local file="$1" retired peers kept staged
+  local file="$1" staged change
   PROFILE_PENDING_CONFIG_FILES=''
   PROFILE_PENDING_CONFIG_REASON=''
-  retired="$(amaru_deploy_retired_default_peer "${NETWORK}")"
-  peers="$(sed -n 's/^AMARU_PEER="\([^"]*\)".*/\1/p' "${file}" | tail -n 1)"
-  kept="$(printf '%s\n' "${peers//,/$'\n'}" | awk -v retired="${retired}" 'NF && $0 != retired' | paste -sd, -)"
-  if [[ "${kept}" == "${peers}" ]] && grep -q '^AMARU_PEERS_SNAPSHOT=' "${file}"; then
+  staged="$(mktemp "${NODE_HOME}/scripts/amaru-env-migrated.XXXXXX")" || return 1
+  if ! cp -p -- "${file}" "${staged}" || ! amaru_deploy_update_environment "${staged}"; then
+    rm -f -- "${staged}"
+    return 1
+  fi
+  if (( ${#AMARU_DEPLOY_ENV_CHANGES[@]} == 0 )); then
+    rm -f -- "${staged}"
     [[ "${AMARU_DEPLOY_UPDATE_CONFIG}" != "Y" ]] ||
       amaru_deploy_info "amaru.env already matches this release; -s u had nothing to update"
     return 0
   fi
   if [[ "${AMARU_DEPLOY_UPDATE_CONFIG}" != "Y" ]]; then
+    rm -f -- "${staged}"
     PROFILE_PENDING_CONFIG_FILES="scripts/amaru.env"
-    if [[ "${kept}" != "${peers}" ]]; then
-      PROFILE_PENDING_CONFIG_REASON="Peers: the public bootstrap peers are being shut down"
-      amaru_deploy_warn "amaru.env still names the retired bootstrap peer ${retired} in AMARU_PEER. Refresh with -s u to drop it and start from the shipped peer snapshot, or with -s f to replace the file; the old copy is archived either way."
-    else
-      PROFILE_PENDING_CONFIG_REASON="Peers: start from the shipped peer snapshot"
-      amaru_deploy_warn "amaru.env does not set AMARU_PEERS_SNAPSHOT. Refresh with -s u to start from the shipped peer snapshot, or with -s f to replace the file; the old copy is archived either way."
-    fi
+    case "${AMARU_DEPLOY_ENV_CHANGES[*]}" in
+      *"retired bootstrap peer"*) PROFILE_PENDING_CONFIG_REASON="Peers: the public bootstrap peers are being shut down" ;;
+      *"block arrivals"*) PROFILE_PENDING_CONFIG_REASON="Log: Amaru no longer logs block arrivals at info level" ;;
+      *"peer snapshot"*) PROFILE_PENDING_CONFIG_REASON="Peers: start from the shipped peer snapshot" ;;
+      *AMARU_PEERS_*) PROFILE_PENDING_CONFIG_REASON="Peers: Amaru counts and limits its peers in a new way" ;;
+      *) PROFILE_PENDING_CONFIG_REASON="Snapshots: keep enough to roll back from a fork" ;;
+    esac
+    amaru_deploy_warn "amaru.env still has settings from an earlier release. Refresh with -s u to update it, or with -s f to replace it; the old copy is archived either way. -s u changes:"
+    for change in "${AMARU_DEPLOY_ENV_CHANGES[@]}"; do
+      amaru_deploy_warn "  ${change}"
+    done
     return 0
-  fi
-  staged="$(mktemp "${NODE_HOME}/scripts/amaru-env-migrated.XXXXXX")" || return 1
-  cp -p -- "${file}" "${staged}" || { rm -f -- "${staged}"; return 1; }
-  if [[ "${kept}" != "${peers}" ]]; then
-    if [[ -n "${kept}" ]]; then
-      sed -i "s|^AMARU_PEER=.*|AMARU_PEER=\"${kept}\"|" "${staged}"
-    else
-      sed -i 's|^AMARU_PEER=.*|#AMARU_PEER=""|' "${staged}"
-    fi
-    amaru_deploy_info "Removed the retired bootstrap peer ${retired} from AMARU_PEER; Amaru finds peers from its peer snapshot, the ledger and peer sharing"
-  fi
-  if ! grep -q '^AMARU_PEERS_SNAPSHOT=' "${staged}"; then
-    printf '# Big ledger peers to start from. guild-deploy.sh refreshes this file.\nAMARU_PEERS_SNAPSHOT="%s/files/peer-snapshot.json"\n' \
-      "${NODE_HOME}" >> "${staged}"
-    amaru_deploy_info "Amaru now starts from the peer snapshot in ${NODE_HOME}/files/peer-snapshot.json"
   fi
   if ! cp -p -- "${file}" "${NODE_HOME}/scripts/archive/amaru.env.$(date -u +%Y%m%dT%H%M%SZ)" ||
      ! mv -f -- "${staged}" "${file}"; then
     rm -f -- "${staged}"
     return 1
   fi
+  for change in "${AMARU_DEPLOY_ENV_CHANGES[@]}"; do
+    amaru_deploy_info "Updated amaru.env: ${change}"
+  done
+  amaru_deploy_info "Restart Amaru to use the new settings"
 }
 
 amaru_deploy_install_environment() {

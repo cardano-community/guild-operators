@@ -26,7 +26,7 @@
 # Do NOT modify code below           #
 ######################################
 
-GLV_VERSION=v2.2.0
+GLV_VERSION=v2.3.0
 
 PARENT="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
 
@@ -841,6 +841,8 @@ glv_data_init() {
   D_SCHEDULE=()
   declare -gA D_STATUS=()
   declare -gA D_DETAIL=()
+  declare -gA D_ROOTS_DOWN=()
+  D_UNFOLLOWED_AT=''
 }
 
 glv_data_stamp() { printf -v "$1" '%(%H:%M:%S)T' -1; }
@@ -867,7 +869,7 @@ glv_data_event() {
 # Notices that need the node's metrics stay while it is away, so that a
 # restart does not clear and raise them again. The node's own notice has its
 # "node lost" and "node back" events already.
-GLV_NOTICE_NEEDS_NODE=' alert kes opcert pool peers stall restart release mithril-reg '
+GLV_NOTICE_NEEDS_NODE=' alert kes opcert pool peers roots unfollowed stall restart release mithril-reg '
 GLV_NOTICE_QUIET=' node '
 
 # glv_notice <id> <error|warning|info> <title> <text> [key]: raises a notice or
@@ -1120,6 +1122,40 @@ glv_notices_node() {
   esac
 }
 
+# glv_notices_roots: a peer of the topology that has not been connected for
+# five minutes, and a block producer whose blocks no peer fetches.
+glv_notices_roots() {
+  local point names='' span since="${D_COLLECTED_AT}" key='' title count=0 down at
+  local -a points=()
+  glv_is_int "${D_UPTIME}" && (( D_UPTIME >= GLV_ROOTS_SECONDS )) || return 0
+  # While the node syncs, its peers have nothing to fetch from it.
+  if [[ "${D_ROLE}" == Core && -n "${D_UNFOLLOWED_AT}" ]] && (( D_COLLECTED_AT - D_UNFOLLOWED_AT >= GLV_ROOTS_SECONDS )) &&
+     glv_is_int "${D_TIP_GAP}" && (( D_TIP_GAP <= 600 )); then
+    glv_fmt_span span $((D_COLLECTED_AT - D_UNFOLLOWED_AT))
+    glv_notice unfollowed error "No relay takes blocks" \
+      "For ${span} no peer has followed this node's chain, so a block it makes would not reach the network. Check that your relays run, and that each one lists this node in the localRoots of its topology. The Peers page (3) shows what every peer in this node's topology does." \
+      "unfollowed"
+  fi
+  for point in "${!D_ROOTS_DOWN[@]}"; do
+    at="${D_ROOTS_DOWN[${point}]}"
+    (( D_COLLECTED_AT - at >= GLV_ROOTS_SECONDS )) || continue
+    points+=("${point}")
+    (( at >= since )) || since="${at}"
+  done
+  count=${#points[@]}
+  (( count > 0 )) || return 0
+  down="$(printf '%s\n' "${points[@]}" | LC_ALL=C sort)"
+  key="${down//$'\n'/ }"
+  names="${down//$'\n'/, }"
+  glv_fmt_span span $((D_COLLECTED_AT - since))
+  if (( count > 1 )); then title="${count} peers not connected"
+  elif [[ "${D_ROLE}" == Core ]]; then title="Relay not connected"
+  else title="Peer not connected"; fi
+  glv_notice roots warning "${title}" \
+    "${names} in the node's topology, not connected for up to ${span}. Check that the host is up, that its node runs, and that the firewall on both sides lets this host reach the port. If the peer is gone for good, take it out of the topology and restart the node." \
+    "roots|${key}"
+}
+
 # glv_notices_check: raises what the collected figures call for and clears
 # the rest. Thresholds are the ones the panels colour by.
 glv_notices_check() {
@@ -1218,6 +1254,7 @@ glv_notices_check() {
       glv_notice peers error "No outgoing peers" \
         "${D_IMPL} has ${peers}, so it receives no new blocks. Check ${names} and that the host can reach the network."
     fi
+    glv_notices_roots
     if [[ "${D_STALLED}" == Y ]]; then
       text="Fewer than ${GLV_FEED_BLOCKS} blocks joined the node's chain in $((GLV_FEED_SECONDS / 60)) minutes"
       if glv_is_int "${D_BLOCK_EVERY:-}"; then text+=", while the network makes one every ${D_BLOCK_EVERY} s on average"; fi
@@ -1436,6 +1473,27 @@ glv_data_watch() {
     if [[ -n "${phase}" ]]; then glv_data_event "sync" "${phase}"
     else glv_data_event "sync done" "${D_LAST_PHASE}"; fi
     D_LAST_PHASE="${phase}"
+  fi
+}
+
+# glv_data_roots: since when each peer the operator lists in the topology is
+# not connected, and since when no peer fetches this node's blocks, where the
+# adapter reports that. A peer that restarts is back within a few minutes.
+GLV_ROOTS_SECONDS=300
+glv_data_roots() {
+  local entry point rest
+  local -A down=()
+  for entry in "${NODE_LOCAL_ROOTS[@]}"; do
+    point="${entry%%|*}"; rest="${entry#*|}"
+    [[ "${rest%%|*}" != 1 ]] || continue
+    down["${point}"]="${D_ROOTS_DOWN[${point}]:-${D_COLLECTED_AT}}"
+  done
+  D_ROOTS_DOWN=()
+  for point in "${!down[@]}"; do D_ROOTS_DOWN["${point}"]="${down[${point}]}"; done
+  if node_metric_has conn_following && [[ "${conn_following:-}" == 0 ]]; then
+    D_UNFOLLOWED_AT="${D_UNFOLLOWED_AT:-${D_COLLECTED_AT}}"
+  else
+    D_UNFOLLOWED_AT=''
   fi
 }
 
@@ -4476,6 +4534,7 @@ glv_data_collect() {
     glv_chain_collect
     glv_data_blocks
     glv_data_big_ledger
+    glv_data_roots
     glv_data_watch
   fi
 
@@ -4529,6 +4588,24 @@ glv_data_reference_slot() {
   fi
 }
 
+# glv_slot_time <variable> <slot>: when an absolute slot starts.
+glv_slot_time() {
+  local -n _slot_time="$1"
+  local name byron_slots
+  _slot_time=''
+  for name in SHELLEY_TRANS_EPOCH BYRON_EPOCH_LENGTH BYRON_SLOT_LENGTH \
+      BYRON_GENESIS_START_SEC SLOT_LENGTH; do
+    glv_is_int "${!name:-}" || return 1
+  done
+  byron_slots=$((SHELLEY_TRANS_EPOCH * BYRON_EPOCH_LENGTH))
+  (( $2 >= byron_slots )) || return 1
+  _slot_time=$((BYRON_GENESIS_START_SEC + byron_slots * BYRON_SLOT_LENGTH / 1000 + ($2 - byron_slots) * SLOT_LENGTH))
+}
+
+# glv_own_schedule: whether the next leader slot comes from the node itself,
+# which works out its own schedule, and not from the block log.
+glv_own_schedule() { [[ -z "${D_SCHEDULE_EPOCH}" ]] && node_metric_has leader_sched_epoch; }
+
 glv_data_clock() {
   local reference='' native byron_end epoch_now
   printf -v D_NOW '%(%s)T' -1
@@ -4570,7 +4647,17 @@ glv_data_clock() {
   fi
 
   D_NEXT_IN=''
-  if glv_is_int "${D_NEXT_AT}"; then
+  if [[ -z "${D_SCHEDULE_EPOCH}" ]]; then
+    # Without a block log, a node that works out its own schedule reports the
+    # next slot, and the one after it with the next collection.
+    D_NEXT_AT=''
+    if node_metric_has leader_next_slot && glv_is_int "${leader_next_slot:-}" &&
+       glv_slot_time D_NEXT_AT "${leader_next_slot}" && (( D_NEXT_AT >= D_NOW )); then
+      D_NEXT_IN=$((D_NEXT_AT - D_NOW))
+    else
+      D_NEXT_AT=''
+    fi
+  elif glv_is_int "${D_NEXT_AT}"; then
     D_NEXT_IN=$((D_NEXT_AT - D_NOW))
     # The slot has passed: ask the schedule again on the next collection.
     (( D_NEXT_IN >= 0 )) || { D_NEXT_IN=''; D_NEXT_AT=''; D_SLOW_AT=0; }
@@ -5152,6 +5239,9 @@ glv_production_cells() {
     glv_metric_cell "$1" didntadopt "Invalid"
     glv_metric_cell "$1" leader_sched_slots "Scheduled"
     glv_metric_cell "$1" leader_lost "Lost"
+    if node_metric_has slot_battles_won && node_metric_has slot_battles_lost; then
+      glv_cell "$1" "Battles" "${slot_battles_won}W ${slot_battles_lost}L"
+    fi
   fi
   # "results" asks for the slot results only, without the key figures.
   [[ "${2:-}" != results ]] || return 0
@@ -7429,6 +7519,54 @@ glv_filter_group() {
   done
 }
 
+# glv_panel_roots <width>: the peers the operator lists in the topology, and
+# what each does, where the node reports it. The ones that are not connected
+# come first. The connection list below keeps at least three rows.
+glv_panel_roots() {
+  local width="$1" inner=$(($1 - 4)) entry point connected follows sends rows shown=0 text state at
+  local -a ordered=() up=()
+  (( ${#NODE_LOCAL_ROOTS[@]} > 0 )) || return 0
+  glv_main_room
+  rows=$((GLV_ROOM - 7 - 3))
+  (( rows <= 8 )) || rows=8
+  (( rows >= 1 )) || return 0
+  for entry in "${NODE_LOCAL_ROOTS[@]}"; do
+    if [[ "${entry}" == *'|0|'?'|'? ]]; then ordered+=("${entry}"); else up+=("${entry}"); fi
+  done
+  ordered+=("${up[@]}")
+  UI_BASE="${UI_BASE_MAIN}"
+  UI_BODY=()
+  ui_putw "${C_MUTED}" $((inner - 48)) "Peer"
+  ui_putw "${C_MUTED}" 24 "Connection"; ui_putw "${C_MUTED}" 14 "Takes blocks"; ui_putw "${C_MUTED}" 10 "Sends txs"
+  ui_endl UI_BODY "${inner}"
+  for entry in "${ordered[@]:0:rows}"; do
+    IFS='|' read -r point connected follows sends <<< "${entry}"
+    ui_putw '' $((inner - 48)) "${point}"
+    if [[ "${connected}" == 1 ]]; then
+      ui_putw "${C_OK}" 24 "● connected"
+      for state in "${follows}:14" "${sends}:10"; do
+        if [[ "${state%%:*}" == 1 ]]; then ui_putw "${C_OK}" "${state#*:}" "yes"; else ui_putw "${C_MUTED}" "${state#*:}" "no"; fi
+      done
+    else
+      text="○ not connected"
+      at="${D_ROOTS_DOWN[${point}]:-}"
+      if glv_is_int "${at}" && (( D_NOW - at >= 60 )); then
+        glv_fmt_span state $((D_NOW - at))
+        text="○ down for ${state}"
+      fi
+      ui_putw "${C_DANGER}" 24 "${text}"
+      ui_putw "${C_MUTED}" 14 "—"; ui_putw "${C_MUTED}" 10 "—"
+    fi
+    ui_endl UI_BODY "${inner}"
+    shown=$((shown + 1))
+  done
+  text="$(( ${#ordered[@]} - ${#D_ROOTS_DOWN[@]} )) of ${#ordered[@]} connected"
+  (( shown == ${#ordered[@]} )) || text+=" · ${shown} shown"
+  UI_HELP=roots
+  ui_panel P_ROOTS "${width}" $((shown + 3)) "Local roots" "${text}"
+  glv_main_add P_ROOTS
+}
+
 glv_view_peers() {
   local width="$1" third=$(($1 / 3)) half=$(($1 / 2)) inner rows entry rest rtt address port local_port note
   local bar room i colour text shown=0 arrangement reachable total state=N sides=N peer number label_width
@@ -7442,6 +7580,8 @@ glv_view_peers() {
 
   glv_metric_cell cells conn_outgoing "Out"
   glv_metric_cell cells conn_incoming "In"
+  # The panel has room for five, so the one that matters most comes early.
+  glv_metric_cell cells conn_following "Followers"
   glv_metric_cell cells conn_duplex "Used both ways"
   glv_metric_cell cells conn_bi_dir "Can go both ways"
   glv_metric_cell cells conn_uni_dir "One way only"
@@ -7500,6 +7640,7 @@ glv_view_peers() {
     *) ui_panel P_C $((inner + 4)) 6 "Round trip" "${text}"; glv_main_add P_C ;;
   esac
 
+  glv_panel_roots "${width}"
   glv_main_room
   (( GLV_ROOM >= 7 )) || return 0
   inner=$((width - 4))
@@ -7963,6 +8104,11 @@ glv_view_production() {
     at="${entry#*|}"; at="${at#*|}"; at="${at%%|*}"
     if glv_is_int "${at}" && (( at > D_NOW )); then upcoming+=("${entry}"); else past=("${entry}" "${past[@]}"); fi
   done
+  # A node that works out its own schedule reports only its next slot.
+  if [[ -z "${D_SCHEDULE_EPOCH}" && -n "${D_NEXT_IN}" ]] && glv_is_int "${EPOCH_LENGTH:-}" && (( EPOCH_LENGTH > 0 )); then
+    slot=$(( (leader_next_slot - SHELLEY_TRANS_EPOCH * BYRON_EPOCH_LENGTH) % EPOCH_LENGTH ))
+    upcoming=("${slot}|leader|${D_NEXT_AT}||${leader_next_slot}")
+  fi
   ordered=("${upcoming[@]}" "${past[@]}")
   rows=$((schedule_height - 3))
   PAGE_TOTAL=${#ordered[@]}
@@ -8018,7 +8164,9 @@ glv_view_production() {
     UI_BASE="${UI_BASE_MAIN}"
   done
   if (( ${#ordered[@]} == 0 )); then
-    if [[ -n "${D_SCHEDULE_EPOCH}" ]]; then
+    if glv_own_schedule; then
+      ui_putw "${C_MUTED}" "${inner}" "No leader slot to come in the schedules ${D_IMPL} has worked out."
+    elif [[ -n "${D_SCHEDULE_EPOCH}" ]]; then
       ui_putw "${C_MUTED}" "${inner}" "No leader slots for this pool in epoch ${epochnum:-}."
     else
       ui_putw "${C_MUTED}" "${inner}" "No leader schedule found in ${D_BLOCKLOG_DB}."
@@ -8027,6 +8175,7 @@ glv_view_production() {
   fi
   text="times in ${BLOCKLOG_TZ:-local time}"
   (( D_NEXT_EPOCH_SLOTS == 0 )) || text="next epoch: ${D_NEXT_EPOCH_SLOTS} slots ready · ${text}"
+  if glv_own_schedule; then text="next slot from ${D_IMPL} · ${text}"; fi
   UI_HELP=schedule
   ui_panel P_C "${width}" "${schedule_height}" "Leader schedule" "${text}"
   glv_main_add P_C
@@ -8958,10 +9107,25 @@ glv_help_entries() {
         glv_help_add "Root peers · Local roots" \
           "Root peers are the starting points the node knows from its topology and the ledger. Local roots are the peers you listed yourself in the topology file; the page shows how many of them are in use."
       fi
+      if node_metric_has conn_following; then
+        glv_help_add "Followers" \
+          "Peers that follow this node's chain, over any connection, and fetch its blocks." \
+          "Above zero on a block producer." "${conn_following}"
+      fi
       if [[ -n "${D_RAW[inboundGovernor_cold]:-}" ]]; then
         glv_help_add "Incoming idle · cold" \
           "Peers that are connected to this node but do not use the connection right now."
       fi
+      ;;
+    roots)
+      (( ${#NODE_LOCAL_ROOTS[@]} > 0 )) || return 0
+      glv_help_add "Peer · Connection" \
+        "The peers you list yourself under localRoots in the topology file, the ones that are not connected first. The node keeps a connection to each of them." \
+        "All connected. After five minutes without one a notice comes up."
+      glv_help_add "Takes blocks" \
+        "Whether the peer follows this node's chain and so fetches its blocks. A block producer needs this from at least one relay, or its blocks go nowhere. A peer that connects to this node from another port than its own is not recognised here, but Followers counts it." \
+        "yes for the relays of a block producer."
+      glv_help_add "Sends txs" "Whether the peer sends this node transactions."
       ;;
     roundtrip)
       glv_help_add "Classes" \
@@ -9056,6 +9220,11 @@ glv_help_entries() {
     keys) [[ "${D_ROLE}" != Core ]] || glv_help_keys ;;
     schedule)
       [[ "${D_ROLE}" == Core ]] || return 0
+      if glv_own_schedule; then
+        glv_help_add "Rows" \
+          "The pool's next leader slot. ${D_IMPL} works out the schedule itself and reports how many leader slots the epoch has, which the page shows as Scheduled, and the next one only. There is no block log for it, so slots that have passed are not listed."
+        return 0
+      fi
       glv_help_add "Rows" \
         "The leader slots of your pool this epoch, from the block log: the ones to come first, soonest on top, then the ones that have passed."
       if [[ "${D_RESULTS}" == Y ]]; then
@@ -9310,6 +9479,7 @@ glv_help_disk() {
 }
 
 glv_help_results() {
+  local text
   if [[ -n "${D_SCHEDULE_EPOCH}" && "${D_RESULTS}" != Y ]]; then
     glv_help_add "Leader · Ideal · Luck" \
       "Leader: slots your pool leads this epoch, from the leader schedule. Ideal: what its stake would give on average. Luck: leader against ideal."
@@ -9329,17 +9499,23 @@ glv_help_results() {
         "0." "${D_STATUS[unknown]}" warn
     fi
   else
-    glv_help_add "Leader · Adopted" \
-      "Counted by the node since it started: slots it led, and blocks it made and adopted. There is no leader schedule for this epoch yet, so nothing is known about slots to come."
+    text="Counted by the node since it started: slots it led, and blocks it made and adopted."
+    glv_own_schedule || text+=" There is no leader schedule for this epoch yet, so nothing is known about slots to come."
+    glv_help_add "Leader · Adopted" "${text}"
     if node_metric_has didntadopt; then
       glv_help_add "Invalid" "Blocks the node made that it did not adopt, since it started." "0." "${didntadopt}"
     fi
     if node_metric_has leader_sched_slots; then
-      glv_help_add "Scheduled" "Leader slots in the schedule the node computed itself, for this or the next epoch." "" "${leader_sched_slots}"
+      glv_help_add "Scheduled" "Leader slots of this epoch in the schedule the node worked out itself." "" "${leader_sched_slots}"
     fi
     if node_metric_has leader_lost; then
       glv_help_add "Lost" \
         "Leader slots that did not end with the pool's block adopted: refused, failed, or lost in a slot battle." "0, apart from an occasional slot battle." "${leader_lost}"
+    fi
+    if node_metric_has slot_battles_won && node_metric_has slot_battles_lost; then
+      glv_help_add "Battles" \
+        "Slot battles of the pool since the node started, W won and L lost: another pool made a block for the same slot. One counts as won or lost once the chain has grown past it by the security parameter, which takes about 12 hours on mainnet." \
+        "Chance decides: about half are won."
     fi
   fi
   if node_metric_has forge_keys_valid; then
@@ -9411,7 +9587,7 @@ glv_help_notices() {
   glv_help_add "x Acknowledge" \
     "Takes the warnings and info listed now out of the side rail and the count beside Notices. The page still lists them, marked acknowledged. gLiveView remembers this in gLiveView.sh.notices beside the script."
   glv_help_add "What is checked" \
-    "The node: stopped, failed or restarting (with the last error in its log), starting (info, with how far it is), no metrics or not running, an alert it raises, no outgoing peers five minutes after the start, and not following the chain: its tip is over 600 slots behind, and fewer than ${GLV_FEED_BLOCKS} blocks joined its chain in $((GLV_FEED_SECONDS / 60)) minutes. A node that syncs adds far more. The notice clears with ${GLV_FEED_BLOCKS} new blocks in $((GLV_FEED_SECONDS / 60)) minutes, because a producer without peers still makes a block of its own now and then, which closes the gap for a while. Its files: a file it reads only at the start changed since, which is config.json on cardano-node, amaru.env on Amaru, dingo.yaml and dingo.env on Dingo, or a consensus mode the running node did not start in (restart it), topology.json or the peer snapshot changed and not reloaded since (cnode.sh systemd reload), and no node socket a minute after the start. Genesis mode: five minutes in PreSyncing. A block producer: KES periods (error at 5 or fewer, warning at 15 or fewer), the operational certificate counter, and from Koios the pledge, retirement and saturation. The deployment: files a refresh kept although the release changes them (guild-deploy.sh -s u updates them), the disk (warning at 90 %, error at 95 %), a binary replaced while the node runs (a warning for a new version, info for the same one installed again), and a release pin the node does not run yet."
+    "The node: stopped, failed or restarting (with the last error in its log), starting (info, with how far it is), no metrics or not running, an alert it raises, no outgoing peers five minutes after the start, and not following the chain: its tip is over 600 slots behind, and fewer than ${GLV_FEED_BLOCKS} blocks joined its chain in $((GLV_FEED_SECONDS / 60)) minutes. A node that syncs adds far more. The notice clears with ${GLV_FEED_BLOCKS} new blocks in $((GLV_FEED_SECONDS / 60)) minutes, because a producer without peers still makes a block of its own now and then, which closes the gap for a while. Where the node reports it, a peer in the localRoots of its topology that has not been connected for five minutes, and a block producer whose blocks no peer has fetched for five minutes. Its files: a file it reads only at the start changed since, which is config.json on cardano-node, amaru.env on Amaru, dingo.yaml and dingo.env on Dingo, or a consensus mode the running node did not start in (restart it), topology.json or the peer snapshot changed and not reloaded since (cnode.sh systemd reload), and no node socket a minute after the start. Genesis mode: five minutes in PreSyncing. A block producer: KES periods (error at 5 or fewer, warning at 15 or fewer), the operational certificate counter, and from Koios the pledge, retirement and saturation. The deployment: files a refresh kept although the release changes them (guild-deploy.sh -s u updates them), the disk (warning at 90 %, error at 95 %), a binary replaced while the node runs (a warning for a new version, info for the same one installed again), and a release pin the node does not run yet."
 }
 
 # glv_help_lines <panel> <width> [page]: the panel's help as typed lines in

@@ -6,6 +6,13 @@ All notable CNTools release changes are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [14.2.5] - Unreleased
+#### Added
+- CNTools works with Dingo on Dijkstra and Musashi, which Guild now deploys there.
+
+#### Fixed
+- KES Rotate and the KES health check asked for a typed KES period on an Amaru relay whenever Koios could not be reached, because Amaru reports the period only on a block producer. When neither the node nor Koios has it, CNTools now works it out from this host's clock and the network's start date, and names "System clock" as its source.
+
 ## [14.2.4] - Unreleased
 #### Fixed
 - On Musashi, the built-in start date was still the old chain's after the respin on 2026-12-18, so slots worked out without a Shelley genesis file were 15 days ahead. The built-in date is mainly for Amaru and Dingo, which have no genesis files; cardano-node deployments read the start from theirs.

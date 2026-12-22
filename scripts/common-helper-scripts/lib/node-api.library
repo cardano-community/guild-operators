@@ -55,12 +55,16 @@ node_adapter_contract_valid() {
 
 node_metric_reset_availability() {
   unset NODE_METRIC_AVAILABLE NODE_METRIC_LABEL NODE_METRIC_UNIT
-  unset NODE_CUSTOM_METRICS NODE_INFO_METRICS
+  unset NODE_CUSTOM_METRICS NODE_INFO_METRICS NODE_LOCAL_ROOTS
   declare -gA NODE_METRIC_AVAILABLE=()
   declare -gA NODE_METRIC_LABEL=()
   declare -gA NODE_METRIC_UNIT=()
   declare -ga NODE_CUSTOM_METRICS=()
   declare -ga NODE_INFO_METRICS=()
+  # The peers the operator lists in the topology, from an adapter that reports
+  # them: "address:port|connected|fetches this node's blocks|sends it
+  # transactions", with 1 or 0 for each state.
+  declare -ga NODE_LOCAL_ROOTS=()
 }
 
 node_metric_set() {
@@ -507,7 +511,8 @@ common_parse_cardano_metrics() {
     running_node_version running_node_rev tip_gap inbound_governor_warm
     inbound_governor_hot peer_known peer_established peer_active open_files
     max_files conn_total node_alert sync_phase sync_progress sync_rate
-    leader_lost leader_sched_slots leader_sched_epoch forge_keys_valid
+    leader_lost leader_sched_slots leader_sched_epoch leader_next_slot
+    slot_battles_won slot_battles_lost conn_following forge_keys_valid
     opcert_counter_disk opcert_counter_chain
   )
   if [[ $# -gt 0 ]]; then
@@ -744,10 +749,12 @@ common_resolve_cardano_cli() {
   NODE_TX_TOOL="${CCLI}"
 }
 
-# Alternate implementations do not consume cardano-node genesis JSON, but
-# gLiveView still needs the immutable timing constants for the supported public
-# networks. Keep these values in the common adapter boundary so each
-# implementation presents the same monitoring contract.
+# Alternate implementations do not consume cardano-node genesis JSON on the
+# public networks, but gLiveView still needs their immutable timing constants.
+# Keep these values in the common adapter boundary so each implementation
+# presents the same monitoring contract. A network without them here, such as
+# Dijkstra and Musashi, whose genesis changes when they are restarted, gets its
+# timing from common_configure_genesis_network.
 common_configure_known_network() {
   local network="${1:-${NODE_NETWORK:-${NETWORK:-}}}"
   local normalized_network
@@ -818,6 +825,33 @@ common_configure_known_network() {
   NODE_NETWORK="${normalized_network}"
   NODE_NETWORK_MAGIC="${NWMAGIC}"
   NODE_NETWORK_NAME="${NETWORK_NAME}"
+}
+
+# common_configure_genesis_network <network> <folder>: the same settings, read
+# from the genesis files a deployment keeps for a network that is restarted with
+# a new genesis now and then.
+common_configure_genesis_network() {
+  local network="${1:?network required}"
+  local folder="${2:?genesis folder required}"
+
+  GENESIS_JSON="${folder}/shelley-genesis.json"
+  BYRON_GENESIS_JSON="${folder}/byron-genesis.json"
+  if [[ ! -r "${GENESIS_JSON}" || ! -r "${BYRON_GENESIS_JSON}" ]]; then
+    printf "The genesis files of network '%s' are missing from %s. Refresh the deployment with guild-deploy.sh.\n" \
+      "${network}" "${folder}" >&2
+    return 1
+  fi
+  command -v jq >/dev/null 2>&1 || {
+    printf "'jq' command is missing.\n" >&2
+    return 1
+  }
+  # Filled in from the network magic, as for the known networks. Neither network
+  # has a public Koios API, so only one the operator set is kept.
+  NETWORK_NAME=""
+  SHELLEY_TRANS_EPOCH=""
+  KOIOS_API="${KOIOS_API:-}"
+  common_select_network || return 1
+  NODE_NETWORK="${network}"
 }
 
 common_select_network() {

@@ -57,7 +57,7 @@ cntools_health_local_metric_into value cardano_node_metrics_operationalCertifica
 METRICS_UP=N cntools_health_local_metric_into value cardano_node_metrics_currentKESPeriod_int &&
   fail "metrics that cannot be read"
 
-# ── Rotate: local node, then node metrics, then Koios ────────────────────────
+# ── Rotate: local node, then node metrics, then Koios, then the clock ────────
 cntools_pool_public_file_safe() { [[ -f "$1" && ! -L "$1" ]]; }
 LOCAL=N KOIOS_TIP=139418226
 cntools_transaction_local_backend_ready() { [[ "${LOCAL}" == Y ]]; }
@@ -75,6 +75,11 @@ period() {
 assert_eq "$(period)" "1075 · Node metrics" "Amaru: the node's metrics"
 assert_eq "$(LOCAL=Y period)" "1075 · Local node" "a local node query comes first"
 assert_eq "$(METRICS_UP=N period)" "1075 · Koios API" "Koios when the node reports nothing"
+cntools_funding_tip_into() { return 1; }
+cntools_health_now() { printf '1795100000\n'; }
+CNTOOLS_NETWORK=preprod
+assert_eq "$(METRICS_UP=N period)" "1075 · System clock" "an Amaru relay without Koios: the slot from the time"
+assert_eq "$(CNTOOLS_NETWORK=unknown METRICS_UP=N period)" " · " "no period for a network without a known start"
 assert_eq "$(CNTOOLS_MODE=offline CNTOOLS_SLOTS_PER_KES_PERIOD=129600; cntools_kes_period_collect; printf '%s' "${CNTOOLS_KES_CURRENT}")" "" "offline asks for the period"
 
 if (( failures > 0 )); then

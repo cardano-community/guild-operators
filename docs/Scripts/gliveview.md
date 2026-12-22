@@ -349,7 +349,7 @@ other pools cannot be seen locally. A shared measurement such as
 that later. CNTools shows every detail, including the blocks before and after.
 
 Without a leader schedule the panel shows the node's own counters since it
-started.
+started. Dingo keeps no block log, but it does report its next leader slot.
 
 gLiveView reads the block log at `BLOCKLOG_DB` when an adapter sets it, as the
 cnode adapter does, otherwise at `blocklog.db` in `BLOCKLOG_DIR` from `env`,
@@ -525,17 +525,21 @@ values as if the runtimes were identical.
 | Rollback | Unrecoverable rollbacks. This can indicate local-chain divergence that requires investigation or a fresh bootstrap. Hidden while zero. |
 | At-tip err | At-tip recovery attempts that did not converge. Hidden while zero. |
 | Replay err | Replay recovery attempts that made no forward progress. Hidden while zero. |
+| Mithr sigs | Signatures Dingo's own Mithril signer has sent to the aggregator since the start. Shown only while the signer is enabled. |
+| Mithr errs | Rounds of that signer that failed. Hidden while zero. |
+| Ckpt skips | Copies of the UTxO set not written because the disk had no room for them. Hidden while zero. |
 | Mithril fb | Fallbacks from node-managed Mithril sync to Ouroboros sync. Hidden while zero. |
 
 The alert line reports, most severe first: a halted ledger pipeline, the
 operator's own pool equivocating, invalid forging credentials on a producer,
 a stuck ledger pipeline, skipped epoch reward rounds, a stuck or waiting
-Mithril restore, and Mithril sync errors.
+Mithril restore, Mithril sync errors, and a UTxO set that disagrees with the
+ledger, which a fresh bootstrap repairs.
 
 While `dingo.sh bootstrap` runs, the bootstrap process serves only its Mithril
 progress metrics on the same endpoint. gLiveView then shows a sync line with
-the active phase (download, block copy, the ledger stage being imported, gap
-blocks, or finalising), its percentage and rate, and takes the version from the
+the active phase (download, block copy, the ledger stage being imported, or
+finalising), its percentage and rate, and takes the version from the
 installed binary. A node started with `mithril.enabled` reports `Mithril
 restore` or `Mithril catch-up` in the same line.
 
@@ -546,16 +550,33 @@ Dingo producer mode uses the shared Block production panel:
 | Leader | Slots in which Dingo was elected leader and passed its pre-forging checks. |
 | Adopted | Forged blocks adopted onto the chain. |
 | Invalid | Forged blocks minus adopted blocks. |
-| Scheduled | Leader slots in Dingo's latest computed schedule. |
+| Scheduled | Leader slots of this epoch in the schedule Dingo worked out. |
 | Lost | Leader slots that did not end with this pool's block adopted, whether refused, failed, or lost in a slot battle. |
+| Battles | Slot battles won (W) and lost (L) since the start. Dingo counts one once the chain has grown past it by the security parameter, about 12 hours on mainnet and preprod. |
 | KES | Remaining usable KES periods for the loaded operational certificate. |
 | Op cert | Operational certificate counter loaded from disk and recorded on chain. The chain value appears after the pool's first block. |
 | Keys | `valid` while the loaded credentials can sign at the current slot; `invalid` also raises an alert. |
 
+Dingo works out the leader schedule itself and reports the pool's next leader
+slot. gLiveView counts down to it in the rail and lists it on the Production page;
+the slots after it, and the ones that have passed, are not known to it.
+
 Dingo has no counter for missed leadership checks, so `Missed chk` is not
-shown. Dingo has no topology file and its Guild profile names no peers, so the
-Peers page offers no Static filter, and Dingo logs no per-peer state for the
-Conn and Score columns.
+shown.
+
+On the Peers page the `Local roots` panel lists every peer in the `localRoots` of
+Dingo's topology, the ones that are not connected first:
+
+| Column | Meaning |
+| --- | --- |
+| Connection | Connected, or for how long it has not been. |
+| Takes blocks | The peer follows this node's chain and so fetches its blocks. A producer needs this from at least one relay. |
+| Sends txs | The peer sends this node transactions. |
+
+`Followers`, in the Connections panel, counts the peers that take blocks over any
+connection, also the ones that dial in from another port than their own, which
+`Local roots` cannot recognise. The page offers no Static filter, and Dingo logs no
+per-peer state for the Conn and Score columns.
 
 Static Dingo values are kept off the live pages. Its Go runtime version and
 processor count, native epoch length, Shelley start time, KES period length,
@@ -592,12 +613,10 @@ gLiveView shows on the Peers page. With older releases, the adapter counts
 the node process's established TCP sessions and gLiveView shows that one
 figure as `Connections`.
 
-Block propagation is derived from Amaru's timing histograms. For each new
-block, `Last block` is the time from the start of its slot until the block was
-received: the header delay, the wait before fetching, and the fetch itself.
-The `Within` shares cover the live blocks observed while gLiveView has been
-running, up to the latest 100, so they start empty and are not node-lifetime
-figures. Values disappear when no block has arrived for 10 minutes.
+Amaru reports block propagation itself. `Last block` is the time from the start of
+a block's slot until Amaru had fetched it. The `Within` shares appear once 45 blocks
+have arrived after a start, about 15 minutes, and cover the last 1,080 blocks (216
+on preview).
 
 The `Amaru metrics` panel on the System page contains:
 
@@ -624,7 +643,8 @@ that changed the selected chain.
 calculated from the active Amaru service PID using Linux's monotonic process
 start time, with a bounded `ps` fallback; collector runtime telemetry is not
 presented as Amaru node telemetry. The Node & network page adds the build platform,
-host memory, and, on a relay, the current KES period.
+host memory, and, on a relay, the current KES period, which gLiveView works out from
+the time.
 
 Amaru releases evolve quickly. The tables document the current adapter
 contract, but gLiveView displays a native metric only when the running release
@@ -681,6 +701,8 @@ gLiveView checks:
 | Genesis mode: five minutes in PreSyncing, with the big ledger peers active and needed | Warning |
 | An alert the node raises | Error |
 | No outgoing peers five minutes after the node started. Amaru can also fetch blocks over a connection a peer opened to it, so while it has incoming peers the notice waits until too few blocks arrive. It clears after a minute in which every read found one, so peers that are dropped and dialled again every few seconds keep it up | Error |
+| Relay not connected, on Dingo: a peer in the `localRoots` of its topology has not been connected for five minutes. On a relay it reads "Peer not connected" | Warning |
+| No relay takes blocks, on a Dingo producer that follows the chain: for five minutes no peer has fetched its blocks, so a block it makes would go nowhere | Error |
 | Not following chain: the tip is over 600 slots behind the clock, and fewer than three blocks joined the node's chain in five minutes. See [A node that lost the chain](#a-node-that-lost-the-chain) | Error |
 | KES periods left, on a producer | Warning at 15 or fewer, error at 5 or fewer |
 | Operational certificate counter on disk neither equal to the chain's nor one higher | Error |
@@ -843,7 +865,9 @@ its listen port, so connections are matched by the peer's address and port.
 Its connection to the local OpenTelemetry collector is left out of the list.
 
 This needs Amaru's default text log, as the Guild profile sets it:
-`AMARU_LOG` with `amaru=info` and `AMARU_LOG_JSON=false`.
+`AMARU_LOG` with `amaru=info` and `amaru::blockperf=debug`, and
+`AMARU_LOG_JSON=false`. Without the second part the connections still show, but
+`Score` stays empty, because Amaru logs the first deliveries at debug level.
 
 #### Filters
 

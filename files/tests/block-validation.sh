@@ -300,10 +300,10 @@ amaru_line() { printf '%s ai-playground amaru[7]: %s  %s %s\n' "$(slot_unix "$1"
   amaru_line 2030 90 WARN "amaru::consensus: forge.take_for_forge_failed slot=2030 error=\"no ledger state\""
   amaru_line 2030 120 INFO "amaru::consensus: forge.forged slot=2030 header_hash=\"${a_hash[203]}\" parent=\"${a_hash[202]}\""
   amaru_line 2060 140 INFO "amaru::consensus: forge.forged slot=2060 header_hash=\"$(hash_of b 206)\" parent=\"${a_hash[205]}\""
-  amaru_line 2063 300 INFO "amaru::blockperf: header.announced peer=\"1.2.3.4:3001\" header_hash=\"${a_hash[206]}\" rank=1 slot_latency_ms=300"
-  amaru_line 2063 700 INFO "amaru::blockperf: block.received peer=\"1.2.3.4:3001\" header_hash=\"${a_hash[206]}\" rank=1 slot_latency_ms=700 fetch_latency_ms=200"
-  amaru_line 2040 450 INFO "amaru::blockperf: block.received peer=\"1.2.3.4:3001\" header_hash=\"${a_hash[204]}\" rank=1 slot_latency_ms=450 fetch_latency_ms=200"
-  amaru_line 2063 760 INFO "amaru::blockperf: block.received peer=\"1.2.3.5:3001\" header_hash=\"${a_hash[206]}\" rank=2 slot_latency_ms=760 fetch_latency_ms=210"
+  amaru_line 2063 300 DEBUG "amaru::blockperf: header.announced peer=\"1.2.3.4:3001\" header_hash=\"${a_hash[206]}\" rank=1 slot_latency_ms=300"
+  amaru_line 2063 700 DEBUG "amaru::blockperf: block.received peer=\"1.2.3.4:3001\" header_hash=\"${a_hash[206]}\" rank=1 slot_latency_ms=700 fetch_latency_ms=200"
+  amaru_line 2040 450 DEBUG "amaru::blockperf: block.received peer=\"1.2.3.4:3001\" header_hash=\"${a_hash[204]}\" rank=1 slot_latency_ms=450 fetch_latency_ms=200"
+  amaru_line 2063 760 DEBUG "amaru::blockperf: block.received peer=\"1.2.3.5:3001\" header_hash=\"${a_hash[206]}\" rank=2 slot_latency_ms=760 fetch_latency_ms=210"
   amaru_line 2080 130 INFO "amaru::consensus::forge: forged slot=2080 header_hash=\"$(hash_of b 209)\" parent=\"$(hash_of d 208)\""
   amaru_line 2090 1500 WARN "amaru::consensus: forge.missed_slot slot=2090 reason=woke_late"
   amaru_line 2120 110 INFO "amaru::consensus: forge.forged slot=2120 header_hash=\"$(hash_of b 212)\" parent=\"${a_hash[211]}\""
@@ -509,7 +509,7 @@ for line in 'INFO amaru::consensus: forge.forged slot=5 header_hash="abc"|forged
   'WARN amaru::consensus::forge: take_for_forge_failed slot=5|take_for_forge_failed' \
   '{"level":"INFO","fields":{"message":"forge.forged","slot":5},"target":"amaru::consensus"}|forged' \
   'INFO amaru::consensus: tip.adopt slot=5 header_hash="abc"|' \
-  'INFO amaru::blockperf: header.announced slot=5 rank=1|'; do
+  'DEBUG amaru::blockperf: header.announced slot=5 rank=1|'; do
   amaruForgeEvent value "${line%|*}"
   assert_eq "${value}" "${line##*|}" "forge event of: ${line%|*}"
 done

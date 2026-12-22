@@ -29,6 +29,7 @@ dingo_load_pool_settings() {
   local -a variables=(
     POOL_FOLDER POOL_NAME
     POOL_HOTKEY_SK_FILENAME POOL_VRF_SK_FILENAME POOL_OPCERT_FILENAME
+    POOL_COLDKEY_VK_FILENAME POOL_BLS_SK_FILENAME
   )
   local -a values=()
 
@@ -85,7 +86,8 @@ if [[ "${_manifest_required}" == "Y" ]]; then
     .schemaVersion == 1 and
     .deploymentStatus == "deployed" and
     .implementation == "dingo" and
-    (.network == "mainnet" or .network == "preprod" or .network == "preview") and
+    (.network == "mainnet" or .network == "preprod" or .network == "preview" or
+     .network == "dijkstra" or .network == "musashi") and
     (.branch | type == "string" and length > 0) and
     (.repository | type == "string" and test("^[A-Za-z0-9_.-]+/guild-operators$")) and
     (.serviceName | type == "string" and length > 0) and
@@ -180,6 +182,14 @@ esac
 
 export DINGO_STORAGE_MODE=core
 export DINGO_RUN_MODE=serve
+# Since 0.95, Dingo serves its UTxO RPC API on 127.0.0.1:9090 unless told not
+# to, and stops when another program, such as Prometheus, has that port. No Guild
+# tool uses it, so keep it off for a dingo.yaml that doesn't mention it. A port
+# set in dingo.yaml or dingo.env is the operator's choice.
+if [[ -z "${DINGO_PLUGINS_API_UTXORPC_CONFIG_PORT+set}${DINGO_UTXORPC_PORT+set}" ]] &&
+   ! grep -Eq '^[[:space:]]+utxorpc:' "${DINGO_CONFIG}" 2>/dev/null; then
+  export DINGO_PLUGINS_API_UTXORPC_CONFIG_PORT=0
+fi
 DINGO_RUNTIME_ROLE="relay"
 
 dingo_usage() {
@@ -188,7 +198,8 @@ Usage: $(basename "$0") [command]
 
 Commands:
   run                 Run in the foreground (default)
-  bootstrap           Import a certified Mithril snapshot
+  bootstrap           Import a certified Mithril snapshot (not on dijkstra or
+                      musashi, which have none: run syncs those from genesis)
   -d, install         Install and enable (but do not start) the systemd service
   remove              Stop, disable, and remove the systemd service
   status              Show systemd service status
@@ -199,12 +210,15 @@ Commands:
   -h, --help          Show this help
 
 Dingo support, including block production, is experimental. This launcher
-accepts mainnet, preprod and preview. The pool folder is POOL_FOLDER/POOL_NAME
-from scripts/env, the same file CNTools reads. On preprod and preview, a
-complete operational hot-key set in the pool folder enables block production;
-otherwise Dingo runs as a relay. On mainnet Dingo runs only as a relay, and the
-launcher refuses to start while any operational hot key is present in the pool
-folder.
+accepts mainnet, preprod, preview, dijkstra and musashi. The pool folder is
+POOL_FOLDER/POOL_NAME from scripts/env, the same file CNTools reads. On the
+testnets, a complete operational hot-key set in the pool folder enables block
+production; otherwise Dingo runs as a relay. On mainnet Dingo runs only as a
+relay, and the launcher refuses to start while any operational hot key is
+present in the pool folder.
+
+DINGO_MITHRIL_SIGNER_ENABLED="true" in dingo.env runs the pool's Mithril signer
+inside a block-producing Dingo.
 EOF
 }
 
@@ -226,9 +240,9 @@ dingo_require_identity() {
 dingo_require_environment() {
   dingo_require_identity || return 1
   case "${CARDANO_NETWORK:-}" in
-    mainnet|preprod|preview) ;;
+    mainnet|preprod|preview|dijkstra|musashi) ;;
     *)
-      printf 'ERROR: this experimental profile supports only mainnet, preprod or preview, got %s\n' "${CARDANO_NETWORK:-unset}" >&2
+      printf 'ERROR: this experimental profile supports only mainnet, preprod, preview, dijkstra or musashi, got %s\n' "${CARDANO_NETWORK:-unset}" >&2
       return 1
       ;;
   esac
@@ -276,7 +290,11 @@ dingo_configure_runtime_role() {
   local pool_dir kes_file vrf_file opcert_file
   local present=0
   local file
+  local signer_requested="N"
   local -a missing=()
+
+  # The signer runs only with the pool's keys, so a relay leaves it off.
+  dingo_mithril_signer_requested && signer_requested="Y"
 
   # Dingo also reads the unprefixed names when a CARDANO_* variable is unset,
   # and refuses to start when a KES key file and a KES agent are both set.
@@ -289,6 +307,12 @@ dingo_configure_runtime_role() {
   unset SHELLEY_OPERATIONAL_CERTIFICATE SHELLEY_KES_AGENT_SOCKET
   unset SHELLEY_KES_AGENT_MODE SHELLEY_KES_AGENT_SIGN_TIMEOUT
   DINGO_RUNTIME_ROLE="relay"
+  # Dingo reads only true and false here; unset leaves dingo.yaml's setting.
+  if [[ -n "${DINGO_MITHRIL_SIGNER_ENABLED:-}" ]]; then
+    export DINGO_MITHRIL_SIGNER_ENABLED=false
+  else
+    unset DINGO_MITHRIL_SIGNER_ENABLED
+  fi
 
   # Snapshot import never forges and should not require online hot keys.
   [[ "${mode}" == "bootstrap" ]] && return 0
@@ -306,12 +330,16 @@ dingo_configure_runtime_role() {
   for file in "${kes_file}" "${vrf_file}" "${opcert_file}"; do
     [[ -e "${file}" ]] && ((present += 1))
   done
-  (( present == 0 )) && return 0
+  if (( present == 0 )); then
+    [[ "${signer_requested}" != "Y" ]] ||
+      printf 'NOTE: this Dingo runs as a relay, so its Mithril signer stays off.\n' >&2
+    return 0
+  fi
 
   # Upstream does not support Dingo block production on mainnet yet, so a
   # mainnet deployment stays a relay. Refusing beats silently ignoring keys.
   if [[ "${CARDANO_NETWORK:-}" == "mainnet" ]]; then
-    printf 'ERROR: Dingo block production is limited to preprod and preview; this mainnet deployment runs only as a relay.\n' >&2
+    printf 'ERROR: Dingo block production is limited to the testnets; this mainnet deployment runs only as a relay.\n' >&2
     printf 'Move the operational hot keys out of %s, or point POOL_NAME in scripts/env elsewhere, to run it as a relay.\n' \
       "${pool_dir}" >&2
     return 1
@@ -342,6 +370,58 @@ dingo_configure_runtime_role() {
   export CARDANO_SHELLEY_VRF_KEY="${vrf_file}"
   export CARDANO_SHELLEY_OPERATIONAL_CERTIFICATE="${opcert_file}"
   DINGO_RUNTIME_ROLE="producer"
+  dingo_configure_leios_vote_key "${pool_dir}" || return 1
+  [[ "${signer_requested}" != "Y" ]] || dingo_configure_mithril_signer "${pool_dir}"
+}
+
+# The pool's BLS key lets the node vote in the Leios committee, which runs on
+# Dijkstra and Musashi. cnode.sh passes the same file to cardano-node. Dingo
+# waits with voting until the key is registered with the pool.
+dingo_configure_leios_vote_key() {
+  local bls_file="${1}/${POOL_BLS_SK_FILENAME}"
+
+  [[ "${CARDANO_NETWORK:-}" =~ ^(dijkstra|musashi)$ && -f "${bls_file}" ]] || return 0
+  [[ -z "${DINGO_LEIOS_VOTE_SIGNING_KEY_FILE:-}" ]] || return 0
+  if ! dingo_secret_file_is_private "${bls_file}"; then
+    printf 'ERROR: BLS signing key must be owned by uid %s with no group/other permissions: %s\n' \
+      "$(id -u)" "${bls_file}" >&2
+    return 1
+  fi
+  export DINGO_LEIOS_VOTE_SIGNING_KEY_FILE="${bls_file}"
+}
+
+dingo_mithril_signer_requested() {
+  case "${DINGO_MITHRIL_SIGNER_ENABLED:-}" in
+    [Tt][Rr][Uu][Ee]|[Yy]|[Yy][Ee][Ss]|1) return 0 ;;
+  esac
+  return 1
+}
+
+# Dingo signs for Mithril with the block producer's own KES key and operational
+# certificate, and refuses any others. The cold verification key ties them to
+# the pool. The signer creates its own key at its first start, in the pool
+# folder: a key in db/ would be lost with the database.
+dingo_configure_mithril_signer() {
+  local pool_dir="$1"
+
+  if [[ "${CARDANO_NETWORK:-}" =~ ^(dijkstra|musashi)$ &&
+        -z "${DINGO_MITHRIL_SIGNER_AGGREGATOR_ENDPOINT:-}" ]]; then
+    printf 'ERROR: %s has no Mithril aggregator; unset DINGO_MITHRIL_SIGNER_ENABLED in %s\n' \
+      "${CARDANO_NETWORK}" "${DINGO_ENV_FILE}" >&2
+    return 1
+  fi
+  export DINGO_MITHRIL_SIGNER_KES_KEY="${CARDANO_SHELLEY_KES_KEY}"
+  export DINGO_MITHRIL_SIGNER_OPERATIONAL_CERT="${CARDANO_SHELLEY_OPERATIONAL_CERTIFICATE}"
+  export DINGO_MITHRIL_SIGNER_COLD_VKEY="${DINGO_MITHRIL_SIGNER_COLD_VKEY:-${pool_dir}/${POOL_COLDKEY_VK_FILENAME}}"
+  export DINGO_MITHRIL_SIGNER_STM_KEY="${DINGO_MITHRIL_SIGNER_STM_KEY:-${pool_dir}/mithril-signer.key}"
+  if [[ ! -f "${DINGO_MITHRIL_SIGNER_COLD_VKEY}" || ! -r "${DINGO_MITHRIL_SIGNER_COLD_VKEY}" ]]; then
+    printf 'ERROR: the Mithril signer needs the pool cold verification key: %s\n' \
+      "${DINGO_MITHRIL_SIGNER_COLD_VKEY}" >&2
+    printf 'Copy it there (the .vkey file is public; keep the .skey offline), or unset DINGO_MITHRIL_SIGNER_ENABLED in %s.\n' \
+      "${DINGO_ENV_FILE}" >&2
+    return 1
+  fi
+  export DINGO_MITHRIL_SIGNER_ENABLED=true
 }
 
 dingo_install_service() {
@@ -457,6 +537,11 @@ case "${command_name}" in
     ;;
   bootstrap)
     dingo_require_supported_profile
+    if [[ "${CARDANO_NETWORK}" =~ ^(dijkstra|musashi)$ ]]; then
+      printf 'ERROR: no Mithril snapshots exist for %s; start the node, and it syncs from genesis\n' \
+        "${CARDANO_NETWORK}" >&2
+      exit 1
+    fi
     dingo_configure_runtime_role bootstrap
     cd -- "${GUILD_NODE_HOME}"
     exec "${DINGO_BIN}" --config "${DINGO_CONFIG}" sync --mithril "$@"
