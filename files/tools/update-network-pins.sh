@@ -22,8 +22,8 @@
 #
 # cardano-cli is not pinned per network: every network uses the shared pin in
 # files/node-implementations/cnode/release.json, which this tool never changes.
-# What stays manual, and is listed in the summary: db-sync comes from a Hydra
-# build, and whether the shared CLI still works with the new node.
+# What stays manual, and is listed in the summary: pinning a db-sync build once
+# one is published, and whether the shared CLI still works with the new node.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
@@ -439,7 +439,7 @@ fi
     printf -- '- cardano-cli stays at the shared pin %s, which every network uses. Check that CNTools still works with it against this node.\n' \
       "${SHARED_CLI}"
     if [[ "${NETWORK}" == "dijkstra" ]]; then
-      printf -- '- db-sync comes from a Hydra build, which this tool cannot watch. Check it still matches this node.\n'
+      printf -- '- No db-sync build is pinned, as none that supports Dijkstra is published. Pin one in the overlay when there is.\n'
     else
       printf -- '- `bech32` and `cardano-submit-api` come from the pinned cardano-node archive, which this tool does not change.\n'
     fi

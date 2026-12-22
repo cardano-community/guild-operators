@@ -49,7 +49,7 @@ render_release dijkstra
 assert_eq "$(jq -c '{version, artifacts}' "${RELEASE}")" "$(jq -c '{version, artifacts}' "${BASE_RELEASE}")" \
   "Dijkstra installs the shared cardano-node"
 assert_eq "$(jq -er '.companions["cardano-cli"].version' "${RELEASE}")" "11.8.0.0" "Dijkstra cli"
-assert_eq "$(jq -er '.companions["cardano-db-sync"].version' "${RELEASE}")" "13.8.0.0" "Dijkstra db-sync"
+assert_eq "$(jq -er '.companions | has("cardano-db-sync")' "${RELEASE}")" "false" "Dijkstra has no db-sync build"
 
 # Musashi follows the newest Leios release instead of pinning one.
 render_release musashi
@@ -264,10 +264,6 @@ cnode_deploy_download_resolved_artifact() {
       fake_binary "${work}/cardano-cli-x86_64-linux" cardano-cli "${CNODE_RESOLVED_VERSION}"
       tar czf "${destination}" -C "${work}" cardano-cli-x86_64-linux
       ;;
-    */ci.iog.io/*)
-      fake_binary "${work}/bin/cardano-db-sync" cardano-db-sync "${CNODE_RESOLVED_VERSION}"
-      tar czf "${destination}" -C "${work}" ./bin/cardano-db-sync
-      ;;
     */cardano-db-sync-*)
       fake_binary "${work}/cardano-db-sync" cardano-db-sync "${CNODE_RESOLVED_VERSION}"
       tar czf "${destination}" -C "${work}" ./cardano-db-sync
@@ -344,7 +340,7 @@ install_network dijkstra
 shared_node="$(jq -er '.version' "${BASE_RELEASE}")"
 reports cardano-node "${shared_node}"
 reports cardano-cli 11.8.0.0
-reports cardano-db-sync 13.8.0.0
+[[ ! -e "${NODE_HOME}/bin/cardano-db-sync" ]] || fail "Dijkstra has no db-sync to install"
 reports cardano-submit-api "${shared_node}"
 reports bech32 "${shared_node}"
 
