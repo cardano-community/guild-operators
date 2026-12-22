@@ -790,6 +790,10 @@ A block producer with a BLS key from another tool can still use it: when
 margin prompt names the minimum, the review marks a margin below it, and CNTools
 does not build the registration.
 
+**Governance queries.** A node answers DRep and governance queries only in the
+era its ledger is in. CNTools reads that era from the node before each query, so
+a network changes over by itself at its hard fork.
+
 **Fields CNTools does not build.** A Dijkstra-era transaction can carry direct
 deposits into reward accounts, sub-transactions and account balance intervals.
 CNTools builds none of them, so it refuses to review or sign a transaction that

@@ -66,6 +66,8 @@ jobs:
       run: bash files/tests/block-validation.sh
     - name: CNTools Dijkstra tests
       run: bash files/tests/cntools-dijkstra.sh
+    - name: CNTools query era tests
+      run: bash files/tests/cntools-query-era.sh
     - name: CNTools pool settings tests
       run: bash files/tests/cntools-pool-settings.sh
     - name: CNTools shortcut tests
