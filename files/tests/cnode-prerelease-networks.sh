@@ -46,11 +46,10 @@ assert_eq "$(jq -er '.companions | has("cardano-db-sync")' "${BASE_RELEASE}")" "
 
 # --- pinned versions ------------------------------------------------------------
 render_release dijkstra
-assert_eq "$(jq -er '.version' "${RELEASE}")" "11.2.0" "Dijkstra node"
-assert_eq "$(jq -er '.companions["cardano-cli"].version' "${RELEASE}")" "11.7.0.0" "Dijkstra cli"
-assert_eq "$(jq -er '.companions["cardano-db-sync"].version' "${RELEASE}")" "13.8.0.0" "Dijkstra db-sync"
-[[ "$(jq -er '.artifacts["linux-x86_64"].url' "${RELEASE}")" == */cardano-node/releases/download/11.2.0/* ]] ||
-  fail "Dijkstra node comes from the 11.2.0 release"
+assert_eq "$(jq -c '{version, artifacts}' "${RELEASE}")" "$(jq -c '{version, artifacts}' "${BASE_RELEASE}")" \
+  "Dijkstra installs the shared cardano-node"
+assert_eq "$(jq -er '.companions["cardano-cli"].version' "${RELEASE}")" "11.8.0.0" "Dijkstra cli"
+assert_eq "$(jq -er '.companions | has("cardano-db-sync")' "${RELEASE}")" "false" "Dijkstra has no db-sync build"
 
 # Musashi follows the newest Leios release instead of pinning one.
 render_release musashi
@@ -71,9 +70,10 @@ musashi_selects linux-aarch64 cardano-node-leios-aarch64-linux.tar.gz ||
   fail "Musashi picks the checksum file as an archive"
 ! musashi_selects linux-aarch64 cardano-node-leios-aarch64-darwin.tar.gz ||
   fail "Musashi picks the macOS archive"
-assert_eq "$(jq -er '.companions["cardano-cli"].version' "${RELEASE}")" "11.7.0.0" "Musashi cli"
+assert_eq "$(jq -er '.companions["cardano-cli"].version' "${RELEASE}")" "11.8.0.0" "Musashi cli"
 assert_eq "$(jq -er '.companions | has("cardano-db-sync")' "${RELEASE}")" "false" "Musashi has no db-sync build"
-assert_eq "$(jq -er '.companions["cardano-node-support"].version' "${RELEASE}")" "11.2.0" "Musashi support tools"
+assert_eq "$(jq -c '.companions["cardano-node-support"] | {version, artifacts}' "${RELEASE}")" \
+  "$(jq -c '{version, artifacts}' "${BASE_RELEASE}")" "Musashi takes bech32 and cardano-submit-api from the shared cardano-node release"
 assert_eq "$(jq -c '.tools' "${RELEASE}")" "$(jq -c '.tools' "${BASE_RELEASE}")" "tools stay in release.json"
 
 # A missing overlay must not silently deploy the mainnet build.
@@ -264,10 +264,6 @@ cnode_deploy_download_resolved_artifact() {
       fake_binary "${work}/cardano-cli-x86_64-linux" cardano-cli "${CNODE_RESOLVED_VERSION}"
       tar czf "${destination}" -C "${work}" cardano-cli-x86_64-linux
       ;;
-    */ci.iog.io/*)
-      fake_binary "${work}/bin/cardano-db-sync" cardano-db-sync "${CNODE_RESOLVED_VERSION}"
-      tar czf "${destination}" -C "${work}" ./bin/cardano-db-sync
-      ;;
     */cardano-db-sync-*)
       fake_binary "${work}/cardano-db-sync" cardano-db-sync "${CNODE_RESOLVED_VERSION}"
       tar czf "${destination}" -C "${work}" ./cardano-db-sync
@@ -341,20 +337,21 @@ reports() { # $1 = binary, $2 = version
 }
 
 install_network dijkstra
-reports cardano-node 11.2.0
-reports cardano-cli 11.7.0.0
-reports cardano-db-sync 13.8.0.0
-reports cardano-submit-api 11.2.0
-reports bech32 11.2.0
+shared_node="$(jq -er '.version' "${BASE_RELEASE}")"
+reports cardano-node "${shared_node}"
+reports cardano-cli 11.8.0.0
+[[ ! -e "${NODE_HOME}/bin/cardano-db-sync" ]] || fail "Dijkstra has no db-sync to install"
+reports cardano-submit-api "${shared_node}"
+reports bech32 "${shared_node}"
 
 install_network musashi
 reports cardano-node 11.9.0.164
 assert_eq "${LEIOS_URL}" \
   "https://github.com/input-output-hk/ouroboros-leios/releases/download/rc-2026w99/cardano-node-leios-x86_64-linux.tar.gz" \
   "Musashi installs the newest published Leios release"
-reports cardano-cli 11.7.0.0
-reports cardano-submit-api 11.2.0
-reports bech32 11.2.0
+reports cardano-cli 11.8.0.0
+reports cardano-submit-api "${shared_node}"
+reports bech32 "${shared_node}"
 [[ ! -e "${NODE_HOME}/bin/cardano-db-sync" ]] || fail "Musashi has no db-sync to install"
 assert_eq "${LEIOS_DOWNLOADS}" "1" "the Leios archive is downloaded once, for the node; its own CLI is not installed"
 

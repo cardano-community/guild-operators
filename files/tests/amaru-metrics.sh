@@ -59,7 +59,9 @@ assert_eq "$(node_adapter_start_files)" "${NODE_HOME}/scripts/amaru.env" \
 configured_network=""
 common_configure_known_network() {
   configured_network="${NODE_NETWORK}"
+  SLOTS_PER_KES_PERIOD=129600
 }
+getCurrentKESperiod() { printf '587\n'; }
 node_adapter_init monitor
 assert_eq "${configured_network}" "preview" "monitor network initialization"
 if node_adapter_init full; then
@@ -74,6 +76,7 @@ for network in mainnet preprod preview; do
     unset AMARU_WITH_OPEN_TELEMETRY AMARU_WITH_JSON_TRACES
     unset OTEL_EXPORTER_OTLP_ENDPOINT OTEL_EXPORTER_OTLP_METRICS_ENDPOINT
     unset OTEL_METRIC_EXPORT_INTERVAL
+    unset AMARU_PEERS_MAX_UPSTREAM AMARU_PEERS_MAX_DOWNSTREAM AMARU_PEERS_MIX AMARU_PEERS_SHARING
     # shellcheck source=/dev/null
     . "${REPO_ROOT}/files/configs/amaru/${network}/amaru.env"
     assert_eq "${AMARU_LOG_OTLP}" "metrics" \
@@ -90,11 +93,11 @@ for network in mainnet preprod preview; do
     assert_eq "${AMARU_PEER-unset}" "unset" "${network} template sets no static peer"
     assert_eq "${AMARU_PEERS_SNAPSHOT}" "@NODE_HOME@/files/peer-snapshot.json" \
       "${network} starts from the deployment's peer snapshot"
-    if [[ "${network}" == "mainnet" ]]; then
-      assert_eq "${AMARU_PEERS_MAX_DOWNSTREAM}" "50" "mainnet relay inbound connections"
-    else
-      assert_eq "${AMARU_PEERS_MAX_DOWNSTREAM}" "10" "${network} inbound connections"
-    fi
+    assert_eq "${AMARU_PEERS_MAX_UPSTREAM-unset}${AMARU_PEERS_MAX_DOWNSTREAM-unset}${AMARU_PEERS_MIX-unset}${AMARU_PEERS_SHARING-unset}" \
+      "unsetunsetunsetunset" "${network} leaves the peer limits, mix and sharing to Amaru and amaru.sh"
+    assert_eq "${AMARU_LOG}" "error,amaru=info,amaru::blockperf=debug,amaru_pure_stage=warn" \
+      "${network} logs the block arrivals gLiveView and block validation read"
+    assert_eq "${AMARU_DB_LEDGER_MAX_EXTRA_SNAPSHOTS}" "2" "${network} keeps snapshots to roll back to"
     assert_eq "${OTEL_EXPORTER_OTLP_ENDPOINT}" "http://127.0.0.1:4317" \
       "${network} metrics OTLP/gRPC endpoint"
     if [[ -v OTEL_EXPORTER_OTLP_METRICS_ENDPOINT ]]; then
@@ -147,13 +150,11 @@ cardano_node_metrics_density_real 0.048
 cardano_node_metrics_txsProcessedNum_int 88
 cardano_node_metrics_txsInMempool_int 3
 cardano_node_metrics_mempoolBytes_int 2048
-cardano_node_metrics_currentKESPeriod_int 587
-cardano_node_metrics_remainingKESPeriods_int 0
 cardano_node_metrics_served_block_count_int 12
 cardano_node_metrics_cardano_build_info{arch="x86_64",dirty="false",os="linux",revision="8be10a21",version="10.11.20261022"} 1
 host_memory_total 1.6768262144e+10
 process_runtime 4123168576
-process_cpu_live 12.5
+process_cpu_live 12.482050164937973
 process_disk_live_read 2048
 process_disk_live_write 1024
 process_memory_live_resident 536870912
@@ -231,7 +232,7 @@ assert_eq "${amaru_mempool_sync_ms}" "18" "Amaru latest mempool sync"
 assert_eq "${amaru_tx_accepted}" "10" "accepted insertions"
 assert_eq "${amaru_tx_rejected}" "3" "rejected insertions"
 assert_eq "${amaru_headers_rejected}" "11" "rejected consensus headers"
-assert_eq "${amaru_kes_period}" "587" "network KES period on the Network page"
+assert_eq "${amaru_kes_period}" "587" "network KES period on a relay's Network page, from the clock"
 assert_eq "${amaru_platform}" "linux/x86_64" "Amaru build platform"
 assert_eq "${amaru_host_memory}" "15.6" "Amaru host memory"
 for metric in forging_enabled kesperiod remaining_kes_periods \
@@ -265,31 +266,32 @@ metrics_fixture="$(
   '
 )"
 getNodeMetrics
-assert_eq "${block_delay}" "0.952" "slot start to block received"
-assert_eq "${blocks_w1s}" "1.0000" "live blocks received within one second"
 assert_eq "${amaru_header_delay_ms}" "800.0" "latest header delay"
 assert_eq "${amaru_fetch_wait_ms}" "2.0" "latest block fetch wait"
 assert_eq "${amaru_block_fetch_ms}" "150.0" "latest block fetch"
 assert_eq "${amaru_header_forward_ms}" "40.0" "latest header forwarding"
 
-# A quiet interval keeps the latest values; a slow block lowers the shares.
+# A quiet interval keeps the latest values.
 getNodeMetrics
-assert_eq "${block_delay}" "0.952" "block delay persists between blocks"
-metrics_fixture="$(
-  printf '%s\n' "${metrics_fixture}" | awk '
-    /slot_start_to_header_duration_microseconds_sum/ { print $1, 10800000; next }
-    /slot_start_to_header_duration_microseconds_count/ { print $1, 5; next }
-    /block_fetch_wait_duration_microseconds_sum/ { print $1, 12000; next }
-    /block_fetch_wait_duration_microseconds_count/ { print $1, 5; next }
-    /block_fetch_duration_microseconds_sum/ { print $1, 362000; next }
-    /block_fetch_duration_microseconds_count/ { print $1, 5; next }
-    { print }
-  '
-)"
+assert_eq "${amaru_block_fetch_ms}" "150.0" "the last fetch time persists between blocks"
+
+# Block propagation comes from Amaru's own metrics, under cardano-node's names.
+plain_fixture="${metrics_fixture}"
+metrics_fixture="${metrics_fixture}
+cardano_node_metrics_blockfetchclient_blockdelay_real 0.952
+cardano_node_metrics_blockfetchclient_blockdelay_cdfOne_real 0.5
+cardano_node_metrics_blockfetchclient_blockdelay_cdfThree_real 0.75
+cardano_node_metrics_blockfetchclient_blockdelay_cdfFive_real 1
+cardano_node_metrics_blockfetchclient_lateblocks_counter 4"
 getNodeMetrics
-assert_eq "${block_delay}" "4.201" "slow live block delay"
-assert_eq "${blocks_w1s}" "0.5000" "share of live blocks within one second"
-assert_eq "${blocks_w5s}" "1.0000" "share of live blocks within five seconds"
+assert_eq "${block_delay}" "0.952" "slot start to block received"
+assert_eq "${blocks_w1s}" "0.5" "blocks received within one second"
+assert_eq "${blocks_w3s}" "0.75" "blocks received within three seconds"
+assert_eq "${blocks_w5s}" "1" "blocks received within five seconds"
+assert_eq "${blocks_late}" "4" "late blocks"
+metrics_fixture="${plain_fixture}"
+getNodeMetrics
+assert_metric_unavailable block_delay
 
 # Amaru 10.11.20261105 and later export the connection-manager gauges, which
 # replace the session total.
@@ -310,7 +312,9 @@ assert_eq "${conn_total}" "2" "session total without connection-manager gauges"
 # Only the forge stage of a block producer reports the operational-certificate
 # gauges. They select gLiveView's producer role, and the KES values move from
 # the Network page to the block-production section.
-metrics_fixture="${session_fixture/remainingKESPeriods_int 0/remainingKESPeriods_int 55}
+metrics_fixture="${session_fixture}
+cardano_node_metrics_currentKESPeriod_int 587
+cardano_node_metrics_remainingKESPeriods_int 55
 cardano_node_metrics_operationalCertificateStartKESPeriod_int 580
 cardano_node_metrics_operationalCertificateExpiryKESPeriod_int 642"
 getNodeMetrics
@@ -335,13 +339,13 @@ for key in "${!AMARU_HIST_LAST_AT[@]}"; do
   AMARU_HIST_LAST_AT["${key}"]=1
 done
 getNodeMetrics
-assert_metric_unavailable block_delay
 assert_metric_unavailable amaru_block_fetch_ms
 
 metrics_fixture='
 cardano_node_metrics_blockNum_int 12346
 cardano_node_metrics_slotNum_int 76137226
 '
+unset -f getCurrentKESperiod
 getNodeMetrics
 for metric in forks conn_incoming amaru_cpu_percent open_files \
   amaru_disk_read_rate amaru_disk_write_rate amaru_mempool_sync_ms \

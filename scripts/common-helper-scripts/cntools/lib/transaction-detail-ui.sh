@@ -397,6 +397,8 @@ cntools_detail_transaction_render() {
           required_signers|'required signers (payment key hashes needed for scripts)') title='Required signers' ;;
           mint) title='Mint / burn' ;;
           scripts|'auxiliary scripts') title=Scripts ;;
+          guards) title=Guards ;;
+          'required top-level guards') title='Required top-level guards' ;;
           witnesses) title=Witnesses ;;
         esac
         cntools_detail_list_render "${file}" "${section}" "${title}"

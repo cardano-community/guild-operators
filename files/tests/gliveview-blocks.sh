@@ -160,10 +160,10 @@ rm -f "${POOL_FOLDER}/${POOL_NAME}/pool.id"; OWN_POOL_HEX=''; CHAIN_DOUBLE=''
 
 # ── Amaru: it names the tip it leaves and the fork point ────────────────────
 amaru_lines=(
-  '2026-12-17T15:25:58.438704Z  INFO amaru::blockperf: block.adopted header_hash="dbd62d43" peer="10.20.30.210:2101" slot_latency_ms=438'
+  '2026-12-17T15:25:58.438704Z DEBUG amaru::blockperf: block.adopted header_hash="dbd62d43" peer="10.20.30.210:2101" slot_latency_ms=438'
   '2026-12-17T15:25:58.440239Z  INFO amaru::consensus: tip.adopt slot=141837958 header_hash="dbd62d43" block_height=5540341 max_block_height=5540341 suppressed=0'
   '2026-12-17T15:26:03.388317Z  INFO amaru::consensus: tip.adopt slot=141837963 header_hash="600468b2" block_height=5540342 max_block_height=5540342 suppressed=0'
-  '2026-12-17T15:26:03.390000Z  INFO amaru::blockperf: block.adopted header_hash="600468b2" peer="10.20.30.210:2101" slot_latency_ms=376'
+  '2026-12-17T15:26:03.390000Z DEBUG amaru::blockperf: block.adopted header_hash="600468b2" peer="10.20.30.210:2101" slot_latency_ms=376'
   "2026-12-17T15:26:03.412149Z  INFO amaru::consensus: block.switch_fork current=\"[141837963, h'600468b2', 5540342]\" parent=\"[141837958, h'dbd62d43', 5540341]\""
   '2026-12-17T15:26:03.426907Z  INFO amaru::consensus: tip.adopt slot=141837963 header_hash="2afd2a6e" block_height=5540342 max_block_height=5540342 suppressed=0'
 )

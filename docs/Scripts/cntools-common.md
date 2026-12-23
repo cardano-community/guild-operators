@@ -602,8 +602,9 @@ Verify the node's health afterwards.
 
 Amaru deployments have no Shelley genesis file and no local node query. On
 mainnet, preprod and preview CNTools takes the KES constants from Guild's
-network table and the current KES period from Amaru's metrics, so KES health
-and KES Rotate work there without a typed period.
+network table and the current KES period from Amaru's metrics, from Koios, or, when
+neither has it, from this host's clock, so KES health and KES Rotate work there
+without a typed period.
 
 For offline cold-key signing:
 
@@ -751,7 +752,7 @@ separately; testnet registration does not grant mainnet voting eligibility.
 The Dijkstra hard fork is protocol version 12. Networks before it, such as
 mainnet, preprod and preview today, behave exactly as described above.
 Dijkstra-only features turn on only when the protocol parameters CNTools reads
-for a transaction report protocol 12 or later. CNTools uses Cardano CLI 11.7.0.0,
+for a transaction report protocol 12 or later. CNTools uses Cardano CLI 11.8.0.0,
 the pin for every network, and reads only that release's output formats.
 
 **Transaction era.** A node in the Dijkstra era still accepts Conway-era
@@ -766,17 +767,18 @@ now, on any network.** On a Dijkstra-era network, **Pool → Register / Modify**
 builds a Conway-era registration without a BLS key, and the review's
 **BLS key** row says so. When the pool already has a BLS key on chain, that
 registration would remove it, so CNTools refuses it: leave the pool unchanged
-until BLS keys are turned back on.
+until BLS keys are turned back on. On Musashi, cardano-cli 11.8.0.0 can't read
+the keys pools have on chain, so CNTools can't refuse there: don't modify a pool
+that has a BLS key with CNTools on Musashi for now.
 
-The reason is cardano-cli 11.7.0.0. It labels BLS key files
-`…-Mininimal-…`, a typo that comes from cardano-crypto-class 2.6.0.0, and it
-computes the proof of possession with an older domain tag. Both are fixed in
-cardano-base ([cardano-base#695](https://github.com/IntersectMBO/cardano-base/pull/695)),
-but no release has the fix yet. Musashi's Leios node already uses it and
-refuses 11.7's key files, and later releases may too
-([cardano-keys#16](https://github.com/IntersectMBO/cardano-keys/pull/16)).
-CNTools will register BLS keys again once a pinned cardano-cli release has both
-fixes. It will then create `bls.skey` and `bls.vkey` in the pool folder
+The reason is the key format. cardano-cli 11.8.0.0 labels BLS key files
+`…-Mininimal-…`, writes the public key compressed and computes the proof of
+possession with an older domain tag. Nodes from 11.3 on, such as Musashi's,
+refuse such keys. cardano-cli 11.9.0.0 has the final format, but its
+`query pool-state` doesn't work with cardano-node 11.2
+([cardano-cli#1530](https://github.com/IntersectMBO/cardano-cli/issues/1530)).
+CNTools will register BLS keys again once it uses cardano-cli 11.9 or later. It
+will then create `bls.skey` and `bls.vkey` in the pool folder
 (`POOL_BLS_SK_FILENAME`, `POOL_BLS_VK_FILENAME`) and register the key, except
 when a hardware wallet signs, since hardware wallets sign Conway-era
 transactions only.
@@ -788,6 +790,10 @@ A block producer with a BLS key from another tool can still use it: when
 **Minimum margin.** Protocol 12 adds `minPoolMargin`, 1.5 % on dijkstranet. The
 margin prompt names the minimum, the review marks a margin below it, and CNTools
 does not build the registration.
+
+**Governance queries.** A node answers DRep and governance queries only in the
+era its ledger is in. CNTools reads that era from the node before each query, so
+a network changes over by itself at its hard fork.
 
 **Fields CNTools does not build.** A Dijkstra-era transaction can carry direct
 deposits into reward accounts, sub-transactions and account balance intervals.

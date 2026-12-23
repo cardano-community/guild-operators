@@ -147,7 +147,7 @@ GUILD_NODE_IMPLEMENTATION="${_manifest_implementation:-${_env_node_implementatio
 AMARU_NETWORK="${_manifest_network:-${_env_node_network:-}}"
 
 case "${command_name}" in
-  run|metrics|bootstrap|-d|install|version)
+  run|metrics|bootstrap|rollback|probe|-d|install|version)
     if [[ -n "${_env_node_home_resolved}" &&
           "${_env_node_home_resolved}" != "${GUILD_NODE_HOME}" ]] ||
        [[ -n "${_manifest_service}" && -n "${_env_node_service}" &&
@@ -214,6 +214,10 @@ Commands:
   status              Show systemd service status
   start|stop|restart  Control the installed systemd service
   logs                Follow service logs
+  probe <host:port>.. Test other nodes from this host: connection, versions,
+                      tip, peer sharing and ping time
+  rollback <epoch>    Take the databases back to the start of an epoch, to leave
+                      a chain only this node has. Stop the service first
   version             Print the installed Amaru version
   -h, --help          Show this help
 
@@ -375,7 +379,50 @@ amaru_configure_runtime_role() {
   export AMARU_OPERATOR_KES="${kes_file}"
   export AMARU_OPERATOR_VRF="${vrf_file}"
   export AMARU_OPERATOR_CERT="${opcert_file}"
+  # A producer hands out no peer addresses and asks for none, as cardano-node
+  # does with forging keys, unless amaru.env says otherwise.
+  export AMARU_PEERS_SHARING="${AMARU_PEERS_SHARING:-false}"
   AMARU_RUNTIME_ROLE="producer"
+}
+
+# Amaru reads the network and database paths from the exported environment.
+amaru_probe() {
+  if [[ $# -eq 0 ]]; then
+    printf 'ERROR: name the node to test, for example: %s probe relay.example.com:3001\n' "$0" >&2
+    return 2
+  fi
+  local argument
+  local -a tests=(--all)
+  # Any option of "amaru peer probe" replaces the full set of tests.
+  for argument in "$@"; do
+    [[ "${argument}" != --* ]] || tests=()
+  done
+  exec "${AMARU_BIN}" peer probe "$@" "${tests[@]}"
+}
+
+amaru_rollback() {
+  local epoch="${1:-}" reply=""
+  if [[ $# -ne 1 || ! "${epoch}" =~ ^[0-9]+$ ]]; then
+    printf 'ERROR: give the epoch to go back to the start of: %s rollback <epoch>\n' "$0" >&2
+    return 2
+  fi
+  if ! amaru_state_populated "${AMARU_DB_CHAIN}" ||
+     ! amaru_state_populated "${AMARU_DB_LEDGER}"; then
+    printf 'ERROR: Amaru has no databases to roll back.\n' >&2
+    return 1
+  fi
+  if command -v "${SYSTEMCTL_BIN}" >/dev/null 2>&1 &&
+     "${SYSTEMCTL_BIN}" is-active --quiet "${GUILD_NODE_SERVICE}.service"; then
+    printf 'ERROR: %s is running. Stop it first: %s stop\n' "${GUILD_NODE_SERVICE}" "$0" >&2
+    return 1
+  fi
+  if [[ -t 0 ]]; then
+    printf 'This removes the ledger state from the start of epoch %s on; Amaru fetches those blocks again.\nContinue? [y/N] ' "${epoch}"
+    read -r reply || true
+    [[ "${reply}" =~ ^[Yy]$ ]] || return 1
+  fi
+  "${AMARU_BIN}" node rollback --epoch "${epoch}" || return 1
+  printf 'Rolled back to the start of epoch %s. Start the node with: %s start\n' "${epoch}" "$0"
 }
 
 amaru_install_service() {
@@ -541,6 +588,14 @@ case "${command_name}" in
     systemd_as_root journalctl -f \
       -u "${GUILD_NODE_SERVICE}.service" \
       -u "${GUILD_NODE_SERVICE}-metrics.service"
+    ;;
+  probe)
+    amaru_require_supported_profile
+    amaru_probe "$@"
+    ;;
+  rollback)
+    amaru_require_supported_profile
+    amaru_rollback "$@"
     ;;
   version)
     amaru_require_supported_profile

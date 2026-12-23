@@ -5,7 +5,8 @@
 # would change; -s u moves them from PraosMode to GenesisMode in place,
 # keeping everything else they set and a backup; -s f replaces them. The peer
 # snapshot and checkpoints are installed every time, and guild stays as it is.
-# cnode.sh only warns, and Amaru's environment file follows the same rule.
+# cnode.sh only warns. Amaru's environment file follows the same rule, tested
+# in amaru-config-update.sh.
 set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
@@ -315,40 +316,5 @@ jq '.pendingConfigUpdate.files = ["files/topology.json"]' "${NODE_HOME}/.deploym
 [[ "$(check_pending_config)" == "WARN: files/topology.json still needs this release's changes"* ]] || fail "cnode.sh pending warning for one file"
 jq 'del(.pendingConfigUpdate)' "${NODE_HOME}/.deployment.json" > "${TEST_ROOT}/m" && mv "${TEST_ROOT}/m" "${NODE_HOME}/.deployment.json"
 [[ -z "$(check_pending_config)" ]] || fail "cnode.sh warned without a pending update"
-
-# --- Amaru's environment file -------------------------------------------------------
-# The retired bootstrap peer leaves AMARU_PEER, and the snapshot is added,
-# only with -s u. The Amaru profile runs on Linux only (GNU sed).
-[[ "$(uname -s)" == Linux ]] && (
-  # shellcheck source=../../scripts/amaru-helper-scripts/deploy-amaru.sh
-  . "${ROOT_DIR}/scripts/amaru-helper-scripts/deploy-amaru.sh"
-  amaru_deploy_info() { :; }
-  amaru_deploy_warn() { printf '%s\n' "$1" >> "${WARNINGS}"; }
-  NETWORK=preprod
-  rm -rf -- "${NODE_HOME}" "${WARNINGS}"
-  mkdir -p "${NODE_HOME}/scripts/archive"
-  env_file="${NODE_HOME}/scripts/amaru.env"
-  printf 'AMARU_NETWORK="preprod"\nAMARU_PEER="preprod-node.play.dev.cardano.org:3001,relay.operator.example:3001"\n' > "${env_file}"
-  cp "${env_file}" "${TEST_ROOT}/amaru.env"
-  AMARU_DEPLOY_UPDATE_CONFIG=N
-  amaru_deploy_migrate_environment "${env_file}"
-  cmp -s "${env_file}" "${TEST_ROOT}/amaru.env" || fail "a plain refresh changed amaru.env"
-  [[ "${PROFILE_PENDING_CONFIG_FILES}" == "scripts/amaru.env" ]] || fail "the pending amaru.env was not recorded"
-  [[ "${PROFILE_PENDING_CONFIG_REASON}" == "Peers: the public bootstrap peers are being shut down" ]] || fail "the Amaru reason"
-  grep -qF "retired bootstrap peer preprod-node.play.dev.cardano.org:3001" "${WARNINGS}" || fail "a plain refresh did not warn about the retired peer"
-  AMARU_DEPLOY_UPDATE_CONFIG=Y
-  amaru_deploy_migrate_environment "${env_file}"
-  grep -qx 'AMARU_PEER="relay.operator.example:3001"' "${env_file}" || fail "-s u did not drop only the retired peer"
-  grep -qx "AMARU_PEERS_SNAPSHOT=\"${NODE_HOME}/files/peer-snapshot.json\"" "${env_file}" || fail "-s u did not add the peer snapshot"
-  [[ -z "${PROFILE_PENDING_CONFIG_FILES}" ]] || fail "-s u left amaru.env pending"
-  [[ "$(find "${NODE_HOME}/scripts/archive" -name 'amaru.env.*' | wc -l | tr -d ' ')" == "1" ]] || fail "-s u did not archive amaru.env"
-  AMARU_DEPLOY_UPDATE_CONFIG=N
-  amaru_deploy_migrate_environment "${env_file}"
-  [[ -z "${PROFILE_PENDING_CONFIG_FILES}" ]] || fail "an updated amaru.env is still pending"
-  # Only the snapshot missing.
-  sed -i.bak '/AMARU_PEERS_SNAPSHOT/d' "${env_file}"
-  amaru_deploy_migrate_environment "${env_file}"
-  [[ "${PROFILE_PENDING_CONFIG_REASON}" == "Peers: start from the shipped peer snapshot" ]] || fail "the reason without a snapshot"
-) || [[ "$(uname -s)" != Linux ]] || fail "the Amaru environment checks failed"
 
 printf 'cnode-genesis-migration: PASS\n'

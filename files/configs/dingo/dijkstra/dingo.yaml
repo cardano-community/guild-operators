@@ -1,0 +1,34 @@
+# Guild Operators Dingo profile: dijkstra
+# The launcher overrides blockProducer when the pool folder holds a complete key set.
+network: "dijkstra"
+# The network's genesis files, which guild-deploy.sh installs beside this file.
+cardanoConfig: "@NODE_HOME@/files/cardano-config.json"
+databasePath: "@NODE_HOME@/db"
+socketPath: "@NODE_HOME@/sockets/dingo.socket"
+bindAddr: "0.0.0.0"
+relayPort: "@NODE_PORT@"
+privateBindAddr: "127.0.0.1"
+privatePort: 3002
+# Prometheus is unauthenticated plain HTTP and stays on loopback for gLiveView.
+# Set DINGO_METRICS_AUTH_TOKEN in dingo.env before binding it elsewhere.
+metricsBindAddr: "127.0.0.1"
+metricsPort: 12798
+# The /healthz and /readyz listener always binds the public bindAddr without
+# authentication, so it stays disabled. Set a port here to enable it.
+healthPort: 0
+debugPort: 0
+storageMode: "core"
+runMode: "serve"
+blockProducer: false
+shutdownTimeout: "30s"
+# Dingo's UTxO RPC API is on by default, on 127.0.0.1:9090. No Guild tool uses
+# it, and Dingo stops at startup when another program, such as Prometheus, has
+# that port. Set a port here to enable it.
+plugins:
+  api:
+    utxorpc:
+      config:
+        port: 0
+logging:
+  format: "text"
+  level: "info"

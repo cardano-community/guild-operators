@@ -207,6 +207,8 @@ cntools_wallet_remove_query_drep_local() {
   local vkey="${wallet_directory}/${CNTOOLS_WALLET_DREP_VKEY_FILENAME:-drep.vkey}"
   local output_file=""
   local error_file=""
+  local tip_file=""
+  local era=""
   local status=0
   local -a command_args=()
 
@@ -218,8 +220,23 @@ cntools_wallet_remove_query_drep_local() {
   cntools_wallet_query_network_arguments || return 1
   cntools_wallet_query_temp_file output_file || return 1
   cntools_wallet_query_temp_file error_file || return 1
+  cntools_wallet_query_temp_file tip_file || return 1
+  cntools_wallet_query_run_cli "${tip_file}" "${error_file}" \
+    "${CNTOOLS_CLI}" latest query tip "${CNTOOLS_WALLET_NETWORK_ARGS[@]}" \
+    --socket-path "${CNTOOLS_SOCKET}" || status=$?
+  if (( status != 0 )); then
+    cntools_wallet_query_log_failure \
+      "Local tip query failed" "${status}" \
+      "${error_file}" "${tip_file}"
+    return "${status}"
+  fi
+  cntools_query_era_into era "${tip_file}" || {
+    cntools_wallet_remove_log ERROR \
+      "The node did not report its ledger era, so its DRep state cannot be read"
+    return 1
+  }
   command_args=(
-    "${CNTOOLS_CLI}" latest query drep-state
+    "${CNTOOLS_CLI}" "${era}" query drep-state
     --drep-verification-key-file "${vkey}"
     "${CNTOOLS_WALLET_NETWORK_ARGS[@]}"
     --socket-path "${CNTOOLS_SOCKET}"

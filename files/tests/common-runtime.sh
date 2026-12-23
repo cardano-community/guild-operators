@@ -672,11 +672,11 @@ run_cnode_service_name_tests() (
   mkdir -p "${node_root}/files" "${fake_bin}"
   printf '#!/usr/bin/env bash\necho "cardano-node 11.2.1 - linux-x86_64 - ghc-9.6"\n' \
     > "${fake_bin}/cardano-node"
-  printf '#!/usr/bin/env bash\n[[ $1 == version ]] && echo "cardano-cli 11.7.0.0 - linux-x86_64 - ghc-9.6" || echo 0000\n' \
+  printf '#!/usr/bin/env bash\n[[ $1 == version ]] && echo "cardano-cli 11.8.0.0 - linux-x86_64 - ghc-9.6" || echo 0000\n' \
     > "${fake_bin}/cardano-cli"
   chmod +x "${fake_bin}/cardano-node" "${fake_bin}/cardano-cli"
   jq -n '{schemaVersion: 1, implementation: "cnode", version: "11.2.1",
-    companions: {"cardano-cli": {version: "11.7.0.0"}}}' \
+    companions: {"cardano-cli": {version: "11.8.0.0"}}}' \
     > "${node_root}/files/cnode-release.json"
   jq -n '{ByronGenesisFile: "byron.json", ShelleyGenesisFile: "shelley.json",
     AlonzoGenesisFile: "alonzo.json", ConwayGenesisFile: "conway.json"}' \

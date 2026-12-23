@@ -161,30 +161,30 @@ amaru_migrate_backup_env() {
     "${AMARU_MIGRATE_DIR}/archive/amaru.env.$(date -u +%Y%m%dT%H%M%SZ)"
 }
 
-# Description : Write cnode's localRoots into amaru.env next to the existing static peers. The static
-#             : floor covers every static peer and one upstream slot stays free for a discovered peer,
-#             : since static peers also take spare slots first. Raises the inbound limit for the public port.
+# Description : Write cnode's localRoots into amaru.env next to the existing static peers. Amaru keeps
+#             : every static peer connected and finds the others itself, so its upstream limit stays as it is.
+#             : An inbound limit set too low for the public port is raised.
 amaru_migrate_configure_peers() {
-  local local_roots peers count upstream downstream
+  local local_roots peers count downstream
   local_roots="$(amaru_migrate_local_roots "${CNODE_TOPOLOGY}" "${CNODE_PORT:-}")"
   [[ -n "${local_roots}" ]] ||
     amaru_migrate_info "${CNODE_TOPOLOGY} has no local roots to carry over; Amaru finds its peers from the peer snapshot, the ledger and peer sharing"
   peers="$(amaru_migrate_merge_peers "${local_roots}" "${AMARU_PEER:-}")"
   count=0
-  [[ -z "${peers}" ]] || count="$(tr ',' '\n' <<< "${peers}" | wc -l)"
-  upstream="${AMARU_PEERS_MAX_UPSTREAM:-3}"
-  (( upstream > count )) || upstream=$(( count + 1 ))
-  downstream="${AMARU_PEERS_MAX_DOWNSTREAM:-10}"
-  (( downstream >= AMARU_MIGRATE_MIN_DOWNSTREAM )) || downstream="${AMARU_MIGRATE_MIN_DOWNSTREAM}"
+  [[ -z "${peers}" ]] || count="$(tr ',' '\n' <<< "${peers}" | wc -l | tr -d ' ')"
+  downstream="${AMARU_PEERS_MAX_DOWNSTREAM:-}"
   amaru_migrate_backup_env
   [[ -z "${peers}" ]] || amaru_migrate_set_env AMARU_PEER "${peers}"
-  amaru_migrate_set_env AMARU_PEERS_MAX_UPSTREAM "${upstream}"
-  amaru_migrate_set_env AMARU_PEERS_MAX_DOWNSTREAM "${downstream}"
-  if (( count > 2 )); then
-    amaru_migrate_set_env AMARU_PEERS_MIX "static!${count}@15m, inbound~6, shared~6, snapshot~3@1h, ledger~3@24h"
+  if [[ -n "${downstream}" ]] && (( downstream < AMARU_MIGRATE_MIN_DOWNSTREAM )); then
+    downstream="${AMARU_MIGRATE_MIN_DOWNSTREAM}"
+    amaru_migrate_set_env AMARU_PEERS_MAX_DOWNSTREAM "${downstream}"
+  fi
+  # static!n in a peer mix drops the static peers after the nth.
+  if [[ "${AMARU_PEERS_MIX:-}" =~ static!([0-9]+) ]] && (( BASH_REMATCH[1] < count )); then
+    amaru_migrate_set_env AMARU_PEERS_MIX "${AMARU_PEERS_MIX/static!${BASH_REMATCH[1]}/static}"
   fi
   amaru_migrate_info "Static peers (${count}, from ${CNODE_TOPOLOGY} and amaru.env): ${peers:-none}"
-  amaru_migrate_info "Upstream peers: ${upstream}, inbound connections: up to ${downstream}"
+  amaru_migrate_info "Peers Amaru finds itself: up to ${AMARU_PEERS_MAX_UPSTREAM:-50}, inbound connections: up to ${downstream:-100}"
   amaru_migrate_load_amaru_env
 }
 

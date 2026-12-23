@@ -292,7 +292,7 @@ the common environment is explicitly replaced with `-s s`.
 The current manifest was verified against the official
 [cardano-node 11.2.4 release](https://github.com/IntersectMBO/cardano-node/releases/tag/11.2.4)
 and
-[cardano-cli 11.7.0.0 release](https://github.com/IntersectMBO/cardano-cli/releases/tag/cardano-cli-11.7.0.0),
+[cardano-cli 11.8.0.0 release](https://github.com/IntersectMBO/cardano-cli/releases/tag/cardano-cli-11.8.0.0),
 using their published GitHub release-asset digests.
 The companion Koios bundles, pinned Catalyst Toolbox and GHCup binaries,
 openBlockPerf installer, and hardware-wallet support files were fully
@@ -301,15 +301,15 @@ digest published with its selected GitHub release asset.
 
 ### Dijkstra and Musashi testnets
 
-`-n dijkstra` and `-n musashi` deploy software the other networks don't use, for
-testing the upcoming Dijkstra hard fork and the Ouroboros Leios prototype. Each
-sets its versions in `files/node-implementations/cnode/networks/<network>.json`,
-which only overrides entries in `release.json`.
+`-n dijkstra` and `-n musashi` are for testing the upcoming Dijkstra hard fork and
+the Ouroboros Leios prototype. What they install differently from the other networks
+is set in `files/node-implementations/cnode/networks/<network>.json`, which only
+overrides entries in `release.json`.
 
 | Network | Magic | cardano-node | cardano-cli | cardano-db-sync |
 | --- | --- | --- | --- | --- |
-| [dijkstra](https://book.world.dev.cardano.org/adv-dijkstra.html) | 6 | 11.2.0 (pre-release) | 11.7.0.0, the shared pin | `dijkstra-0-0` CI build, which reports 13.8.0.0 |
-| [musashi](https://book.world.dev.cardano.org/adv-musashi.html) | 164 | The newest [Leios release](https://github.com/input-output-hk/ouroboros-leios/releases) | 11.7.0.0, the shared pin | None published |
+| [dijkstra](https://book.world.dev.cardano.org/adv-dijkstra.html) | 6 | 11.2.4, the shared pin | 11.8.0.0, the shared pin | None published |
+| [musashi](https://book.world.dev.cardano.org/adv-musashi.html) | 164 | The newest [Leios release](https://github.com/input-output-hk/ouroboros-leios/releases) | 11.8.0.0, the shared pin | None published |
 
 Musashi's Leios builds roll about weekly, so its node is not pinned: `-s d`
 installs the newest Leios release each time, checked against the SHA-256 digest
@@ -322,26 +322,27 @@ update.
 The overlays pin no cardano-cli: like every other network, both use the
 `release.json` companion. The Leios archive holds only the node and an older
 CLI, which isn't installed, so on Musashi `bech32` and
-`cardano-submit-api` come from cardano-node 11.2.0. No Koios endpoint is configured
+`cardano-submit-api` come from cardano-node 11.2.4. No Koios endpoint is configured
 for either network, so CNTools works from the local node unless you set
 `KOIOS_API`. The Mithril helpers don't support these networks.
 
 Both networks are in the Dijkstra era (protocol 12). A block producer there can
 register a BLS key with its pool, which places it in the pool set the Leios
 voting committee is drawn from. CNTools doesn't register BLS keys for now,
-because of a cardano-cli 11.7 key file problem that upstream has fixed but not
-released (see [Dijkstra era](../Scripts/cntools-common.md#dijkstra-era)). When
+because the cardano-cli release that fixes their key files needs a newer node
+(see [Dijkstra era](../Scripts/cntools-common.md#dijkstra-era)). When
 `bls.skey` is in the folder of `POOL_NAME`, `cnode.sh` starts the node with
 `--shelley-bls-key`, if the node release has that option.
 
 These networks deploy from `alpha` unless you pass `-b`. Their config files
 change often, so a scheduled job, `pins.yml`, watches what each network requires and
 proposes a pull request for a person to merge: it updates the config, genesis files and
-peer snapshot with `files/tools/update-network-pins.sh`, and on Dijkstra also the node
-pin, read from `MinNodeVersion` in the book's config. It then checks the result on a
+peer snapshot with `files/tools/update-network-pins.sh`. If `MinNodeVersion` in the book's
+Dijkstra config asks for a newer node than the shared pin, it also gives Dijkstra a node
+pin of its own until the shared pin has caught up. It then checks the result on a
 real node. A changed genesis is flagged as a respin. You
-get an update by redeploying, and nothing changes on its own. db-sync on Dijkstra and
-the Dijkstra CLI stay manual, as nothing upstream names them. You can also run the tool
+get an update by redeploying, and nothing changes on its own. A db-sync build for
+either network has to be pinned by hand once upstream publishes one. You can also run the tool
 by hand:
 
 ```bash

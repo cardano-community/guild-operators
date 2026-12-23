@@ -21,7 +21,7 @@ own `-n`, `-t` and `-p` values and your own folder in the paths.
 
 - Upgrade one relay first, and check it before you move on to the other relays
   and the block producer.
-- This release runs cardano-node 11.2.4 and cardano-cli 11.7.0.0. `master`
+- This release runs cardano-node 11.2.4 and cardano-cli 11.8.0.0. `master`
   installed 11.0.1 and 11.0.0.0, so the first run installs the new versions
   with `-s d`. The new node may replay the ledger when it restarts, which can
   take several hours.
@@ -254,8 +254,12 @@ Check the switch with `gLiveView.sh`, or with the node's metrics: the
 enough big ledger peers, 1 while it syncs and 2 once it has caught up.
 
 An Amaru deployment gets the same peer snapshot in `files/peer-snapshot.json`
-on every refresh. Its retired bootstrap peer is removed from `AMARU_PEER`, and
-`AMARU_PEERS_SNAPSHOT` added, with `-s u`.
+on every refresh. With `-s u` its `amaru.env` is brought up to this release: the
+retired bootstrap peer is removed from `AMARU_PEER` and `AMARU_PEERS_SNAPSHOT`
+added, peer limits copied from an earlier template go back to Amaru's own, block
+arrivals are logged again, and two more ledger snapshots are kept. Settings you
+chose yourself stay. A refresh without `-s u` lists what it would change. Dingo
+needs no configuration change.
 
 ### Moving to per-deployment binaries {: #per-deployment-binaries}
 

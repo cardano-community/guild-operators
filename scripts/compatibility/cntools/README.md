@@ -30,7 +30,7 @@ size. No extra fee margin is added.
 It also builds a Dijkstra-era pool registration with a newly generated BLS key,
 using the synthetic Dijkstra parameters in `lib/data/protocol-dijkstra.json`,
 and a transaction with a direct deposit that CNTools must refuse. CNTools reads
-only the output formats of the pinned cardano-cli 11.7.0.0: the decoded pool
+only the output formats of the pinned cardano-cli 11.8.0.0: the decoded pool
 and DRep certificates, the BLS key files, and the fee and minimum-ADA text are
 checked against them, so a candidate that changes any of them fails.
 
@@ -88,6 +88,9 @@ and status, pool/DRep data, assets and governance. Production parsers validate
 wallet, UTxO, history, asset metadata, pool, DRep and proposal responses where
 available. Already captured API responses are fed into these parsers without a
 second API request or writing a production cache.
+
+The `drep` and `governance` node checks query the node in the era it reports, as
+CNTools does. Their `details.log` names the era.
 
 A connected node does **not** enable complete coverage automatically. With public
 fixtures and a metrics URL, the node group tests tip, protocol parameters, UTxOs,

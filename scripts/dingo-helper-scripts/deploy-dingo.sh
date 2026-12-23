@@ -4,6 +4,11 @@
 
 DINGO_DEPLOY_OPENSSL_ERROR=""
 DINGO_DEPLOY_OPENSSL_BIN=""
+# The genesis files of a pre-release network, plus the node config naming them.
+DINGO_DEPLOY_GENESIS_FILES=(
+  byron-genesis.json shelley-genesis.json alonzo-genesis.json
+  conway-genesis.json dijkstra-genesis.json
+)
 
 dingo_deploy_info() {
   if declare -F log_info >/dev/null 2>&1; then log_info "$1"; else printf 'INFO: %s\n' "$1"; fi
@@ -40,15 +45,19 @@ dingo_deploy_privileged() {
   fi
 }
 
+dingo_deploy_is_prerelease_network() {
+  [[ "${NETWORK:-}" =~ ^(dijkstra|musashi)$ ]]
+}
+
 dingo_deploy_validate_context() {
   [[ "${NODE_IMPLEMENTATION:-}" == "dingo" ]] || {
     dingo_deploy_fail "Dingo profile was selected with NODE_IMPLEMENTATION='${NODE_IMPLEMENTATION:-unset}'"
     return 1
   }
   case "${NETWORK:-}" in
-    mainnet|preprod|preview) ;;
+    mainnet|preprod|preview|dijkstra|musashi) ;;
     *)
-      dingo_deploy_fail "Experimental Dingo deployment supports only mainnet, preprod or preview (got '${NETWORK:-unset}')"
+      dingo_deploy_fail "Experimental Dingo deployment supports only mainnet, preprod, preview, dijkstra or musashi (got '${NETWORK:-unset}')"
       return 1
       ;;
   esac
@@ -236,6 +245,11 @@ dingo_deploy_preflight_snapshot() {
   dispatcher_preflight_source_payloads "${source_payloads[@]}" || return 1
   dispatcher_preflight_json_payloads \
     files/node-implementations/dingo/release.json || return 1
+  if dingo_deploy_is_prerelease_network; then
+    dispatcher_preflight_json_payloads \
+      "files/configs/cnode/${NETWORK}/config.json" \
+      "${DINGO_DEPLOY_GENESIS_FILES[@]/#/files/configs/cnode/${NETWORK}/}" || return 1
+  fi
   if ! declare -F dispatcher_preflight_cntools_tree >/dev/null 2>&1 ||
      ! GUILD_DEPLOY_PREFLIGHT_BASH_BIN="${DINGO_DEPLOY_BASH_BIN:-bash}" \
        dispatcher_preflight_cntools_tree; then
@@ -270,7 +284,9 @@ dingo_deploy_preflight_snapshot() {
 
 dingo_deploy_prepare_layout() {
   dingo_deploy_progress "Creating Dingo node layout" "${NODE_HOME}"
-  dingo_deploy_privileged mkdir -p \
+  # A parent folder made here is as safe as Dingo wants it, see
+  # dingo_deploy_protect_folders.
+  ( umask 0022; dingo_deploy_privileged mkdir -p \
     "${NODE_HOME}" \
     "${NODE_HOME}/bin" \
     "${NODE_HOME}/db" \
@@ -281,7 +297,7 @@ dingo_deploy_prepare_layout() {
     "${NODE_HOME}/scripts" \
     "${NODE_HOME}/scripts/adapters" \
     "${NODE_HOME}/scripts/archive" \
-    "${NODE_HOME}/scripts/lib" || return 1
+    "${NODE_HOME}/scripts/lib" ) || return 1
 
   local owner
   owner="$(id -u):$(id -g)"
@@ -300,27 +316,51 @@ dingo_deploy_prepare_layout() {
     "${NODE_HOME}/scripts/lib" || return 1
   dingo_deploy_privileged chmod 0700 \
     "${NODE_HOME}/priv" "${NODE_HOME}/priv/pool" || return 1
-  dingo_deploy_protect_socket_folder || return 1
+  dingo_deploy_protect_folders || return 1
   dingo_deploy_ok "Dingo node layout" "${NODE_HOME}"
 }
 
-# Since 0.94, Dingo refuses to open its socket in a folder that group or other
-# users can write to; 0.94.1 accepts one with the sticky bit. mkdir leaves the
-# folder as the umask makes it: group-writable under 0002, the default for
-# Ubuntu users, when sudo keeps that umask or there is no sudo, as on GitHub's
-# runners. Take that write access away, which also repairs a folder an earlier
-# deployment made. A sticky folder stays as it is: someone set it on purpose.
-dingo_deploy_protect_socket_folder() {
-  local sockets="${NODE_HOME}/sockets"
+# Dingo refuses folders that group or other users can write to, unless they have
+# the sticky bit: since 0.94 the one its socket is in, and for a bootstrap the
+# database folder and every folder above it. mkdir leaves a folder as the umask
+# makes it: group-writable under 0002, the default for Ubuntu users, when sudo
+# keeps that umask or there is no sudo, as on GitHub's runners. Take that write
+# access away, which also repairs a folder an earlier deployment made. A sticky
+# folder stays as it is: someone set it on purpose.
+dingo_deploy_protect_folders() {
+  local folder
 
-  [[ -k "${sockets}" ]] && return 0
-  [[ -n "$(find "${sockets}" -prune \( -perm -0020 -o -perm -0002 \) -print)" ]] ||
-    return 0
-  dingo_deploy_privileged chmod go-w "${sockets}" || {
-    dingo_deploy_fail "Could not remove group and other write access from ${sockets}"
-    return 1
-  }
-  dingo_deploy_info "Removed group and other write access from ${sockets}, which Dingo requires"
+  for folder in "${NODE_HOME}" "${NODE_HOME}/db" "${NODE_HOME}/sockets"; do
+    [[ ! -k "${folder}" ]] || continue
+    dingo_deploy_folder_is_open "${folder}" || continue
+    dingo_deploy_privileged chmod go-w "${folder}" || {
+      dingo_deploy_fail "Could not remove group and other write access from ${folder}"
+      return 1
+    }
+    dingo_deploy_info "Removed group and other write access from ${folder}, which Dingo requires"
+  done
+}
+
+dingo_deploy_folder_is_open() {
+  [[ -n "$(find -H "$1" -prune \( -perm -0020 -o -perm -0002 \) -print 2>/dev/null)" ]]
+}
+
+# What else would stop a bootstrap: Dingo checks the folders above the
+# deployment as well, which other users may share, so they are only named.
+dingo_deploy_warn_bootstrap_folders() {
+  local folder="${NODE_HOME}/db"
+
+  while :; do
+    if [[ -L "${folder}" ]]; then
+      dingo_deploy_warn "${folder} is a symbolic link, and Dingo's bootstrap accepts none in the path of its database. Set databasePath in files/dingo.yaml and CARDANO_DATABASE_PATH in scripts/dingo.env to the folder it points to."
+    elif [[ -n "$(find "${folder}" -prune ! -user "$(id -u)" ! -user 0 -print 2>/dev/null)" ]]; then
+      dingo_deploy_warn "${folder} belongs to another user, and Dingo's bootstrap accepts only folders of this user or root."
+    elif [[ ! -k "${folder}" ]] && dingo_deploy_folder_is_open "${folder}"; then
+      dingo_deploy_warn "Group or other users can write to ${folder}, so Dingo's bootstrap refuses to run. Take that away with: sudo chmod go-w ${folder}"
+    fi
+    [[ "${folder}" == /* && "${folder}" != / ]] || return 0
+    folder="$(dirname -- "${folder}")"
+  done
 }
 
 dingo_deploy_install_code_payload() {
@@ -430,6 +470,44 @@ dingo_deploy_install_config_file() {
   rm -f -- "${rendered}"
 }
 
+# Dijkstra and Musashi are restarted with new genesis files now and then. The
+# helper scripts read these networks' slot and epoch timing from the Shelley
+# genesis, so install the repository's set, the one cnode uses too, and have
+# dingo.yaml point Dingo at it instead of at the copy inside its binary.
+dingo_deploy_install_network_files() (
+  dingo_deploy_is_prerelease_network || exit 0
+  local files="${NODE_HOME}/files"
+  local source_dir="files/configs/cnode/${NETWORK}"
+  local staging name restarted="N"
+
+  staging="$(mktemp -d "${files}/.network-files.XXXXXX")" || exit 1
+  trap 'rm -rf -- "${staging}"' EXIT
+  for name in "${DINGO_DEPLOY_GENESIS_FILES[@]}"; do
+    dingo_deploy_fetch "${source_dir}/${name}" "${staging}/${name}" || exit 1
+    [[ ! -f "${files}/${name}" ]] || cmp -s "${files}/${name}" "${staging}/${name}" ||
+      restarted="Y"
+  done
+  dingo_deploy_fetch "${source_dir}/config.json" "${staging}/config.json" || exit 1
+  # Dingo looks for genesis files without a folder beside the config itself.
+  sed 's|/opt/cardano/cnode/files/||g' "${staging}/config.json" \
+    > "${staging}/cardano-config.json" || exit 1
+  jq -e 'type == "object"' "${staging}/cardano-config.json" >/dev/null 2>&1 || {
+    dingo_deploy_fail "The ${NETWORK} node configuration is not valid JSON"
+    exit 1
+  }
+
+  if [[ "${restarted}" == "Y" ]] && dispatcher_directory_has_entries "${NODE_HOME}/db"; then
+    if [[ "${DINGO_DEPLOY_FORCE_CONFIG}" != "Y" ]]; then
+      dingo_deploy_warn "${NETWORK} was restarted with new genesis files. This deployment keeps following the old network: stop the node, delete the contents of ${NODE_HOME}/db, and refresh with -s f to join the new one."
+      exit 0
+    fi
+    dingo_deploy_warn "${NETWORK} was restarted with new genesis files, now installed. Delete the contents of ${NODE_HOME}/db before you start the node: that database belongs to the old network."
+  fi
+  for name in "${DINGO_DEPLOY_GENESIS_FILES[@]}" cardano-config.json; do
+    install -m 0644 "${staging}/${name}" "${files}/${name}" || exit 1
+  done
+)
+
 dingo_deploy_check_network_change() {
   local current_network=""
   if [[ -f "${NODE_HOME}/scripts/dingo.env" ]]; then
@@ -523,6 +601,7 @@ dingo_deploy_install_payloads() {
     "scripts/common-helper-scripts/gLiveView.sh" \
     "${NODE_HOME}/scripts/gLiveView.sh" 0755 Y || return 1
   dingo_deploy_check_network_change || return 1
+  dingo_deploy_install_network_files || return 1
   dingo_deploy_install_config_file "dingo.yaml" "${NODE_HOME}/files/dingo.yaml" 0640 || return 1
   dingo_deploy_install_config_file "dingo.env" "${NODE_HOME}/scripts/dingo.env" 0640 || return 1
 
@@ -726,8 +805,14 @@ dingo_deploy_use_deployment_binary() {
 
 dingo_deploy_show_next_steps() {
   if ! dispatcher_directory_has_entries "${NODE_HOME}/db"; then
-    dingo_deploy_info \
-      "Bootstrap node state: ${NODE_HOME}/scripts/dingo.sh bootstrap"
+    if dingo_deploy_is_prerelease_network; then
+      dingo_deploy_info \
+        "Nothing to bootstrap: Dingo syncs ${NETWORK} from genesis when it starts"
+    else
+      dingo_deploy_info \
+        "Bootstrap node state: ${NODE_HOME}/scripts/dingo.sh bootstrap"
+      dingo_deploy_warn_bootstrap_folders
+    fi
   fi
   if ! dispatcher_systemd_unit_installed "${NODE_SERVICE}.service"; then
     dingo_deploy_info \

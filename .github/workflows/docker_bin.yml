@@ -112,10 +112,11 @@ jobs:
       run: |
         implementation="${{ steps.set_node_identity.outputs.node_implementation }}"
         network="${{ steps.set_node_identity.outputs.node_network }}"
-        manifest="files/node-implementations/${implementation}/release.json"
-        [[ -f "files/node-implementations/${implementation}/networks/${network}.json" ]] &&
-          manifest="files/node-implementations/${implementation}/networks/${network}.json"
-        version="$(jq -er '.version' "${manifest}")"
+        # A network's overlay only names what differs from release.json.
+        manifests=("files/node-implementations/${implementation}/release.json")
+        overlay="files/node-implementations/${implementation}/networks/${network}.json"
+        [[ -f "${overlay}" ]] && manifests+=("${overlay}")
+        version="$(jq -ers 'map(.version // empty) | last' "${manifests[@]}")"
         echo "node_version=${version}" >> "$GITHUB_OUTPUT"
   build_production:
     needs: set_environment_vars

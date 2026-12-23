@@ -18,8 +18,6 @@ declare -gA AMARU_HIST_PREV_SUM=()
 declare -gA AMARU_HIST_PREV_COUNT=()
 declare -gA AMARU_HIST_LAST_MEAN_US=()
 declare -gA AMARU_HIST_LAST_AT=()
-declare -ga AMARU_BLOCK_DELAYS=()
-AMARU_BLOCK_DELAY_WINDOW=100
 AMARU_DURATION_MAX_AGE=600
 
 # Read one KEY="value" assignment from amaru.env without sourcing it.
@@ -381,54 +379,6 @@ amaru_adapter_recent_mean_ms() {
   LC_NUMERIC=C awk -v mean="${mean}" 'BEGIN { printf "%.1f\n", mean / 1000 }'
 }
 
-# Slot start to block received: header arrival after the slot began, the wait
-# before fetching, and the fetch itself. Each part is the latest interval mean.
-amaru_adapter_update_block_delay() {
-  local now="${1:?timestamp required}"
-  local block_fetched="${2:-N}"
-  local header_ms wait_ms fetch_ms delay count ratios
-  local -a shares=()
-
-  header_ms="$(amaru_adapter_recent_mean_ms slot_start "${now}" 2>/dev/null || true)"
-  wait_ms="$(amaru_adapter_recent_mean_ms fetch_wait "${now}" 2>/dev/null || true)"
-  fetch_ms="$(amaru_adapter_recent_mean_ms block_fetch "${now}" 2>/dev/null || true)"
-  if [[ -z "${header_ms}" || -z "${wait_ms}" || -z "${fetch_ms}" ]]; then
-    node_metric_unset block_delay
-    node_metric_unset blocks_w1s
-    node_metric_unset blocks_w3s
-    node_metric_unset blocks_w5s
-    return 0
-  fi
-  delay="$(
-    LC_NUMERIC=C awk -v h="${header_ms}" -v w="${wait_ms}" -v f="${fetch_ms}" \
-      'BEGIN { printf "%.3f\n", (h + w + f) / 1000 }'
-  )"
-  node_metric_set block_delay "${delay}"
-
-  # Header delays are recorded only once Amaru follows the tip, so a block
-  # fetched while that measurement is fresh is a live block.
-  if [[ "${block_fetched}" == "Y" ]] &&
-     (( now - ${AMARU_HIST_LAST_AT[slot_start]:-0} <= 60 )); then
-    AMARU_BLOCK_DELAYS+=("${delay}")
-    count=${#AMARU_BLOCK_DELAYS[@]}
-    if (( count > AMARU_BLOCK_DELAY_WINDOW )); then
-      AMARU_BLOCK_DELAYS=("${AMARU_BLOCK_DELAYS[@]:count-AMARU_BLOCK_DELAY_WINDOW}")
-    fi
-  fi
-  (( ${#AMARU_BLOCK_DELAYS[@]} > 0 )) || return 0
-  # Shares of the live blocks seen while gLiveView has been running.
-  ratios="$(
-    printf '%s\n' "${AMARU_BLOCK_DELAYS[@]}" | LC_NUMERIC=C awk '
-      { count++; if ($1 <= 1) one++; if ($1 <= 3) three++; if ($1 <= 5) five++ }
-      END { printf "%.4f %.4f %.4f\n", one / count, three / count, five / count }
-    '
-  )"
-  read -r -a shares <<< "${ratios}"
-  node_metric_set blocks_w1s "${shares[0]}"
-  node_metric_set blocks_w3s "${shares[1]}"
-  node_metric_set blocks_w5s "${shares[2]}"
-}
-
 # Releases before 10.11.20261105 export no connection-manager gauges, so count
 # the established TCP sessions owned by the node process. That leaves out
 # attempts that get no answer (SYN-SENT), so 0 means no peer at all. Above 0,
@@ -578,7 +528,7 @@ amaru_adapter_set_info() {
 
 node_adapter_collect_metrics() {
   local node_metrics normalized_metrics value pid now
-  local os arch block_fetched=N
+  local os arch
   node_adapter_defaults
   node_metrics="$(
     curl --fail --silent --show-error \
@@ -593,9 +543,9 @@ node_adapter_collect_metrics() {
 
   # Amaru exports no forging flag. Only its forge stage reports the
   # operational-certificate gauges, so their presence marks a block producer
-  # and the KES values belong in the block-production section. On a relay the
-  # current period comes from the network clock alone; it is still useful
-  # context for offline operational-certificate work.
+  # and the KES values belong in the block-production section. A relay reports
+  # no KES period; the network's current one comes from the clock, as context
+  # for offline operational-certificate work.
   if node_metric_has opcert_start_kes; then
     node_metric_set forging_enabled 1
     node_metric_unset_info amaru_kes_period
@@ -604,12 +554,11 @@ node_adapter_collect_metrics() {
     node_metric_unset kesperiod
     node_metric_unset remaining_kes_periods
     node_metric_unset opcert_expiry_kes
-    if prometheus_first_metric_value value cardano_node_metrics_currentKESPeriod_int &&
-       node_metric_value_is_numeric "${value}"; then
-      amaru_adapter_set_info amaru_kes_period "${value}" "KES period"
-    else
-      node_metric_unset_info amaru_kes_period
+    value=""
+    if [[ "${SLOTS_PER_KES_PERIOD:-}" =~ ^[1-9][0-9]*$ ]] && declare -F getCurrentKESperiod >/dev/null; then
+      value="$(getCurrentKESperiod)"
     fi
+    amaru_adapter_set_info amaru_kes_period "${value}" "KES period"
   fi
 
   # Only fork switches that changed the selected chain count as forks.
@@ -637,6 +586,10 @@ node_adapter_collect_metrics() {
   amaru_adapter_set_optional_metric max_files "${value}"
 
   value="$(amaru_adapter_metric_value "${normalized_metrics}" "process_cpu_live")"
+  # Amaru reports a full-length fraction, which would push the label out.
+  if node_metric_value_is_numeric "${value}"; then
+    LC_ALL=C printf -v value '%.1f' "${value}"
+  fi
   amaru_adapter_set_optional_custom_metric \
     amaru_cpu_percent "${value}" "Proc CPU" "%"
   value="$(amaru_adapter_metric_value "${normalized_metrics}" "process_disk_live_read")"
@@ -666,17 +619,14 @@ node_adapter_collect_metrics() {
     amaru_adapter_histogram_totals "${normalized_metrics}" \
       amaru_consensus_block_fetch_wait_duration_microseconds valid
   )" "${now}" || true
-  if amaru_adapter_track_histogram block_fetch "$(
+  amaru_adapter_track_histogram block_fetch "$(
     amaru_adapter_histogram_totals "${normalized_metrics}" \
       amaru_consensus_block_fetch_duration_microseconds valid
-  )" "${now}"; then
-    block_fetched=Y
-  fi
+  )" "${now}" || true
   amaru_adapter_track_histogram header_forward "$(
     amaru_adapter_histogram_totals "${normalized_metrics}" \
       amaru_consensus_header_forward_duration_microseconds valid
   )" "${now}" || true
-  amaru_adapter_update_block_delay "${now}" "${block_fetched}"
 
   value="$(amaru_adapter_recent_mean_ms slot_start "${now}" 2>/dev/null || true)"
   amaru_adapter_set_optional_custom_metric \

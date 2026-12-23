@@ -19,6 +19,14 @@ storageMode: "core"
 runMode: "serve"
 blockProducer: false
 shutdownTimeout: "30s"
+# Dingo's UTxO RPC API is on by default, on 127.0.0.1:9090. No Guild tool uses
+# it, and Dingo stops at startup when another program, such as Prometheus, has
+# that port. Set a port here to enable it.
+plugins:
+  api:
+    utxorpc:
+      config:
+        port: 0
 logging:
   format: "text"
   level: "info"
