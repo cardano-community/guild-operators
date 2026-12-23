@@ -89,6 +89,9 @@ wallet, UTxO, history, asset metadata, pool, DRep and proposal responses where
 available. Already captured API responses are fed into these parsers without a
 second API request or writing a production cache.
 
+The `drep` and `governance` node checks query the node in the era it reports, as
+CNTools does. Their `details.log` names the era.
+
 A connected node does **not** enable complete coverage automatically. With public
 fixtures and a metrics URL, the node group tests tip, protocol parameters, UTxOs,
 stake registration/rewards, pool state, DRep state, governance proposals and health

@@ -50,7 +50,7 @@ cntools_drep_parse_koios() {
 }
 
 cntools_drep_query() {
-  local id="$1" kind="$2" hash="$3" backend="$4" output="" errors="" payload="" status=0 flag=--drep-key-hash
+  local id="$1" kind="$2" hash="$3" backend="$4" output="" errors="" tip="" era="" payload="" status=0 flag=--drep-key-hash
   local verified="" verified_kind="" verified_hash=""
   local -a network=()
   CNTOOLS_DREP_STATUS="" CNTOOLS_DREP_ACTIVE="" CNTOOLS_DREP_SOURCE=""
@@ -65,9 +65,17 @@ cntools_drep_query() {
   cntools_transaction_temp_file output drep-state || return 1
   if [[ "${backend}" == local ]]; then
     cntools_transaction_temp_file errors drep-errors || return 1
+    cntools_transaction_temp_file tip drep-tip || return 1
     cntools_transaction_network_arguments_into network || return 1
     [[ "${kind}" != script ]] || flag=--drep-script-hash
-    cntools_transaction_run_cli "${output}" "${errors}" -- "${CNTOOLS_CLI}" latest query drep-state \
+    cntools_transaction_run_cli "${tip}" "${errors}" -- "${CNTOOLS_CLI}" latest query tip "${network[@]}" --socket-path "${CNTOOLS_SOCKET}" || status=$?
+    if ((status != 0)); then
+      cntools_transaction_log_cli_failure 'Node tip query failed' "${status}" "${errors}" "${tip}"; return 1
+    fi
+    cntools_query_era_into era "${tip}" || {
+      cntools_transaction_set_error 'The node did not report its ledger era, so its DRep state cannot be read.'; return 1;
+    }
+    cntools_transaction_run_cli "${output}" "${errors}" -- "${CNTOOLS_CLI}" "${era}" query drep-state \
       "${flag}" "${hash}" "${network[@]}" --socket-path "${CNTOOLS_SOCKET}" --output-json || status=$?
     if ((status != 0)); then
       cntools_transaction_log_cli_failure 'DRep state query failed' "${status}" "${errors}" "${output}"; return 1
