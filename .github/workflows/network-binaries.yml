@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - files/node-implementations/cnode/release.json
       - files/node-implementations/cnode/networks/**
       - files/tests/network-binaries.sh
 

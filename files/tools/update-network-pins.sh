@@ -8,9 +8,9 @@
 # bootstrap peers. The guild network is not handled here: it stays in PraosMode.
 #
 # The pre-release networks (dijkstra, musashi) also take their config and
-# genesis files from the book. A network whose overlay pins its node takes the
-# release from the book too: MinNodeVersion in the book's config names the
-# release the network runs, so a release it doesn't run yet is never picked up.
+# genesis files from the book. Dijkstra runs the shared cardano-node pin in
+# release.json, unless MinNodeVersion in the book's config asks for a newer
+# release: then its overlay pins that one, until the shared pin has caught up.
 # Musashi's overlay says "latest" instead, because its Leios builds roll weekly:
 # deployments install the newest release, and this tool leaves the node alone.
 # On mainnet, preprod and preview only the network data changes: the config and
@@ -22,8 +22,8 @@
 #
 # cardano-cli is not pinned per network: every network uses the shared pin in
 # files/node-implementations/cnode/release.json, which this tool never changes.
-# What stays manual, and is listed in the summary: db-sync comes from a Hydra
-# build, and whether the shared CLI still works with the new node.
+# What stays manual, and is listed in the summary: pinning a db-sync build once
+# one is published, and whether the shared CLI still works with the new node.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
@@ -53,6 +53,7 @@ esac
 
 CONFIG_DIR="${ROOT}/files/configs/cnode/${NETWORK}"
 OVERLAY="${ROOT}/files/node-implementations/cnode/networks/${NETWORK}.json"
+SHARED_RELEASE="${ROOT}/files/node-implementations/cnode/release.json"
 [[ -d "${CONFIG_DIR}" ]] || die "no configuration for ${NETWORK} in this checkout"
 [[ "${KIND}" == "public" || -f "${OVERLAY}" ]] || die "no release overlay for ${NETWORK} in this checkout"
 
@@ -64,6 +65,10 @@ fetch() { # $1 = URL, $2 = destination
   curl --fail --silent --show-error --location --retry 2 --max-time 600 \
     ${GH_TOKEN:+--header "Authorization: Bearer ${GH_TOKEN}"} \
     --output "$2" "$1"
+}
+
+version_at_least() { # $1 = minimum, $2 = version
+  printf '%s\n%s\n' "$1" "$2" | sort -C -V
 }
 
 # Formatting alone, such as 2 and 2.0, must not count as a change.
@@ -97,6 +102,7 @@ jq -e . "${STAGE}/book/config.json" >/dev/null || die "the book's config is not 
 jq -e . "${STAGE}/book/topology.json" >/dev/null || die "the book's topology is not valid JSON"
 
 FOLLOWS_LATEST="N"
+USES_SHARED_NODE="N"
 if [[ "${KIND}" == "prerelease" && "$(jq -r '.version' "${OVERLAY}")" == "latest" ]]; then
   FOLLOWS_LATEST="Y"
 fi
@@ -109,7 +115,8 @@ elif [[ "${KIND}" == "prerelease" ]]; then
     die "the book's ${NETWORK} config has no MinNodeVersion, so it doesn't say which release to pin"
 
   # Musashi names a Leios build, such as 11.2.0.164-rc-2026w44. Dijkstra names a
-  # cardano-node release, such as 11.2.0.
+  # cardano-node release, such as 11.2.0, and the shared pin covers it when it is
+  # that release or a newer one.
   case "${NETWORK}" in
     musashi)
       [[ "${MIN_NODE_VERSION}" == *-* ]] ||
@@ -120,8 +127,13 @@ elif [[ "${KIND}" == "prerelease" ]]; then
       ASSET_ARM="cardano-node-leios-aarch64-linux.tar.gz"
       ;;
     dijkstra)
+      SHARED_NODE="$(jq -er '.version' "${SHARED_RELEASE}")" || die "release.json pins no cardano-node"
       VERSION="${MIN_NODE_VERSION}"
-      TAG="${MIN_NODE_VERSION}"
+      if version_at_least "${MIN_NODE_VERSION}" "${SHARED_NODE}"; then
+        USES_SHARED_NODE="Y"
+        VERSION="${SHARED_NODE}"
+      fi
+      TAG="${VERSION}"
       ASSET_X86="cardano-node-${VERSION}-linux-amd64.tar.gz"
       ASSET_ARM="cardano-node-${VERSION}-linux-arm64.tar.gz"
       ;;
@@ -304,14 +316,17 @@ stage_if_changed "${STAGE}/topology.json" "topology.json"
 
 # ---- binaries -------------------------------------------------------------------
 PIN_CHANGED="N"
-SHARED_CLI="$(jq -r '.companions["cardano-cli"].version // "unknown"' "${ROOT}/files/node-implementations/cnode/release.json")"
+SHARED_CLI="$(jq -r '.companions["cardano-cli"].version // "unknown"' "${SHARED_RELEASE}")"
 if [[ "${KIND}" == "prerelease" && "${FOLLOWS_LATEST}" == "N" ]]; then
-  OLD_TAG="$(jq -r '.releaseTag // "unknown"' "${OVERLAY}")"
-  OLD_VERSION="$(jq -r '.version // "unknown"' "${OVERLAY}")"
+  # An overlay without a node of its own runs the shared one.
+  OLD_VERSION="$(jq -r --arg shared "${SHARED_NODE:-unknown}" '.version // $shared' "${OVERLAY}")"
+  OLD_TAG="$(jq -r --arg version "${OLD_VERSION}" '.releaseTag // $version' "${OVERLAY}")"
   RELEASE_URL="https://github.com/${REPOSITORY}/releases/tag/${TAG}"
   cp "${OVERLAY}" "${STAGE}/overlay.json"
 
-  if [[ "${TAG}" != "${OLD_TAG}" ]]; then
+  if [[ "${USES_SHARED_NODE}" == "Y" ]]; then
+    jq 'del(.releaseTag, .version, .artifacts)' "${OVERLAY}" > "${STAGE}/overlay.json"
+  elif [[ "${TAG}" != "${OLD_TAG}" ]]; then
     fetch "${API_BASE}/repos/${REPOSITORY}/releases/tags/${TAG}" "${STAGE}/release.json" ||
       die "the network requires ${MIN_NODE_VERSION}, but ${REPOSITORY} has no release ${TAG}"
     asset_field() { # $1 = asset name, $2 = field
@@ -387,7 +402,12 @@ fi
       "${MIN_NODE_VERSION}" "${REPOSITORY}" "${REPOSITORY}"
   elif [[ "${KIND}" == "prerelease" ]]; then
     printf '## %s pins\n\n' "${NETWORK}"
-    printf 'The book now requires `%s`.\n\n' "${MIN_NODE_VERSION}"
+    if [[ "${USES_SHARED_NODE}" == "Y" ]]; then
+      printf 'The book requires `%s` or later, which the shared cardano-node pin covers, so %s has no node pin of its own.\n\n' \
+        "${MIN_NODE_VERSION}" "${NETWORK}"
+    else
+      printf 'The book now requires `%s`.\n\n' "${MIN_NODE_VERSION}"
+    fi
     printf '| | Now | Proposed |\n| --- | --- | --- |\n'
     printf '| Release | %s | [%s](%s) |\n' "${OLD_TAG}" "${TAG}" "${RELEASE_URL}"
     printf '| cardano-node | %s | %s |\n\n' "${OLD_VERSION}" "${VERSION}"
@@ -419,7 +439,7 @@ fi
     printf -- '- cardano-cli stays at the shared pin %s, which every network uses. Check that CNTools still works with it against this node.\n' \
       "${SHARED_CLI}"
     if [[ "${NETWORK}" == "dijkstra" ]]; then
-      printf -- '- db-sync comes from a Hydra build, which this tool cannot watch. Check it still matches this node.\n'
+      printf -- '- No db-sync build is pinned, as none that supports Dijkstra is published. Pin one in the overlay when there is.\n'
     else
       printf -- '- `bech32` and `cardano-submit-api` come from the pinned cardano-node archive, which this tool does not change.\n'
     fi

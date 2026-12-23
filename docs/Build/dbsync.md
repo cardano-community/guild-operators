@@ -77,8 +77,9 @@ If the destination already exists, inspect it before replacing it; do not
 silently point a running deployment at schema files from a different release.
 
 The `dijkstra` network needs the schema from the `dijkstra-0-0` tag, not from a
-numbered release, because it adds what Dijkstra-era data needs. That schema is
-provisional, so expect a resync when moving to a later tag.
+numbered release, because it adds what Dijkstra-era data needs. No binary of that
+tag is published, so `guild-deploy.sh` installs none there: build it from source.
+That schema is provisional, so expect a resync when moving to a later tag.
 
 #### Restore using Snapshot
 
