@@ -18,8 +18,15 @@ ck_node_version() {
   grep -F cardano-node "$CK_WORK/node-version" >/dev/null || { ck_note 'Unrecognized node version output'; return 1; }
   sed -n '1,3p' "$CK_WORK/node-version"
 }
+# $1 = output variable: the command group CNTools uses for DRep and governance
+# queries on this node. Leaves the tip in tip.json.
+ck_node_era() {
+  ck_node_exec "$CK_CASE_DIR/tip.json" latest query tip || return
+  cntools_query_era_into "$1" "$CK_CASE_DIR/tip.json" || { ck_note 'CNTools cannot read the ledger era from the node tip'; return 1; }
+  printf 'Node era: %s; queried with: %s\n' "$(jq -r .era "$CK_CASE_DIR/tip.json")" "${!1}"
+}
 ck_node_query() {
-  local kind="$1" value='' hex='' status=0 out="$CK_CASE_DIR/response.json"
+  local kind="$1" value='' hex='' era='' status=0 out="$CK_CASE_DIR/response.json"
   case "$kind" in
     tip)
       ck_node_exec "$out" latest query tip || return
@@ -51,13 +58,14 @@ ck_node_query() {
       local canonical='' identity_kind='' flag=--drep-key-hash
       cntools_drep_id_into canonical identity_kind hex "$value" || return 1
       [[ "$identity_kind" != script ]] || flag=--drep-script-hash
-      ck_node_exec "$out" latest query drep-state "$flag" "$hex" --output-json || return
+      ck_node_era era || return
+      ck_node_exec "$out" "$era" query drep-state "$flag" "$hex" --output-json || return
       cntools_drep_parse_local "$out" "$identity_kind" "$hex" || status=$?
       (( status != 4 )) || { ck_skip 'DRep absent; registered DRep response not exercised'; return 77; }
       return "$status" ;;
     governance)
-      ck_node_exec "$CK_CASE_DIR/tip.json" latest query tip || return
-      ck_node_exec "$out" latest query gov-state --output-json || return
+      ck_node_era era || return
+      ck_node_exec "$out" "$era" query gov-state --output-json || return
       value="$(jq -er '.epoch|select(type=="number" and .>=0 and floor==.)' "$CK_CASE_DIR/tip.json")" || return 1
       cntools_proposals_parse "$out" local "$value" || return 1
       [[ "$CNTOOLS_PROPOSALS" != '[]' ]] || { ck_skip 'Valid empty proposal catalog; proposal record shape not exercised'; return 77; } ;;

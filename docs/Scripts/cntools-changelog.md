@@ -6,6 +6,10 @@ All notable CNTools release changes are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [14.2.7] - Unreleased
+#### Fixed
+- On Dijkstra and Musashi, CNTools in local mode could not read DReps or governance proposals from the node, and the log said "An era mismatch occurred". Delegate, Cast vote and registering, updating or retiring a DRep were refused. Info & Status, List Proposals and Wallet → Remove used Koios instead, or showed nothing without it. CNTools asked in the Conway era, and a node answers these queries only in the era it is in. CNTools now asks in the era the node reports, so mainnet, preprod and preview change over by themselves at their hard fork.
+
 ## [14.2.6] - Unreleased
 #### Changed
 - CNTools uses cardano-cli 11.8.0.0, which every node type now installs. Transaction reviews list the parts of a native script one by one instead of one line of code, and show the guards of a Dijkstra-era transaction.

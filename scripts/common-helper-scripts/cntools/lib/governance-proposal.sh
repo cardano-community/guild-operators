@@ -111,7 +111,7 @@ cntools_proposals_koios_fetch() {
 }
 
 cntools_proposals_query_backend() {
-  local backend="$1" output='' errors='' tip='' epoch='' status=0
+  local backend="$1" output='' errors='' tip='' era='' epoch='' status=0
   local -a network=()
   [[ "${CNTOOLS_MODE:-}" != offline ]] || { cntools_transaction_set_error 'Proposal lookup needs a local node or Koios; saved transactions can still be signed offline.'; return 1; }
   cntools_transaction_temp_file output proposals || return 1
@@ -121,7 +121,10 @@ cntools_proposals_query_backend() {
     cntools_transaction_network_arguments_into network || return 1
     cntools_transaction_run_cli "${tip}" "${errors}" -- "${CNTOOLS_CLI}" latest query tip "${network[@]}" --socket-path "${CNTOOLS_SOCKET}" || status=$?
     if ((status == 0)); then
-      cntools_transaction_run_cli "${output}" "${errors}" -- "${CNTOOLS_CLI}" latest query gov-state "${network[@]}" --socket-path "${CNTOOLS_SOCKET}" --output-json || status=$?
+      cntools_query_era_into era "${tip}" || {
+        cntools_transaction_set_error 'The node did not report its ledger era, so its governance state cannot be read.'; return 1;
+      }
+      cntools_transaction_run_cli "${output}" "${errors}" -- "${CNTOOLS_CLI}" "${era}" query gov-state "${network[@]}" --socket-path "${CNTOOLS_SOCKET}" --output-json || status=$?
     fi
     if ((status != 0)); then cntools_transaction_log_cli_failure 'Governance state query failed' "${status}" "${errors}" "${output}"; return 1; fi
     CNTOOLS_PROPOSAL_GOV_STATE="${output}"

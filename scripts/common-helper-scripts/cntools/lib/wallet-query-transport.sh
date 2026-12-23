@@ -119,6 +119,23 @@ cntools_wallet_query_network_arguments() {
 }
 
 
+# $1 = output variable, $2 = the node's `query tip` response: the cardano-cli
+# command group for a DRep or governance query. A node answers those only in
+# the era its ledger is in, so the group comes from the era the node reports,
+# never from the network's name or protocol version: each network changes over
+# by itself at its hard fork. "latest" is Conway in the pinned cardano-cli.
+# Pool, stake, UTxO, tip and protocol parameter queries work with "latest" in
+# every era.
+cntools_query_era_into() {
+  local _cntools_query_era=""
+  [[ "${1:-}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 2
+  _cntools_query_era="$(jq -er '.era | select(type == "string" and test("^[A-Z][a-z]+$")) | ascii_downcase' \
+    "${2:-}" 2>/dev/null)" || return 1
+  [[ "${_cntools_query_era}" != conway ]] || _cntools_query_era=latest
+  printf -v "$1" '%s' "${_cntools_query_era}"
+}
+
+
 cntools_wallet_query_run_cli() {
   local output_file="${1:-}"
   local error_file="${2:-}"
