@@ -261,8 +261,12 @@ on every refresh. With `-s u` its `amaru.env` is brought up to this release: the
 retired bootstrap peer is removed from `AMARU_PEER` and `AMARU_PEERS_SNAPSHOT`
 added, peer limits copied from an earlier template go back to Amaru's own, block
 arrivals are logged again, and two more ledger snapshots are kept. Settings you
-chose yourself stay. A refresh without `-s u` lists what it would change. Dingo
-needs no configuration change.
+chose yourself stay. A refresh without `-s u` lists what it would change.
+
+A Dingo deployment on preview needs `-s u` and a restart before the hard fork on
+2026-12-28, so that it has a Dijkstra genesis; see
+[Preview and the Dijkstra era](Build/dingo.md#preview-dijkstra). On the other
+networks Dingo needs no configuration change.
 
 ### Moving to per-deployment binaries {: #per-deployment-binaries}
 

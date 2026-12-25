@@ -1,6 +1,8 @@
 # Guild Operators Dingo profile: preview
 # The launcher overrides blockProducer when the pool folder holds a complete key set.
 network: "preview"
+# The network's genesis files, which guild-deploy.sh installs beside this file.
+cardanoConfig: "@NODE_HOME@/files/cardano-config.json"
 databasePath: "@NODE_HOME@/db"
 socketPath: "@NODE_HOME@/sockets/dingo.socket"
 bindAddr: "0.0.0.0"

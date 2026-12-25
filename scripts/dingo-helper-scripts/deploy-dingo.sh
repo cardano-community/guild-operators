@@ -4,7 +4,7 @@
 
 DINGO_DEPLOY_OPENSSL_ERROR=""
 DINGO_DEPLOY_OPENSSL_BIN=""
-# The genesis files of a pre-release network, plus the node config naming them.
+# The genesis files of a network that dingo_deploy_uses_network_files names.
 DINGO_DEPLOY_GENESIS_FILES=(
   byron-genesis.json shelley-genesis.json alonzo-genesis.json
   conway-genesis.json dijkstra-genesis.json
@@ -47,6 +47,25 @@ dingo_deploy_privileged() {
 
 dingo_deploy_is_prerelease_network() {
   [[ "${NETWORK:-}" =~ ^(dijkstra|musashi)$ ]]
+}
+
+# The networks where Dingo runs on Guild's genesis files instead of on the copy
+# inside its binary: those with a Dijkstra genesis, which that copy lacks and the
+# node needs from the hard fork on. Preview forks on 2026-12-28, and Dijkstra and
+# Musashi are restarted with new files now and then. Add preprod and mainnet once
+# their genesis is final: a Dingo database only opens with the one it first saw.
+dingo_deploy_uses_network_files() {
+  [[ "${NETWORK:-}" =~ ^(preview|dijkstra|musashi)$ ]]
+}
+
+# What such a network needs besides its genesis files: the checkpoints, and the
+# keys Dingo's Mithril bootstrap verifies with. Dingo looks for both beside the
+# node configuration. Dijkstra and Musashi have neither.
+dingo_deploy_network_extras() {
+  dingo_deploy_is_prerelease_network || printf '%s\n' \
+    "files/configs/cnode/${NETWORK}/checkpoints.json" \
+    "files/configs/dingo/${NETWORK}/genesis.vkey" \
+    "files/configs/dingo/${NETWORK}/ancillary.vkey"
 }
 
 dingo_deploy_validate_context() {
@@ -92,6 +111,7 @@ dingo_deploy_parse_flags() {
   DINGO_DEPLOY_INSTALL_HWCLI="N"
   DINGO_DEPLOY_INSTALL_SIGNER="N"
   DINGO_DEPLOY_FORCE_CONFIG="N"
+  DINGO_DEPLOY_UPDATE_CONFIG="N"
   DINGO_DEPLOY_FORCE_SCRIPTS="N"
 
   local unsupported="${S_ARGS:-}"
@@ -109,8 +129,7 @@ dingo_deploy_parse_flags() {
   fi
   [[ "${S_ARGS:-}" == *x* ]] && DINGO_DEPLOY_INSTALL_SIGNER="Y"
   [[ "${S_ARGS:-}" == *f* ]] && DINGO_DEPLOY_FORCE_CONFIG="Y"
-  # Dingo has no configuration change to make in place in this release.
-  [[ "${S_ARGS:-}" != *u* ]] || dingo_deploy_info "-s u: the Dingo configuration needs no update for this release"
+  [[ "${S_ARGS:-}" == *u* ]] && DINGO_DEPLOY_UPDATE_CONFIG="Y"
   [[ "${S_ARGS:-}" == *s* ]] && DINGO_DEPLOY_FORCE_SCRIPTS="Y"
   return 0
 }
@@ -242,14 +261,15 @@ dingo_deploy_preflight_snapshot() {
 
   GUILD_DEPLOY_PREFLIGHT_BASH_BIN="${DINGO_DEPLOY_BASH_BIN:-bash}" \
     dispatcher_preflight_shell_payloads "${shell_payloads[@]}" || return 1
-  dispatcher_preflight_source_payloads "${source_payloads[@]}" || return 1
   dispatcher_preflight_json_payloads \
     files/node-implementations/dingo/release.json || return 1
-  if dingo_deploy_is_prerelease_network; then
+  if dingo_deploy_uses_network_files; then
+    mapfile -t -O "${#source_payloads[@]}" source_payloads < <(dingo_deploy_network_extras)
     dispatcher_preflight_json_payloads \
       "files/configs/cnode/${NETWORK}/config.json" \
       "${DINGO_DEPLOY_GENESIS_FILES[@]/#/files/configs/cnode/${NETWORK}/}" || return 1
   fi
+  dispatcher_preflight_source_payloads "${source_payloads[@]}" || return 1
   if ! declare -F dispatcher_preflight_cntools_tree >/dev/null 2>&1 ||
      ! GUILD_DEPLOY_PREFLIGHT_BASH_BIN="${DINGO_DEPLOY_BASH_BIN:-bash}" \
        dispatcher_preflight_cntools_tree; then
@@ -472,23 +492,29 @@ dingo_deploy_install_config_file() {
   rm -f -- "${rendered}"
 }
 
-# Dijkstra and Musashi are restarted with new genesis files now and then. The
-# helper scripts read these networks' slot and epoch timing from the Shelley
-# genesis, so install the repository's set, the one cnode uses too, and have
-# dingo.yaml point Dingo at it instead of at the copy inside its binary.
+# Install the repository's genesis files, the ones cnode uses too, and a node
+# configuration that names them, for dingo.yaml to point Dingo at. On Dijkstra
+# and Musashi the helper scripts read the slot and epoch timing from them.
+# Dingo's database keeps the hash of every genesis file and does not open with
+# another one, so files that changed wait until the database is gone.
 dingo_deploy_install_network_files() (
-  dingo_deploy_is_prerelease_network || exit 0
+  dingo_deploy_uses_network_files || exit 0
   local files="${NODE_HOME}/files"
   local source_dir="files/configs/cnode/${NETWORK}"
-  local staging name restarted="N"
+  local staging name source changed="N"
+  local -a names=("${DINGO_DEPLOY_GENESIS_FILES[@]}" cardano-config.json)
 
   staging="$(mktemp -d "${files}/.network-files.XXXXXX")" || exit 1
   trap 'rm -rf -- "${staging}"' EXIT
   for name in "${DINGO_DEPLOY_GENESIS_FILES[@]}"; do
     dingo_deploy_fetch "${source_dir}/${name}" "${staging}/${name}" || exit 1
     [[ ! -f "${files}/${name}" ]] || cmp -s "${files}/${name}" "${staging}/${name}" ||
-      restarted="Y"
+      changed="Y"
   done
+  while IFS= read -r source; do
+    dingo_deploy_fetch "${source}" "${staging}/${source##*/}" || exit 1
+    names+=("${source##*/}")
+  done < <(dingo_deploy_network_extras)
   dingo_deploy_fetch "${source_dir}/config.json" "${staging}/config.json" || exit 1
   # Dingo looks for genesis files without a folder beside the config itself.
   sed 's|/opt/cardano/cnode/files/||g' "${staging}/config.json" \
@@ -498,17 +524,52 @@ dingo_deploy_install_network_files() (
     exit 1
   }
 
-  if [[ "${restarted}" == "Y" ]] && dispatcher_directory_has_entries "${NODE_HOME}/db"; then
+  if [[ "${changed}" == "Y" ]] && dispatcher_directory_has_entries "${NODE_HOME}/db"; then
     if [[ "${DINGO_DEPLOY_FORCE_CONFIG}" != "Y" ]]; then
-      dingo_deploy_warn "${NETWORK} was restarted with new genesis files. This deployment keeps following the old network: stop the node, delete the contents of ${NODE_HOME}/db, and refresh with -s f to join the new one."
+      dingo_deploy_warn "${NETWORK} has new genesis files. This deployment keeps the old ones, because its database only opens with those. To change over, stop the node, delete the contents of ${NODE_HOME}/db, and refresh with -s f."
       exit 0
     fi
-    dingo_deploy_warn "${NETWORK} was restarted with new genesis files, now installed. Delete the contents of ${NODE_HOME}/db before you start the node: that database belongs to the old network."
+    dingo_deploy_warn "${NETWORK} has new genesis files, now installed. Delete the contents of ${NODE_HOME}/db before you start the node: that database only opens with the old ones."
   fi
-  for name in "${DINGO_DEPLOY_GENESIS_FILES[@]}" cardano-config.json; do
+  for name in "${names[@]}"; do
     install -m 0644 "${staging}/${name}" "${files}/${name}" || exit 1
   done
 )
+
+# Point a kept dingo.yaml at the installed network files. The file changes only
+# with -s u; otherwise the refresh records what would change. A node
+# configuration the operator chose stays.
+dingo_deploy_update_config() {
+  local file="${NODE_HOME}/files/dingo.yaml"
+  local staged
+  PROFILE_PENDING_CONFIG_FILES=''
+  PROFILE_PENDING_CONFIG_REASON=''
+
+  if ! dingo_deploy_uses_network_files || grep -q '^cardanoConfig:' "${file}"; then
+    [[ "${DINGO_DEPLOY_UPDATE_CONFIG}" != "Y" ]] ||
+      dingo_deploy_info "dingo.yaml already matches this release; -s u had nothing to update"
+    return 0
+  fi
+  if [[ "${DINGO_DEPLOY_UPDATE_CONFIG}" != "Y" ]]; then
+    PROFILE_PENDING_CONFIG_FILES="files/dingo.yaml"
+    PROFILE_PENDING_CONFIG_REASON="Dingo needs a Dijkstra genesis before the hard fork to that era"
+    dingo_deploy_warn "dingo.yaml names no node configuration, so Dingo uses the one inside its binary, which has no Dijkstra genesis. Without it the node's ledger goes wrong after the hard fork to the Dijkstra era, and then needs a new bootstrap. Refresh with -s u to update dingo.yaml, or with -s f to replace it; the old copy is archived either way."
+    return 0
+  fi
+  staged="$(mktemp "${NODE_HOME}/files/dingo-updated.XXXXXX")" || return 1
+  if ! cp -p -- "${file}" "${staged}" ||
+     ! awk -v line="cardanoConfig: \"${NODE_HOME}/files/cardano-config.json\"" '
+         { print }
+         /^network:/ && !named { print line; named = 1 }
+         END { if (!named) print line }
+       ' "${file}" > "${staged}" ||
+     ! cp -p -- "${file}" "${NODE_HOME}/scripts/archive/dingo.yaml.$(date -u +%Y%m%dT%H%M%SZ)" ||
+     ! mv -f -- "${staged}" "${file}"; then
+    rm -f -- "${staged}"
+    return 1
+  fi
+  dingo_deploy_info "Updated dingo.yaml: cardanoConfig names the installed ${NETWORK} genesis files. Restart Dingo to use them."
+}
 
 dingo_deploy_check_network_change() {
   local current_network=""
@@ -605,6 +666,7 @@ dingo_deploy_install_payloads() {
   dingo_deploy_check_network_change || return 1
   dingo_deploy_install_network_files || return 1
   dingo_deploy_install_config_file "dingo.yaml" "${NODE_HOME}/files/dingo.yaml" 0640 || return 1
+  dingo_deploy_update_config || return 1
   dingo_deploy_install_config_file "dingo.env" "${NODE_HOME}/scripts/dingo.env" 0640 || return 1
 
   local manifest_tmp

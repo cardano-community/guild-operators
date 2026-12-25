@@ -120,7 +120,7 @@ The default layout below assumes `/opt/cardano/dingo`:
 ├── .deployment.json
 ├── db/                    # blocks, ledger and its UTxO set with checkpoints
 ├── files/
-│   ├── cardano-config.json     # dijkstra and musashi only, with the genesis files
+│   ├── cardano-config.json     # preview, dijkstra and musashi, with the genesis files
 │   ├── dingo-release.json
 │   └── dingo.yaml
 ├── logs/
@@ -130,7 +130,7 @@ The default layout below assumes `/opt/cardano/dingo`:
 │           ├── hot.skey       # online KES signing key
 │           ├── vrf.skey       # online VRF signing key
 │           ├── op.cert        # operational certificate
-│           └── bls.skey       # optional, dijkstra and musashi: Leios voting key
+│           └── bls.skey       # optional: Leios voting key
 ├── sockets/
 │   └── dingo.socket       # created while Dingo is running
 └── scripts/
@@ -146,10 +146,13 @@ The default layout below assumes `/opt/cardano/dingo`:
 ```
 
 Dingo embeds the Cardano configuration, genesis files, and topology for known
-networks in its executable. On mainnet, preprod and preview Guild Operators
-therefore self-hosts only the Dingo runtime YAML/environment overlay and rolling
-release policy; it does not duplicate the embedded Cardano JSON files. Dijkstra
-and Musashi are different, see [below](#dijkstra-and-musashi).
+networks in its executable. On mainnet and preprod Guild Operators therefore
+self-hosts only the Dingo runtime YAML/environment overlay and rolling release
+policy; it does not duplicate the embedded Cardano JSON files.
+[Preview](#preview-dijkstra) and [Dijkstra and Musashi](#dijkstra-and-musashi) are
+different: there the deployment installs the network's genesis files and node
+configuration into `files/`, the same ones cardano-node gets, and `cardanoConfig` in
+`dingo.yaml` points Dingo at them.
 
 The supplied YAML uses a conservative relay default:
 
@@ -174,6 +177,36 @@ agent settings, because Dingo refuses to start with both a KES key file and a
 KES agent. Environment variables have higher priority than the YAML relay
 default, matching Dingo's upstream configuration precedence.
 
+### Preview and the Dijkstra era {: #preview-dijkstra}
+
+Preview forks to the Dijkstra era on 2026-12-28 at 00:00 UTC. The configuration
+inside Dingo, up to v0.103.1, has no Dijkstra genesis. A node without it still
+crosses the fork, but works with wrong protocol parameters, and its rewards, treasury
+and stake differ from the network's two epochs later.
+
+A new deployment is ready for the fork. On an existing one, update the kept
+`dingo.yaml` before the fork and restart Dingo:
+
+```bash
+/opt/cardano/dingo/scripts/guild-deploy.sh -s u
+```
+
+This adds the `cardanoConfig` line and archives the old file in `scripts/archive`; your
+own settings stay. A refresh without `-s u` leaves the file alone and warns, and
+gLiveView shows the same on its Notices page. The database stays valid. If the node
+crossed the fork without the genesis, adding it afterwards doesn't repair the
+database: stop the node, delete the contents of `db/`, and
+[bootstrap](#bootstrap-and-service) again.
+
+Dingo up to v0.103.1 also stops at the first block that carries a Leios certificate,
+with `leios vote manager is unavailable` in its log. The next release has the fix.
+Once it is out, refresh with `-s d` and restart Dingo: the node continues from the
+block where it stopped, with the same database.
+
+Dingo's database keeps the hash of every genesis file and only opens with the same
+files. Preprod and mainnet have no fork date yet, so they stay on the configuration
+inside Dingo until their Dijkstra genesis is final.
+
 ### Dijkstra and Musashi
 
 `-n dijkstra` and `-n musashi` deploy the two
@@ -185,18 +218,17 @@ bash <(curl -sSfL https://raw.githubusercontent.com/cardano-community/guild-oper
 ```
 
 These networks are restarted now and then with new genesis files, and a Dingo
-release still has the old ones inside. So the deployment installs the network's
-genesis files and node configuration into `files/`, the same ones cardano-node
-gets, and points Dingo at them. After a restart of the network a refresh warns
-and keeps the old files, because the database belongs to the old network. To move
-to the new one, stop the node, delete the contents of `db/` and refresh with
-`-s f`.
+release still has the old ones inside. After such a restart a refresh warns and keeps
+the old files, because the database belongs to the old network. To move to the new
+one, stop the node, delete the contents of `db/` and refresh with `-s f`.
 
 There are no Mithril snapshots for these networks. Dingo syncs from genesis when
 it starts: about 20 minutes on Dijkstra, and most of a day on Musashi, which also
 needs the most room (see [Bootstrap and service](#bootstrap-and-service)).
 
-On these networks a producer can vote in Leios. When the pool folder holds
+### Leios voting
+
+In the Dijkstra era a producer can vote in Leios. When the pool folder holds
 `bls.skey`, `dingo.sh` hands it to Dingo as the voting key. The file must belong to
 the service user, without group or other permissions. The key counts once its
 public part is registered with the pool.
