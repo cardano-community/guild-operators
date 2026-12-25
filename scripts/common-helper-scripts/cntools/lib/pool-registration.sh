@@ -282,11 +282,19 @@ cntools_pool_registration_bls_registered() {
   jq -r '(if (.pending // {}) != {} then .pending else .current end) | .blsKey // empty | ascii_downcase' <<< "${CNTOOLS_POOL_REG_STATE}"
 }
 
+# cardano-cli 11.8 writes BLS keys in an older format that nodes of the released
+# Dijkstra era refuse, so CNTools registers them with 11.9 only.
+cntools_pool_registration_bls_available() {
+  local cli_version=''
+  cntools_transaction_cli_version_into cli_version
+  [[ "${cli_version}" != 11.8.0.0 ]]
+}
+
 # Choose the era of a registration or modification. On a network at protocol
 # 12 or later it is a Dijkstra-era transaction that carries the pool's BLS key
-# (created in the pool folder when there is none). With a hardware signer it
-# stays Conway-era without a BLS key, and is refused when the pool already has
-# one on chain: the registration would remove it.
+# (created in the pool folder when there is none). With cardano-cli 11.8 or a
+# hardware signer it stays Conway-era without a BLS key, and is refused when the
+# pool already has one on chain: the registration would remove it.
 cntools_pool_registration_era_select() {
   local directory="${CNTOOLS_POOL_DIRECTORIES[CNTOOLS_POOL_REG_INDEX]}" skey='' vkey='' registered='' public=''
   cntools_transaction_era_reset
@@ -294,6 +302,13 @@ cntools_pool_registration_era_select() {
   [[ "${CNTOOLS_WALLET_REGISTER_OPERATION}" != pool-retire ]] || return 0
   cntools_transaction_era_dijkstra_available "${CNTOOLS_WALLET_REGISTER_PROTOCOL_FILE:-${CNTOOLS_FUNDING_PROTOCOL:-}}" || return 0
   registered="$(cntools_pool_registration_bls_registered)" || return 1
+  if ! cntools_pool_registration_bls_available; then
+    if [[ -n "${registered}" ]]; then
+      cntools_wallet_register_set_error "This pool has a BLS key on chain. CNTools can't register one with this network's cardano-cli 11.8, and a registration without the key would remove it. Leave the pool unchanged for now."; return 1
+    fi
+    CNTOOLS_POOL_REG_BLS_NOTE='None · CNTools registers BLS keys with cardano-cli 11.9 only, and this network runs 11.8'
+    return 0
+  fi
   if cntools_pool_registration_hardware_signer; then
     if [[ -n "${registered}" ]]; then
       cntools_wallet_register_set_error 'This pool has a BLS key on chain. Hardware wallets sign Conway-era transactions only, and a Conway-era registration would remove the key. Sign with CLI keys to keep it.'; return 1
@@ -339,6 +354,12 @@ cntools_pool_registration_bls_preview_into() {
   fi
   cntools_transaction_era_dijkstra_available "${CNTOOLS_WALLET_REGISTER_PROTOCOL_FILE:-${CNTOOLS_FUNDING_PROTOCOL:-}}" || return 0
   registered="$(cntools_pool_registration_bls_registered)" || return 0
+  if ! cntools_pool_registration_bls_available; then
+    pbp_role=warning
+    if [[ -n "${registered}" ]]; then pbp_text="Would be removed · this network's cardano-cli 11.8 can't register one"
+    else pbp_text='None · CNTools registers BLS keys with cardano-cli 11.9 only, and this network runs 11.8'; fi
+    return 0
+  fi
   if cntools_pool_registration_hardware_signer; then
     pbp_role=warning
     if [[ -n "${registered}" ]]; then pbp_text='Would be removed · sign with CLI keys to keep it'

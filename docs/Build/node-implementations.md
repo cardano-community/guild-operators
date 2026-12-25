@@ -129,6 +129,9 @@ including prereleases, and require the selected asset's GitHub-published
 digest. cardano-cli is represented as a separately owned companion entry in
 the cnode, Dingo, and Amaru manifests because it is released independently.
 The explicit versions may diverge without overwriting each other's binaries.
+A network that needs other versions overrides them in `networks/<network>.json`
+next to `release.json`; see
+[Networks with their own versions](cnode.md#network-versions).
 Amaru's OpenTelemetry Collector also remains independently pinned.
 
 Network templates follow the same implementation namespace:

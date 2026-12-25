@@ -119,13 +119,6 @@ check_pending_config() {
   return 0
 }
 
-# cardano-node 12 needs the Dijkstra genesis on every network. Only a warning:
-# the node itself says what is wrong and stops.
-check_dijkstra_genesis() {
-  [[ "${DIJKSTRA_GENESIS_JSON:-null}" == "null" ]] || return 0
-  echo "WARN: ${CONFIG} names no Dijkstra genesis (DijkstraGenesisFile), and cardano-node 12 does not start without one. Run guild-deploy.sh -s u to add it (a backup is kept)."
-}
-
 pre_startup_sanity() {
   # Check if node is already running, or if stale socket file is left
   if [[ -S "${CARDANO_NODE_SOCKET_PATH}" ]]; then
@@ -138,7 +131,6 @@ pre_startup_sanity() {
     fi
   fi
   check_config_sanity
-  check_dijkstra_genesis
   check_pending_config
   check_genesis_topology
 }

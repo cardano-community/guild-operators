@@ -10,8 +10,8 @@ cntools_pool_parse_local() {
   local file="$1" bech="$2" hex="$3" record=""
   jq -e 'type == "object"' "${file}" >/dev/null || return 1
   [[ "$(jq 'length' "${file}")" != 0 ]] || return 4
-  record="$(jq -er --arg hex "${hex}" --arg bech "${bech}" '
-    if length != 1 then error("unexpected pools") else (.[$hex] // .[$bech]) end |
+  record="$(jq -er --arg hex "${hex}" --arg bech "${bech}" "${CNTOOLS_POOL_STATE_JQ}"'
+    pool_state | if length != 1 then error("unexpected pools") else (.[$hex] // .[$bech]) end |
     select(type == "object" and has("accountId") and has("futureStakePoolParams") and has("retiring")) |
     if .retiring == null then "registered\u001f-"
     elif (.retiring | type == "number" and . >= 0 and floor == . and . <= 2147483647)

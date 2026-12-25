@@ -2622,6 +2622,7 @@ glv_params_job_run() {
      ["Economic","refScriptCostMultiplier","Ref script cost multiplier"],
      ["Economic","refScriptCostStride","Ref script cost stride"],
      ["Economic","refInputsCostPerDatumByte","Ref input cost per datum byte"],
+     ["Economic","refInputsCostPerMultiAssetPolicy","Ref input cost per policy"],
      ["Economic","refInputsCostPerMultiAssetByte","Ref input cost per asset byte"],
      ["Economic","minPoolMargin","Min pool margin"],
      ["Economic","maxPledgeLeverage","Max pledge leverage"],

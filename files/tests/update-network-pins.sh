@@ -306,7 +306,7 @@ jq_edit "${BOOK}/leios/config.json" 'del(.MinNodeVersion)'
 bash "${TOOL}" musashi --summary "${summary}" || fail "musashi needed MinNodeVersion"
 
 # Pinned by hand: node and tag come from the release the book names. The
-# archive's own CLI is not used: every network runs the shared cardano-cli pin.
+# archive's own CLI is not used, and the overlay's cardano-cli pin stays.
 reset_fixtures
 pin_musashi
 book_requires leios "11.3.0.200-rc-2026w99"
@@ -314,8 +314,9 @@ fake_release "${LEIOS}" rc-2026w99 11.3.0.200 11.5.0.0 "${MUSASHI_X86}" "${MUSAS
 bash "${TOOL}" musashi --summary "${summary}" || fail "pinned musashi update failed"
 [[ "$(jq -r '.releaseTag' "${MUSASHI_OVERLAY}")" == "rc-2026w99" ]] || fail "tag not recorded"
 [[ "$(jq -r '.version' "${MUSASHI_OVERLAY}")" == "11.3.0.200" ]] || fail "node version not recorded"
-jq -e '.companions | has("cardano-cli") | not' "${MUSASHI_OVERLAY}" >/dev/null || fail "musashi pins the archive's cli"
-grep -qF "shared pin" "${summary}" || fail "summary hides the shared CLI check"
+cli_pin="$(jq -c '.companions["cardano-cli"]' "${ROOT_DIR}/files/node-implementations/cnode/networks/musashi.json")"
+[[ "$(jq -c '.companions["cardano-cli"]' "${MUSASHI_OVERLAY}")" == "${cli_pin}" ]] || fail "musashi's cli pin changed"
+grep -qF "cardano-cli stays at $(jq -r '.version' <<< "${cli_pin}")." "${summary}" || fail "the summary names another CLI, or none"
 [[ "$(jq -r '.artifacts["linux-x86_64"].sha256' "${MUSASHI_OVERLAY}")" =~ ^[0-9a-f]{64}$ ]] || fail "digest not recorded"
 [[ "$(jq -c '.companions["cardano-node-support"]' "${MUSASHI_OVERLAY}")" == \
    "$(jq -c '.companions["cardano-node-support"]' "${ROOT_DIR}/files/node-implementations/cnode/networks/musashi.json")" ]] ||
@@ -360,26 +361,20 @@ bash "${TOOL}" musashi --summary "${summary}" || fail "respin with the new chain
 grep -qF "replaces the old chain's" "${summary}" || fail "summary does not explain the lower snapshot slot"
 genesis_ready musashi
 
-# Dijkstra pins its own node, which covers the release the book asks for: only the
-# config changes, although the shared pin is newer. The shared node may not run
-# on this network, so moving to it is a person's decision.
+# Dijkstra runs the shared cardano-node, which is newer than the release the book
+# asks for: only the config changes.
 reset_fixtures
 SHARED_RELEASE="${REPO}/files/node-implementations/cnode/release.json"
-jq_edit "${SHARED_RELEASE}" '.version = "99.11.0"'
-jq_edit "${DIJKSTRA_OVERLAY}" '.version = "99.2.4" | .releaseTag = "99.2.4"'
-cp "${DIJKSTRA_OVERLAY}" "${TEST_ROOT}/dijkstra-pinned.json"
+jq_edit "${SHARED_RELEASE}" '.version = "99.2.4"'
 book_requires dijkstra "99.2.0"
 bash "${TOOL}" dijkstra --summary "${summary}" || fail "dijkstra config update failed"
-cmp -s "${DIJKSTRA_OVERLAY}" "${TEST_ROOT}/dijkstra-pinned.json" ||
-  fail "dijkstra's node pin changed, although it covers what the book asks for"
+cmp -s "${DIJKSTRA_OVERLAY}" "${ROOT_DIR}/files/node-implementations/cnode/networks/dijkstra.json" ||
+  fail "dijkstra pins its own node, although the shared one covers what the book asks for"
 [[ "$(jq -r '.MinNodeVersion' "${REPO}/files/configs/cnode/dijkstra/config.json")" == "99.2.0" ]] || fail "config not updated"
-grep -qF "| cardano-node | 99.2.4 | 99.2.4 |" "${summary}" || fail "summary does not show dijkstra's node"
-grep -qF "which the pinned node covers" "${summary}" || fail "summary does not say that the pin covers the book's release"
-grep -qF "the shared pin is cardano-node 99.11.0" "${summary}" || fail "summary does not name the newer shared pin"
+grep -qF "| cardano-node | 99.2.4 | 99.2.4 |" "${summary}" || fail "summary does not show the shared node"
 
-# The book asks for a newer release than the pinned one: Dijkstra pins exactly that
-# one, not the shared node. No CLI is pinned, and the nested config keeps Guild's
-# tracing.
+# The book asks for a newer release than the shared one: Dijkstra pins it. No CLI
+# is pinned, and the nested config keeps Guild's tracing.
 book_requires dijkstra "99.10.0"
 fake_release IntersectMBO/cardano-node 99.10.0 99.10.0 99.0.0.0 \
   cardano-node-99.10.0-linux-amd64.tar.gz cardano-node-99.10.0-linux-arm64.tar.gz
@@ -387,27 +382,24 @@ bash "${TOOL}" dijkstra --summary "${summary}" || fail "dijkstra update failed"
 [[ "$(jq -r '.version' "${DIJKSTRA_OVERLAY}")" == "99.10.0" ]] || fail "dijkstra version not recorded"
 [[ "$(jq -r '.releaseTag' "${DIJKSTRA_OVERLAY}")" == "99.10.0" ]] || fail "dijkstra tag not recorded"
 [[ "$(jq -r '.artifacts["linux-x86_64"].sha256' "${DIJKSTRA_OVERLAY}")" =~ ^[0-9a-f]{64}$ ]] || fail "dijkstra digest not recorded"
-grep -qF "| cardano-node | 99.2.4 | 99.10.0 |" "${summary}" || fail "summary does not show dijkstra's new node"
+grep -qF "| cardano-node | 99.2.4 | 99.10.0 |" "${summary}" || fail "summary does not show dijkstra's move off the shared node"
 jq -e '.companions | has("cardano-cli") | not' "${DIJKSTRA_OVERLAY}" >/dev/null || fail "dijkstra pins a cli"
 config="${REPO}/files/configs/cnode/dijkstra/config.json"
 [[ "$(jq -r '.Configuration.HermodTracing.TraceOptionNodeName' "${config}")" == "cnode" ]] || fail "nested node name was lost"
 [[ "$(jq -r '.Configuration.Protocol.ShelleyGenesisFile' "${config}")" == "/opt/cardano/cnode/files/shelley-genesis.json" ]] ||
   fail "nested paths are not absolute"
-grep -qF "shared pin" "${summary}" || fail "summary hides the shared CLI check"
+grep -qF "cardano-cli stays at " "${summary}" || fail "the summary hides the CLI check"
 grep -qF "db-sync" "${summary}" || fail "summary hides the manual db-sync step"
 before="$(checkout_hash)"
 bash "${TOOL}" dijkstra | grep -qF "cardano-node 99.10.0" || fail "second dijkstra run should be up to date"
 [[ "$(checkout_hash)" == "${before}" ]] || fail "second dijkstra run changed the checkout"
 
-# Without a pin of its own, Dijkstra runs the shared node while that covers what the
-# book asks for, and pins the book's release when it doesn't.
-jq_edit "${DIJKSTRA_OVERLAY}" 'del(.version, .releaseTag, .artifacts)'
-bash "${TOOL}" dijkstra | grep -qF "cardano-node 99.11.0" || fail "dijkstra does not run the shared node"
-jq -e 'has("version") | not' "${DIJKSTRA_OVERLAY}" >/dev/null || fail "dijkstra pins a node, although the shared one covers what the book asks for"
-jq_edit "${SHARED_RELEASE}" '.version = "99.2.4"'
-bash "${TOOL}" dijkstra --summary "${summary}" || fail "dijkstra move off the shared node failed"
-[[ "$(jq -r '.version' "${DIJKSTRA_OVERLAY}")" == "99.10.0" ]] || fail "dijkstra stays on a shared node that is too old"
-grep -qF "| cardano-node | 99.2.4 | 99.10.0 |" "${summary}" || fail "summary does not show dijkstra's move off the shared node"
+# The shared pin catches up: Dijkstra's own pin goes away again.
+jq_edit "${SHARED_RELEASE}" '.version = "99.10.1"'
+bash "${TOOL}" dijkstra --summary "${summary}" || fail "dijkstra return to the shared node failed"
+cmp -s "${DIJKSTRA_OVERLAY}" "${ROOT_DIR}/files/node-implementations/cnode/networks/dijkstra.json" ||
+  fail "dijkstra kept its own node pin after the shared one caught up"
+grep -qF "| cardano-node | 99.10.0 | 99.10.1 |" "${summary}" || fail "summary does not show the return to the shared node"
 
 # Refusals, each leaving the checkout as it was.
 reset_fixtures

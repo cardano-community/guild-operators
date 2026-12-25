@@ -95,15 +95,15 @@ exactly one uploaded artifact for the current architecture, and that artifact
 must publish a valid GitHub SHA-256 digest. Its repository, tag, filename,
 download URL, size, and digest are validated together before download.
 
-The Dingo CLI pin is 11.9.0.0, the same release pinned by the cnode and Amaru
-profiles and the only one CNTools accepts. Dingo's own container image ships
-11.4.0.0, so use the companion `-s d` installs. Current Dingo releases answer
-`cardano-cli query tip` and the governance queries from 11.9.0.0. Its
-`query pool-state` uses a newer node query that Dingo v0.103.0 answers on Musashi
-only, so on the other networks CNTools reads pools from Koios. Dingo does not
-provide a separate operator CLI: its Unix socket implements Ouroboros
-node-to-client and is designed for `cardano-cli` and other standard Cardano
-clients.
+The Dingo CLI pin is 11.8.0.0, and 11.9.0.0 on preview and Musashi, set in
+`files/node-implementations/dingo/networks/`. On each network it is the same release
+the cnode and Amaru profiles pin, and the only one CNTools accepts there. Dingo's own
+container image ships 11.4.0.0, so use the companion `-s d` installs. Current Dingo
+releases answer `cardano-cli query tip`, `query pool-state` and the governance queries
+from it, except on preview: `query pool-state` in 11.9 uses a newer node query that
+Dingo v0.103.0 answers on Musashi only, so on preview CNTools reads pools from Koios.
+Dingo does not provide a separate operator CLI: its Unix socket implements Ouroboros
+node-to-client and is designed for `cardano-cli` and other standard Cardano clients.
 
 Resolution fails instead of falling back to an older node release if GitHub is
 unavailable or the newest release has missing, ambiguous, or malformed asset

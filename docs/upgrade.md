@@ -21,13 +21,13 @@ own `-n`, `-t` and `-p` values and your own folder in the paths.
 
 - Upgrade one relay first, and check it before you move on to the other relays
   and the block producer.
-- This release runs cardano-node 12.0.0 and cardano-cli 11.9.0.0. `master`
+- This release runs cardano-node 11.2.4 and cardano-cli 11.8.0.0. `master`
   installed 11.0.1 and 11.0.0.0, so the first run installs the new versions
-  with `-s d`, and adds what the new node needs to `config.json` with `-s u`.
-- cardano-node 12.0.0 is a pre-release that its authors don't recommend for
-  mainnet yet.
-- The new node replays the whole ledger when it first starts, which can take
-  several hours.
+  with `-s d`. The new node may replay the ledger when it restarts, which can
+  take several hours.
+- A preview deployment gets cardano-node 12.0.0 and cardano-cli 11.9.0.0
+  instead, and needs `-s u` with the first run: see
+  [Preview and the Dijkstra hard fork](Build/cnode.md#preview-dijkstra).
 - Run the commands as the OS user that owns the deployment, not as root. That
   user needs `sudo`.
 - CNTools 14 needs Bash 4.4 or newer and a UTF-8 terminal.
@@ -41,7 +41,7 @@ do this upgrade. `-C` reports what the run would do and changes nothing:
 
 ``` bash
 GUILD_DEPLOY=https://raw.githubusercontent.com/cardano-community/guild-operators/master/scripts/cnode-helper-scripts/guild-deploy.sh
-bash <(curl -sSfL "${GUILD_DEPLOY}") -C -s pdu -n mainnet -t cnode -p /opt/cardano
+bash <(curl -sSfL "${GUILD_DEPLOY}") -C -s pd -n mainnet -t cnode -p /opt/cardano
 ```
 
 It shows the versions it found, what will happen to your binaries, and anything
@@ -62,14 +62,13 @@ that would stop the run (see [When it stops](#when-it-stops)).
 #### 2. Deploy
 
 ``` bash
-bash <(curl -sSfL "${GUILD_DEPLOY}") -s pdu -n mainnet -t cnode -p /opt/cardano
+bash <(curl -sSfL "${GUILD_DEPLOY}") -s pd -n mainnet -t cnode -p /opt/cardano
 ```
 
-`p` installs the OS packages this release needs, `d` the pinned node and CLI,
-and `u` updates your configuration in place. Add the letters for anything else
-you run: `m` for the Mithril signer and client, `c` for CNCLI, `o` for Ogmios
-and `w` for `cardano-hw-cli`. `l` is now only needed to build from source.
-`guild-deploy.sh -h` lists every flag.
+`p` installs the OS packages this release needs, and `d` the pinned node and
+CLI. Add the letters for anything else you run: `m` for the Mithril signer and
+client, `c` for CNCLI, `o` for Ogmios and `w` for `cardano-hw-cli`. `l` is now
+only needed to build from source. `guild-deploy.sh -h` lists every flag.
 
 The run:
 
@@ -82,25 +81,25 @@ The run:
 - removes group and other write access under `priv`, which CNTools now requires
 - writes `/opt/cardano/cnode/.deployment.json` with the network, folder and
   branch ([details](#branches-and-pins))
-- updates your `config.json` and `topology.json` in place, keeping everything
-  else you set, and a backup of each next to them
+- keeps your `config.json` and `topology.json`; step 3 updates them
 
 The running node isn't touched. From now on the deployment's own copy,
 `/opt/cardano/cnode/scripts/guild-deploy.sh`, does every refresh, and it
 remembers `-n`, `-t`, `-p` and `-b`.
 
-#### 3. Check the configuration
+#### 3. Move the configuration to Ouroboros Genesis
 
-Compare the two files in `/opt/cardano/cnode/files` with their `_bkp` copies.
-Two things have changed:
+Mainnet, preprod and preview now run Ouroboros Genesis, because the public
+bootstrap peers that nodes sync from are being shut down. Until the
+configuration is updated, the deployer, `cnode.sh` and gLiveView warn about it.
+Update it in place, with backups:
 
-- `config.json` names a Dijkstra genesis (`DijkstraGenesisFile`), because
-  cardano-node 12 doesn't start without one. The file itself,
-  `dijkstra-genesis.json`, was installed next to it.
-- Mainnet, preprod and preview run Ouroboros Genesis, because the public
-  bootstrap peers that nodes sync from are being shut down.
-  [Moving to Ouroboros Genesis](#genesis-mode) lists exactly what changes and
-  how to check the switch. The guild network stays in PraosMode.
+``` bash
+/opt/cardano/cnode/scripts/guild-deploy.sh -s u
+```
+
+[Moving to Ouroboros Genesis](#genesis-mode) lists exactly what changes and how
+to check the switch. The guild network stays in PraosMode.
 
 #### 4. Restart the node
 
@@ -234,8 +233,7 @@ place, keeping everything else you set:
 
 `-s u` makes these changes:
 
-- `config.json`: the Dijkstra genesis cardano-node 12 needs, which is the only
-  change on the Guild network; GenesisMode; on mainnet and preview the network's
+- `config.json`: GenesisMode; on mainnet and preview the network's
   `checkpoints.json`; the LedgerDB snapshot options moved into a
   `LedgerDB.Snapshots` block; on Dijkstra and Musashi the trust threshold the
   network's peer snapshot can meet.
@@ -291,8 +289,6 @@ left as it is.
 It checks first, and a stop leaves the deployment exactly as it was. It stops,
 and says what to do, when:
 
-- `config.json` names no Dijkstra genesis and you used `-s d` without `u` or `f`.
-  cardano-node 12 doesn't start with such a configuration
 - your node or CLI is older than the new scripts need and you left out `-s d`.
   New scripts on an old node would work until the next restart, and then the
   node wouldn't start
@@ -385,8 +381,7 @@ variables:
 
 - Add `-s d` when a release changes the pinned node or CLI, then restart the
   node.
-- Add `-s u` when a release changes the configuration; the run says so. Moving
-  to cardano-node 12 needs both, `-s du`, and the run stops without them.
+- Add `-s u` when a release changes the configuration; the run says so.
   `-s f` replaces `config.json` and `topology.json` with the shipped files
   instead (backups are kept), and you add your own changes back.
 - `-s s` also overwrites the user variables in the helper scripts. Without it

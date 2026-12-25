@@ -21,8 +21,10 @@ set -uo pipefail
 
 GIT_SOURCE_ROOT="${ROOT_DIR}"
 BASE_RELEASE="${ROOT_DIR}/files/node-implementations/cnode/release.json"
-MIN_NODE="$(jq -er '.version' "${BASE_RELEASE}")"
-MIN_CLI="$(jq -er '.companions["cardano-cli"].version' "${BASE_RELEASE}")"
+# The test deployments are on preview, which pins its own node and cardano-cli.
+PREVIEW_RELEASE="${ROOT_DIR}/files/node-implementations/cnode/networks/preview.json"
+MIN_NODE="$(jq -er '.version' "${PREVIEW_RELEASE}")"
+MIN_CLI="$(jq -er '.companions["cardano-cli"].version' "${PREVIEW_RELEASE}")"
 OLD_NODE="1.0.0"
 OLD_CLI="1.0.0.0"
 
@@ -100,7 +102,10 @@ in_copy_list() {
 (
   new_target below_minimum
   shared_binaries "${OLD_NODE}" "${OLD_CLI}"
-  expect_stop "cardano-node ${MIN_NODE}"
+  expect_stop "need cardano-node ${MIN_NODE} and cardano-cli ${MIN_CLI}"
+  NETWORK="mainnet"
+  expect_stop "need cardano-node $(jq -er '.version' "${BASE_RELEASE}") and cardano-cli $(jq -er '.companions["cardano-cli"].version' "${BASE_RELEASE}")"
+  NETWORK="preview"
   expect_stop "next restart"
   expect_stop "./guild-deploy.sh -s d -n preview -t node -p ${NODE_PARENT}"
   STRICT_LINE='STRICT_VERSION_CHECK="N"'
@@ -131,6 +136,11 @@ in_copy_list() {
   dispatcher_binary_layout_preflight || fail "a nested config that names the genesis stopped"
   cp "${shipped}" "${NODE_HOME}/files/config.json"
   dispatcher_binary_layout_preflight || fail "a config that names the genesis stopped"
+  # Mainnet has no Dijkstra genesis yet, so its config needs none.
+  NETWORK="mainnet"
+  jq -e 'has("DijkstraGenesisFile") | not' "${ROOT_DIR}/files/configs/cnode/mainnet/config.json" >/dev/null || fail "mainnet names a Dijkstra genesis"
+  cp "${ROOT_DIR}/files/configs/cnode/mainnet/config.json" "${NODE_HOME}/files/config.json"
+  dispatcher_binary_layout_preflight || fail "a mainnet config without a Dijkstra genesis stopped"
 ) || exit 1
 
 # Other flags stay in the command the operator is told to run.

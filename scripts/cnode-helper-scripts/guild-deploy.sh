@@ -709,6 +709,29 @@ dispatcher_preflight_json_payloads() {
   done
 }
 
+# dispatcher_render_release_metadata <implementation> <destination>: write the
+# node type's release.json, with what the network's overlay pins differently. A
+# null entry removes a component the network has no build of. An overlay whose
+# node is "latest" replaces release.json's node archives with the release to follow.
+dispatcher_render_release_metadata() {
+  local manifests="files/node-implementations/$1" destination="$2"
+  local release="" overlay="" status=0
+
+  release="$(dispatcher_source_path "${manifests}/release.json")" || return 1
+  overlay="$(dispatcher_source_path "${manifests}/networks/${NETWORK}.json")" || status=$?
+  case "${status}" in
+    0)
+      jq -s '
+        (.[0] * .[1]) |
+        .companions |= with_entries(select(.value != null)) |
+        if .version == "latest" then del(.artifacts) else . end
+      ' "${release}" "${overlay}" > "${destination}"
+      ;;
+    1) cat -- "${release}" > "${destination}" ;; # no overlay for this network
+    *) return 1 ;;
+  esac
+}
+
 dispatcher_common_tools_manifest() {
   dispatcher_source_path "files/node-implementations/common/release.json"
 }
@@ -2870,9 +2893,9 @@ dispatcher_layout_check_target() {
   fi
 }
 
-# True when this release's config.json names a Dijkstra genesis, which
-# cardano-node 12 does not start without, and the deployment's kept config.json
-# does not. -s u adds it, and -s f replaces the file.
+# True when the network's config.json names a Dijkstra genesis in this release and
+# the deployment's kept config.json does not. The network's node, cardano-node 12,
+# does not start without one. -s u adds it, and -s f replaces the file.
 dispatcher_layout_config_lacks_genesis() {
   local config="${NODE_HOME}/files/config.json" shipped=""
   local names='[.. | objects | has("DijkstraGenesisFile")] | any'

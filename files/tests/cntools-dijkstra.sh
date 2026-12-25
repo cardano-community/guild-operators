@@ -22,7 +22,7 @@ assert_eq() { [[ "$1" == "$2" ]] || fail "$3: expected '$2', got '$1'"; }
 
 cntools_log() { :; }
 # shellcheck source=/dev/null
-for library in number bech32 transaction pool pool-key pool-query pool-inspect pool-ui pool-parameters pool-registration pool-registration-keys pool-retirement; do
+for library in number bech32 transaction pool-id pool pool-key pool-query pool-inspect pool-ui pool-parameters pool-registration pool-registration-keys pool-retirement; do
   . "${LIB}/${library}.sh" || { printf 'FAIL: cannot load %s\n' "${library}" >&2; exit 1; }
 done
 cntools_transaction_log() { :; }
@@ -168,11 +168,28 @@ cntools_pool_parse_local "${TEST_ROOT}/pool-state.json" "${POOL_ID}" "${CNTOOLS_
 assert_eq "${CNTOOLS_POOL_STATUS}:${CNTOOLS_POOL_RETIRING}" "retiring:300" "a retiring pool"
 pool_state "${BLS_PUBLIC}" "" null
 read_state && assert_eq "$(cntools_pool_registration_bls_registered)" "" "a pending update that removes the BLS key"
-# The layout of cardano-cli 11.8 and earlier is refused, not read as empty.
-jq '.[] |= {poolParams:{spsPledge:.pledge,spsCost:.cost,spsMargin:.margin,spsOwners:.owners,spsRelays:.relays},futurePoolParams:null,retiring}' \
-  "${TEST_ROOT}/pool-state.json" > "${TEST_ROOT}/pool-state-11.8.json"
-cntools_pool_inspect_local_parse 0 "${TEST_ROOT}/pool-state-11.8.json" && fail "pool details in the 11.8 layout"
-cntools_pool_parse_local "${TEST_ROOT}/pool-state-11.8.json" "${POOL_ID}" "${CNTOOLS_POOL_REG_HEX}" 2>/dev/null && fail "a pool status in the 11.8 layout"
+# cardano-cli 11.8 nests the same values and prints the BLS key compressed.
+SHORT_KEY="$(printf 'd4%.0s' {1..96})"
+for pending in - "" "${OTHER_KEY:0:192}"; do
+  pool_state "${SHORT_KEY}" "${pending}" 300
+  # 11.9 repeats no deposit in the pending parameters, 11.8 does.
+  jq 'def old($account; $key): {spsPledge:.pledge,spsCost:.cost,spsMargin:.margin,spsVrf:.vrf,spsOwners:.owners,spsRelays:.relays,spsMetadata:.metadata,
+        spsDeposit:500000000,spsDelegators:[],spsAccountId:$account,spsBlsKey:(if $key == null then null else {bksKey:{blsPubKey:$key,blsPossessionProof:"00"}} end)};
+    .[] |= {poolParams:old(.accountId; .blsKey.key), futurePoolParams:(.futureStakePoolParams | if . == null then null else old(.accountAddress.credential; .blsKey.blsPubKey) end), retiring}' \
+    "${TEST_ROOT}/pool-state.json" > "${TEST_ROOT}/pool-state-11.8.json"
+  read_state || fail "the 11.9 layout, pending '${pending:0:8}'"
+  expected="${CNTOOLS_POOL_CURRENT[0]}|${CNTOOLS_POOL_FUTURE[0]}|${CNTOOLS_POOL_RETIREMENT[0]}|${CNTOOLS_POOL_CHAIN_STATUS[0]}|${CNTOOLS_POOL_REG_STATE}"
+  cp "${TEST_ROOT}/pool-state-11.8.json" "${TEST_ROOT}/pool-state.json"
+  read_state || fail "the 11.8 layout, pending '${pending:0:8}'"
+  assert_eq "${CNTOOLS_POOL_CURRENT[0]}|${CNTOOLS_POOL_FUTURE[0]}|${CNTOOLS_POOL_RETIREMENT[0]}|${CNTOOLS_POOL_CHAIN_STATUS[0]}|${CNTOOLS_POOL_REG_STATE}" \
+    "${expected}" "both layouts give the same pool, pending '${pending:0:8}'"
+  cntools_pool_parse_local "${TEST_ROOT}/pool-state-11.8.json" "${POOL_ID}" "${CNTOOLS_POOL_REG_HEX}" || fail "a pool status in the 11.8 layout"
+  assert_eq "${CNTOOLS_POOL_STATUS}:${CNTOOLS_POOL_RETIRING}" "retiring:300" "a retiring pool in the 11.8 layout"
+done
+# A layout CNTools doesn't know is refused, not read as empty.
+jq '.[] |= {poolParams}' "${TEST_ROOT}/pool-state-11.8.json" > "${TEST_ROOT}/pool-state-unknown.json"
+cntools_pool_inspect_local_parse 0 "${TEST_ROOT}/pool-state-unknown.json" && fail "pool details in an unknown layout"
+cntools_pool_parse_local "${TEST_ROOT}/pool-state-unknown.json" "${POOL_ID}" "${CNTOOLS_POOL_REG_HEX}" 2>/dev/null && fail "a pool status in an unknown layout"
 # Koios names the key bls_key; a Koios without the column reports none.
 CNTOOLS_POOL_CHAIN_SOURCE=('Koios API') CNTOOLS_POOL_CHAIN_STATUS=(Registered)
 CNTOOLS_POOL_CURRENT=("$(jq -cn --arg reward "${reward_bech32}" --arg vrf "${CNTOOLS_POOL_REG_VRF_HASH}" --arg bls "${BLS_PUBLIC}" \
@@ -205,7 +222,7 @@ era_case() {
   [[ "${CNTOOLS_POOL_REG_BLS_NOTE}" == "$3"* && "${preview}" == "$3"* ]] || fail "$4: preview '${preview}', review '${CNTOOLS_POOL_REG_BLS_NOTE}'"
 }
 cntools_pool_registration_hardware_signer() { return 1; }
-for network in preprod dijkstra musashi; do
+for network in preview musashi; do
   CNTOOLS_NETWORK="${network}" CNTOOLS_WALLET_REGISTER_OPERATION=pool-register; rm -f "${TEST_ROOT}"/pool/bls.*
   era_case '{"registered":false}' dijkstra "New · created in bls.skey" "${network}: a new pool gets a BLS key" "BLS key"
   assert_eq "${CNTOOLS_POOL_REG_BLS_SKEY}|${CNTOOLS_POOL_REG_BLS_EXPECTED}" "${TEST_ROOT}/pool/bls.skey|{\"blsPubKey\":\"${BLS_PUBLIC}\"}" "${network}: the key in the certificate"
@@ -217,7 +234,23 @@ done
 CURRENT_PLEDGE=2
 era_case '{"registered":true,"current":{"blsKey":null},"pending":{}}' dijkstra "Added · " "another pledge and a BLS key" "Pledge, BLS key"
 CURRENT_PLEDGE=1
-CNTOOLS_NETWORK=preprod
+# With cardano-cli 11.8 a registration stays Conway-era, creates no key, and is
+# refused when it would remove one.
+rm -f "${TEST_ROOT}"/pool/bls.*
+for CNTOOLS_NETWORK in preprod dijkstra; do
+  CNTOOLS_WALLET_REGISTER_OPERATION=pool-register
+  era_case '{"registered":false}' latest "None · CNTools registers BLS keys with cardano-cli 11.9 only" "${CNTOOLS_NETWORK}: a new pool"
+  CNTOOLS_WALLET_REGISTER_OPERATION=pool-modify
+  era_case '{"registered":true,"current":{"blsKey":null},"pending":{}}' latest "None · " "${CNTOOLS_NETWORK}: a pool without a BLS key"
+  [[ -z "$(ls "${TEST_ROOT}/pool")" ]] || fail "${CNTOOLS_NETWORK}: a BLS key was created with cardano-cli 11.8"
+  CNTOOLS_POOL_REG_BLS_NOTE='' CNTOOLS_POOL_REG_STATE="{\"registered\":true,\"current\":{\"blsKey\":\"${SHORT_KEY}\"},\"pending\":{}}"
+  cntools_pool_registration_bls_preview_into preview role
+  assert_eq "${preview%% ·*}:${role}" "Would be removed:warning" "${CNTOOLS_NETWORK}: the preview of a registration that removes the key"
+  cntools_pool_registration_era_select && fail "${CNTOOLS_NETWORK}: a modification that would remove the BLS key"
+  [[ "${CNTOOLS_WALLET_REGISTER_ERROR}" == *"would remove it. Leave the pool unchanged"* ]] || fail "${CNTOOLS_NETWORK}: the refusal does not explain itself"
+done
+CNTOOLS_NETWORK=preview
+cntools_pool_registration_bls_generate "${TEST_ROOT}/pool"
 cntools_pool_registration_hardware_signer() { return 0; }
 era_case '{"registered":true,"current":{"blsKey":null},"pending":{}}' latest "None · hardware wallets" "a hardware signer"
 CNTOOLS_POOL_REG_STATE="{\"registered\":true,\"current\":{\"blsKey\":\"${BLS_PUBLIC}\"},\"pending\":{}}"

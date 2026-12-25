@@ -158,23 +158,27 @@ jq -e '
   cnode_deploy_validate_release_metadata "${CNODE_RELEASE}"
 ) || fail "runtime validator rejected compact cnode release metadata"
 
-# CNTools accepts exactly the one cardano-cli release every profile and network
-# installs: the shared companion pin.
-cntools_cli_versions="$(
-  sed -nE 's/^CNTOOLS_TRANSACTION_[A-Z_]*CLI_VERSION="([^"]+)"$/\1/p' \
-    "${ROOT_DIR}/scripts/common-helper-scripts/cntools/lib/transaction.sh"
-)"
-[[ "${cntools_cli_versions}" == "$(jq -r '.companions["cardano-cli"].version' "${CNODE_RELEASE}")" ]] ||
-  fail "CNTools cardano-cli versions differ from the cnode release metadata"
-for overlay in "${ROOT_DIR}"/files/node-implementations/cnode/networks/*.json; do
-  ! jq -e '.companions | has("cardano-cli")' "${overlay}" >/dev/null ||
-    fail "${overlay##*/} pins its own cardano-cli"
+# On a network every node implementation installs the same cardano-cli build, the
+# only one CNTools runs there.
+eval "$(sed -n '/^cntools_transaction_cli_version_into() {/,/^}/p' \
+  "${ROOT_DIR}/scripts/common-helper-scripts/cntools/lib/transaction.sh")"
+cli_pin() { # $1 = implementation, $2 = network
+  local manifests=("${ROOT_DIR}/files/node-implementations/$1/release.json")
+  local overlay="${ROOT_DIR}/files/node-implementations/$1/networks/$2.json"
+  [[ ! -f "${overlay}" ]] || manifests+=("${overlay}")
+  jq -ecs 'reduce .[] as $manifest ({}; . * $manifest) | .companions["cardano-cli"]' "${manifests[@]}"
+}
+for spec in cnode:guild,mainnet,preprod,preview,dijkstra,musashi dingo:mainnet,preprod,preview,dijkstra,musashi amaru:mainnet,preprod,preview; do
+  implementation="${spec%%:*}"
+  for CNTOOLS_NETWORK in $(tr ',' ' ' <<< "${spec#*:}"); do
+    cntools_transaction_cli_version_into cntools_cli
+    [[ "$(cli_pin "${implementation}" "${CNTOOLS_NETWORK}" | jq -r '.version')" == "${cntools_cli}" ]] ||
+      fail "${implementation} on ${CNTOOLS_NETWORK} does not install the cardano-cli CNTools runs there (${cntools_cli})"
+    [[ "$(cli_pin "${implementation}" "${CNTOOLS_NETWORK}")" == "$(cli_pin cnode "${CNTOOLS_NETWORK}")" ]] ||
+      fail "${implementation} and cnode install different cardano-cli builds on ${CNTOOLS_NETWORK}"
+  done
 done
-for implementation in dingo amaru; do
-  [[ "$(jq -r '.companions["cardano-cli"].version' "${ROOT_DIR}/files/node-implementations/${implementation}/release.json")" == \
-     "$(jq -r '.companions["cardano-cli"].version' "${CNODE_RELEASE}")" ]] ||
-    fail "${implementation} cardano-cli companion differs from the CNTools contract"
-done
+unset CNTOOLS_NETWORK
 
 (
   # shellcheck source=../../scripts/dingo-helper-scripts/deploy-dingo.sh
@@ -218,7 +222,6 @@ expected_config_names="$(
     config.json \
     conway-genesis.json \
     db-sync-config.json \
-    dijkstra-genesis.json \
     shelley-genesis.json \
     submitapi.json \
     topology.json |
@@ -226,12 +229,15 @@ expected_config_names="$(
 )"
 
 # Every network but guild runs GenesisMode and ships a peer snapshot; mainnet and
-# preview also ship the checkpoints the book publishes for them.
+# preview also ship the checkpoints the book publishes for them. The networks in
+# the Dijkstra era, and preview, which is ready to fork to it, ship its genesis.
 config_names_for() { # $1 = network
   case "$1" in
     guild) printf '%s\n' ${expected_config_names} ;;
-    preprod|dijkstra|musashi) printf '%s\n' ${expected_config_names} peer-snapshot.json ;;
-    mainnet|preview) printf '%s\n' ${expected_config_names} peer-snapshot.json checkpoints.json ;;
+    preprod) printf '%s\n' ${expected_config_names} peer-snapshot.json ;;
+    mainnet) printf '%s\n' ${expected_config_names} peer-snapshot.json checkpoints.json ;;
+    preview) printf '%s\n' ${expected_config_names} dijkstra-genesis.json peer-snapshot.json checkpoints.json ;;
+    dijkstra|musashi) printf '%s\n' ${expected_config_names} dijkstra-genesis.json peer-snapshot.json ;;
   esac | LC_ALL=C sort
 }
 
@@ -248,9 +254,11 @@ for network in guild mainnet preprod preview dijkstra musashi; do
 
   config="${canonical_dir}/config.json"
   topology="${canonical_dir}/topology.json"
-  # cardano-node 12 does not start without a Dijkstra genesis.
-  [[ "$(jq -r '[.. | objects | .DijkstraGenesisFile? | strings] | join(" ")' "${config}")" == \
-     "/opt/cardano/cnode/files/dijkstra-genesis.json" ]] || fail "${network} config names no Dijkstra genesis"
+  # The config names a Dijkstra genesis exactly where one is shipped.
+  dijkstra_genesis=""
+  [[ ! -f "${canonical_dir}/dijkstra-genesis.json" ]] || dijkstra_genesis="/opt/cardano/cnode/files/dijkstra-genesis.json"
+  [[ "$(jq -r '[.. | objects | .DijkstraGenesisFile? | strings] | join(" ")' "${config}")" == "${dijkstra_genesis}" ]] ||
+    fail "${network} config and its Dijkstra genesis file do not belong together"
   mode="$(jq -r '(.Configuration.Consensus // .).ConsensusMode' "${config}")"
   if [[ "${network}" == "guild" ]]; then
     [[ "${mode}" == "PraosMode" ]] || fail "guild should stay in PraosMode"

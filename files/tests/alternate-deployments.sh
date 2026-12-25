@@ -750,6 +750,13 @@ run_alternate_profile_test() (
   fi
   "${release_validator}" "${NODE_HOME}/files/${implementation}-release.json" ||
     fail "${implementation} installed invalid release metadata"
+  # What the network pins differently comes from its overlay.
+  local network_overlay="${REPO_ROOT}/files/node-implementations/${implementation}/networks/${network}.json"
+  local cli_manifest="${source_release_manifest}"
+  [[ ! -f "${network_overlay}" ]] || cli_manifest="${network_overlay}"
+  [[ "$(jq -c '.companions["cardano-cli"]' "${NODE_HOME}/files/${implementation}-release.json")" == \
+     "$(jq -ec '.companions["cardano-cli"]' "${cli_manifest}")" ]] ||
+    fail "${implementation} on ${network} did not install that network's cardano-cli pin"
 
   release_path="${NODE_HOME}/files/${implementation}-release.json"
 
@@ -1561,7 +1568,7 @@ run_alternate_profile_test() (
     local custom_cli="${test_root}/bin/custom-cardano-cli"
     # An explicit CCLI must still satisfy the profile's pinned companion minimum.
     write_fake_executable "${custom_cli}" "cardano-cli $(jq -r '.companions["cardano-cli"].version' \
-      "${REPO_ROOT}/files/node-implementations/${implementation}/release.json")"
+      "${NODE_HOME}/files/${implementation}-release.json")"
     (
       unset CNODE_HOME GUILD_ENV_ENTRY_DIR
       CCLI="${custom_cli}"
@@ -1591,7 +1598,7 @@ run_alternate_profile_test() (
     local custom_cli="${test_root}/bin/custom-cardano-cli"
     # An explicit CCLI must still satisfy the profile's pinned companion minimum.
     write_fake_executable "${custom_cli}" "cardano-cli $(jq -r '.companions["cardano-cli"].version' \
-      "${REPO_ROOT}/files/node-implementations/${implementation}/release.json")"
+      "${NODE_HOME}/files/${implementation}-release.json")"
     (
       unset CNODE_HOME GUILD_ENV_ENTRY_DIR
       CCLI="${custom_cli}"

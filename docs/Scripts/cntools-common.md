@@ -752,8 +752,9 @@ separately; testnet registration does not grant mainnet voting eligibility.
 The Dijkstra hard fork is protocol version 12. Networks before it, such as
 mainnet, preprod and preview today, behave exactly as described above.
 Dijkstra-only features turn on only when the protocol parameters CNTools reads
-for a transaction report protocol 12 or later. CNTools uses Cardano CLI 11.9.0.0,
-the pin for every network, and reads only that release's output formats.
+for a transaction report protocol 12 or later. CNTools runs only the Cardano CLI
+release its network's deployment installs: 11.9.0.0 on preview and Musashi, and
+11.8.0.0 on the other networks.
 
 **Transaction era.** A node in the Dijkstra era still accepts Conway-era
 transactions, and hardware wallets sign only those. So CNTools builds every
@@ -762,8 +763,8 @@ Signing, assembly, transaction IDs and submission take the era from the
 transaction file, so an offline signing system needs nothing extra.
 
 **Pool BLS key.** The Leios voting committee is drawn from pools that registered
-a BLS key with a proof of possession. On a Dijkstra-era network, **Pool →
-Register / Modify** builds a Dijkstra-era registration that carries the pool's
+a BLS key with a proof of possession. On a Dijkstra-era network with cardano-cli
+11.9, **Pool → Register / Modify** builds a Dijkstra-era registration that carries the pool's
 BLS key. When the pool folder has none, CNTools creates `bls.skey` and `bls.vkey`
 there (`POOL_BLS_SK_FILENAME`, `POOL_BLS_VK_FILENAME`). To add a BLS key to a
 registered pool, open **Pool → Modify** and choose **Done**: no other setting has
@@ -779,15 +780,16 @@ registration can't carry a BLS key. When a hardware wallet signs, the pool gets
 none, and the review says so. When the pool already has one on chain, CNTools
 refuses that registration, because it would remove the key.
 
-BLS keys made with cardano-cli 11.8 or earlier have a format that nodes refuse.
-Move `bls.skey` and `bls.vkey` out of the pool folder, and CNTools creates a new
-pair.
+BLS keys made with cardano-cli 11.8 or earlier have a format that newer nodes
+refuse. Move `bls.skey` and `bls.vkey` out of the pool folder, and CNTools creates
+a new pair. For the same reason CNTools registers no BLS keys where it runs
+cardano-cli 11.8, such as on the Dijkstra testnet: the pool gets none, and the
+review says so. When the pool already has one on chain, CNTools refuses the
+registration, because it would remove the key.
 
 **Pool data from the node.** cardano-cli 11.9 reads pools with a node query that
-came with cardano-node 12.0. Dingo v0.103.0 answers it on Musashi only, so on
-the other networks CNTools reads pools from Koios. The Dijkstra testnet has no
-Koios and still runs cardano-node 11.2.4, so CNTools can't show or change a pool
-there, or delegate to one.
+came with cardano-node 12.0. Dingo v0.103.0 answers it on Musashi only, so with
+Dingo on preview CNTools reads pools from Koios.
 
 **Minimum margin.** Protocol 12 adds `minPoolMargin`, 1.5 % on dijkstranet. The
 margin prompt names the minimum, the review marks a margin below it, and CNTools

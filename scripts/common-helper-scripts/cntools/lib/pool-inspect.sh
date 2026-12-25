@@ -29,15 +29,17 @@ cntools_pool_inspect_eligible() {
   [[ -n "${CNTOOLS_POOL_IDS[$1]}" && "${CNTOOLS_POOL_IDENTITIES[$1]}" != 'Identity needs attention' ]]
 }
 
-# cardano-cli 11.9 prints a pool as one flat object. The parameters that take
-# effect next epoch name the reward account and the BLS key differently; both
-# records are stored here in the same names: pledge, cost, margin, vrf, owners,
-# relays, metadata, deposit, accountId and blsKey (hexadecimal or null). jq
-# keeps a margin as it was printed (0.050); adding 0 makes it a plain number.
+# cardano-cli 11.9 prints a pool as one flat object, and pool_state brings 11.8's
+# answer into that layout. The parameters that take effect next epoch name the
+# reward account and the BLS key differently; both records are stored here in the
+# same names: pledge, cost, margin, vrf, owners, relays, metadata, deposit,
+# accountId and blsKey (hexadecimal or null; 11.8 prints it compressed, half as
+# long). jq keeps a margin as it was printed (0.050); adding 0 makes it a plain
+# number.
 cntools_pool_inspect_local_parse() {
   local index="$1" file="$2" data="" current="" future="" retirement=""
-  data="$(jq -ce --arg hex "${CNTOOLS_POOL_HEX_IDS[index]}" --arg bech "${CNTOOLS_POOL_IDS[index]}" '
-    select(type == "object") |
+  data="$(jq -ce --arg hex "${CNTOOLS_POOL_HEX_IDS[index]}" --arg bech "${CNTOOLS_POOL_IDS[index]}" "${CNTOOLS_POOL_STATE_JQ}"'
+    select(type == "object") | pool_state |
     if length == 0 then {} elif length == 1 then (.[$hex] // .[$bech] // error("pool identity mismatch"))
     else error("unexpected pools") end
   ' "${file}" 2>/dev/null)" || return 1
@@ -47,7 +49,7 @@ cntools_pool_inspect_local_parse() {
   jq -e '
     def uint: (type == "number" and . >= 0 and floor == .) or (type == "string" and test("^[0-9]+$"));
     def account: type == "object" and ((.keyHash // .scriptHash) | type == "string");
-    def bls: . == null or (type == "string" and test("^[0-9a-f]{384}$"));
+    def bls: . == null or (type == "string" and test("^([0-9a-f]{192}|[0-9a-f]{384})$"));
     def params: type == "object" and (.pledge | uint) and (.cost | uint) and
       (.margin | type == "number" and . >= 0 and . <= 1) and
       (.owners | type == "array") and (.relays | type == "array");

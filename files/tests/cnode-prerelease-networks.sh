@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2034,SC2154,SC2317,SC2329
-# The Dijkstra and Musashi testnets pin their own node builds on top of release.json.
+# Preview and the Dijkstra and Musashi testnets pin what they need on top of release.json.
 set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
@@ -38,7 +38,7 @@ render_release() { # $1 = network, sets RELEASE
 }
 
 # --- other networks keep release.json unchanged --------------------------------
-for network in mainnet preprod preview guild; do
+for network in mainnet preprod guild; do
   render_release "${network}"
   cmp -s "${BASE_RELEASE}" "${RELEASE}" || fail "${network} must use release.json as it is"
 done
@@ -46,11 +46,20 @@ assert_eq "$(jq -er '.companions | has("cardano-db-sync")' "${BASE_RELEASE}")" "
 
 # --- pinned versions ------------------------------------------------------------
 render_release dijkstra
-assert_eq "$(jq -er '.version' "${RELEASE}")" "11.2.4" "Dijkstra node: 12.0.0 can't read this network's genesis"
-[[ "$(jq -er '.artifacts["linux-x86_64"].url' "${RELEASE}")" == */cardano-node/releases/download/11.2.4/* ]] ||
-  fail "Dijkstra node comes from the 11.2.4 release"
-assert_eq "$(jq -er '.companions["cardano-cli"].version' "${RELEASE}")" "11.9.0.0" "Dijkstra cli"
+assert_eq "$(jq -c '{version, artifacts}' "${RELEASE}")" "$(jq -c '{version, artifacts}' "${BASE_RELEASE}")" \
+  "Dijkstra installs the shared cardano-node"
+assert_eq "$(jq -er '.companions["cardano-cli"].version' "${RELEASE}")" "11.8.0.0" "Dijkstra cli"
 assert_eq "$(jq -er '.companions | has("cardano-db-sync")' "${RELEASE}")" "false" "Dijkstra has no db-sync build"
+
+# Preview is ready to fork to the Dijkstra era, which takes cardano-node 12.
+render_release preview
+assert_eq "$(jq -er '.version' "${RELEASE}")" "12.0.0" "preview node"
+[[ "$(jq -er '.artifacts["linux-x86_64"].url' "${RELEASE}")" == */cardano-node/releases/download/12.0.0/* ]] ||
+  fail "the preview node comes from the 12.0.0 release"
+assert_eq "$(jq -er '.companions["cardano-cli"].version' "${RELEASE}")" "11.9.0.0" "preview cli"
+for kept in '.companions["cardano-db-sync"]' .tools; do
+  assert_eq "$(jq -c "${kept}" "${RELEASE}")" "$(jq -c "${kept}" "${BASE_RELEASE}")" "preview keeps ${kept} of release.json"
+done
 
 # Musashi follows the newest Leios release instead of pinning one.
 render_release musashi
@@ -83,21 +92,21 @@ assert_eq "$(jq -c '.tools' "${RELEASE}")" "$(jq -c '.tools' "${BASE_RELEASE}")"
   ! cnode_deploy_render_release_metadata "${TEST_ROOT}/missing-release.json" 2>/dev/null ||
     fail "a missing overlay should fail" )
 
-# --- one cardano-cli for every network, and CNTools accepts only that ------------
-eval "$(sed -n '/^cntools_transaction_cli_version_supported() {/,/^}/p' \
-  "${ROOT_DIR}/scripts/common-helper-scripts/cntools/lib/transaction.sh")"
-CNTOOLS_TRANSACTION_CARDANO_CLI_VERSION="$(jq -er '.companions["cardano-cli"].version' "${BASE_RELEASE}")"
-for network in dijkstra musashi; do
-  ! jq -e '.companions | has("cardano-cli")' \
-    "${ROOT_DIR}/files/node-implementations/cnode/networks/${network}.json" >/dev/null ||
-    fail "${network} pins its own cardano-cli"
-  render_release "${network}"
-  assert_eq "$(jq -c '.companions["cardano-cli"]' "${RELEASE}")" "$(jq -c '.companions["cardano-cli"]' "${BASE_RELEASE}")" \
-    "${network} installs the shared cardano-cli"
+# --- CNTools runs exactly the cardano-cli release its network installs ------------
+for name in cntools_transaction_cli_version_into cntools_transaction_cli_version_supported; do
+  eval "$(sed -n "/^${name}() {/,/^}/p" "${ROOT_DIR}/scripts/common-helper-scripts/cntools/lib/transaction.sh")"
 done
-cntools_transaction_cli_version_supported "${CNTOOLS_TRANSACTION_CARDANO_CLI_VERSION}" || fail "CNTools rejects the pinned cli"
-for cli in 11.3.1.0 11.5.0.0 11.2.3.0 ""; do
-  ! cntools_transaction_cli_version_supported "${cli}" || fail "CNTools accepts cardano-cli '${cli}'"
+for network in mainnet preprod preview guild dijkstra musashi; do
+  render_release "${network}"
+  pinned="$(jq -er '.companions["cardano-cli"].version' "${RELEASE}")"
+  CNTOOLS_NETWORK="${network}"
+  for cli in 11.7.0.0 11.8.0.0 11.9.0.0 11.10.0.0 ""; do
+    if [[ "${cli}" == "${pinned}" ]]; then
+      cntools_transaction_cli_version_supported "${cli}" || fail "CNTools rejects ${network}'s cardano-cli ${cli}"
+    else
+      ! cntools_transaction_cli_version_supported "${cli}" || fail "CNTools accepts cardano-cli '${cli}' on ${network}, which installs ${pinned}"
+    fi
+  done
 done
 
 # --- CNTools maps both networks everywhere it maps a network ---------------------
@@ -212,7 +221,7 @@ adapter_section="$(sed -n '/read -ra CONFIG_CONTENTS/,/if \[\[ -n "\${PROM_HOST}
 eval "read_adapter_config() { CCLI=true; PROM_HOST=''; PROM_PORT=''; ${adapter_section}
 }"
 
-for spec in dijkstra:nested musashi:flat preview:flat mainnet:migrated; do
+for spec in dijkstra:nested musashi:flat preview:flat preview:migrated mainnet:flat; do
   network="${spec%%:*}"
   files="${TEST_ROOT}/${network}-files"
   mkdir -p "${files}"
@@ -231,12 +240,12 @@ for spec in dijkstra:nested musashi:flat preview:flat mainnet:migrated; do
   assert_eq "${CONWAY_GENESIS_JSON}" "${files}/conway-genesis.json" "${network} Conway genesis"
   assert_eq "${PROM_PORT}" "12798" "${network} Prometheus port"
   assert_eq "${PROM_HOST}" "127.0.0.1" "${network} Prometheus host"
-  assert_eq "${DIJKSTRA_GENESIS_JSON}" "${files}/dijkstra-genesis.json" "${network} Dijkstra genesis"
+  if [[ "${network}" == "mainnet" ]]; then
+    assert_eq "${DIJKSTRA_GENESIS_JSON}" "null" "mainnet has no Dijkstra genesis"
+  else
+    assert_eq "${DIJKSTRA_GENESIS_JSON}" "${files}/dijkstra-genesis.json" "${network} Dijkstra genesis"
+  fi
 done
-# A config kept from an older release may name none.
-jq 'del(.Configuration.Protocol.DijkstraGenesisFile)' "${CONFIG}" > "${CONFIG}.next" && mv "${CONFIG}.next" "${CONFIG}"
-read_adapter_config || fail "a config without a Dijkstra genesis was not read"
-assert_eq "${DIJKSTRA_GENESIS_JSON}" "null" "a config without a Dijkstra genesis"
 
 # --- installing the binaries ----------------------------------------------------
 if ! tar --version 2>/dev/null | grep -q GNU; then
@@ -345,12 +354,12 @@ reports() { # $1 = binary, $2 = version
 }
 
 install_network dijkstra
-reports cardano-node 11.2.4
-reports cardano-cli 11.9.0.0
-[[ ! -e "${NODE_HOME}/bin/cardano-db-sync" ]] || fail "Dijkstra has no db-sync to install"
-reports cardano-submit-api 11.2.4
-reports bech32 11.2.4
 shared_node="$(jq -er '.version' "${BASE_RELEASE}")"
+reports cardano-node "${shared_node}"
+reports cardano-cli 11.8.0.0
+[[ ! -e "${NODE_HOME}/bin/cardano-db-sync" ]] || fail "Dijkstra has no db-sync to install"
+reports cardano-submit-api "${shared_node}"
+reports bech32 "${shared_node}"
 
 install_network musashi
 reports cardano-node 11.9.0.164
@@ -364,7 +373,13 @@ reports bech32 "${shared_node}"
 assert_eq "${LEIOS_DOWNLOADS}" "1" "the Leios archive is downloaded once, for the node; its own CLI is not installed"
 
 install_network preview
-reports cardano-node "$(jq -er '.version' "${BASE_RELEASE}")"
+reports cardano-node 12.0.0
+reports cardano-submit-api 12.0.0
+reports cardano-cli 11.9.0.0
+reports cardano-db-sync "$(jq -er '.companions["cardano-db-sync"].version' "${BASE_RELEASE}")"
+
+install_network mainnet
+reports cardano-node "${shared_node}"
 reports cardano-cli "$(jq -er '.companions["cardano-cli"].version' "${BASE_RELEASE}")"
 reports cardano-db-sync "$(jq -er '.companions["cardano-db-sync"].version' "${BASE_RELEASE}")"
 

@@ -274,12 +274,14 @@ dingo_deploy_preflight_snapshot() {
     dingo_deploy_fail "Dingo environment failed network validation during preflight"
     return 1
   }
-  release_path="$(dispatcher_source_path 'files/node-implementations/dingo/release.json')" ||
-    return 1
-  dingo_deploy_validate_release_metadata "${release_path}" || {
+  release_path="$(mktemp "${TMPDIR:-/tmp}/dingo-release.XXXXXX")" || return 1
+  if ! dispatcher_render_release_metadata dingo "${release_path}" ||
+     ! dingo_deploy_validate_release_metadata "${release_path}"; then
+    rm -f -- "${release_path}"
     dingo_deploy_fail "Dingo release metadata failed preflight validation"
     return 1
-  }
+  fi
+  rm -f -- "${release_path}"
 }
 
 dingo_deploy_prepare_layout() {
@@ -608,8 +610,7 @@ dingo_deploy_install_payloads() {
   local manifest_tmp
   manifest_tmp="$(mktemp "${NODE_HOME}/files/.dingo-release.json.tmp.XXXXXX")" ||
     return 1
-  if ! dingo_deploy_fetch \
-    "files/node-implementations/dingo/release.json" "${manifest_tmp}"; then
+  if ! dispatcher_render_release_metadata dingo "${manifest_tmp}"; then
     rm -f -- "${manifest_tmp}"
     return 1
   fi

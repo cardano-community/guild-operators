@@ -4,10 +4,11 @@
 # shellcheck disable=SC2034
 ck_cli_version() {
   ck_cli "$CK_WORK/cli-version" version || return
-  local actual='' pin=''
+  local actual='' pin='' overlay="$CK_REPO/files/node-implementations/cnode/networks/$CK_NETWORK.json"
   actual="$(sed -n '1p' "$CK_WORK/cli-version")"
   [[ "$actual" == *cardano-cli* ]] || { ck_note 'Unrecognized CLI version output'; return 1; }
-  pin="$(jq -r '.companions["cardano-cli"].version' "$CK_REPO/files/node-implementations/cnode/release.json")"
+  [[ ! -f "$overlay" ]] || pin="$(jq -r '.companions["cardano-cli"].version // empty' "$overlay")"
+  [[ -n "$pin" ]] || pin="$(jq -r '.companions["cardano-cli"].version' "$CK_REPO/files/node-implementations/cnode/release.json")"
   printf 'Executable: %s\nReported: %s\nDeployment CLI pin: %s\n' "$CK_CLI" "$actual" "$pin"
   [[ "$actual" == *" $pin"* ]] || ck_note 'Candidate differs from deployment pin. Compatibility passes do not authorize a production pin change.'
 }
@@ -186,7 +187,7 @@ ck_cli_transaction() {
   cp "$dir/view.json" "$CK_CASE_DIR/decoded.json"
 }
 # The certificate fields CNTools compares in a decoded transaction, in the
-# names cardano-cli 11.9 uses (renamed in cardano-cli#1488). CNTools reads only
+# names cardano-cli 11.8 and 11.9 use (renamed in cardano-cli#1488). CNTools reads only
 # these, so a candidate that names them differently must fail here.
 ck_cli_certificate_views() {
   local kind='' margin='' dir="$CK_WORK/views" input=''
@@ -215,7 +216,8 @@ ck_cli_dijkstra_pool() {
   local dir="$CK_WORK/dijkstra" input='' addr='' fee=0 next='' i=0 change=0 public='' actual='' fee_text=''
   local params="$CK_HOME/lib/data/protocol-dijkstra.json" extras=''
   input="$(printf '00%.0s' {1..32})#0"
-  ck_require_file "$CK_WORK/base.addr" && ck_require_file "$CK_WORK/cold.vkey" && ck_require_file "$CK_WORK/vrf.vkey" || return 78
+  ck_require_file "$CK_WORK/base.addr" && ck_require_file "$CK_WORK/cold.vkey" && ck_require_file "$CK_WORK/vrf.vkey" && ck_require_file "$CK_WORK/cli-version" || return 78
+  [[ "$(< "$CK_WORK/cli-version")" != 'cardano-cli 11.8.'* ]] || { ck_skip 'cardano-cli 11.8 writes BLS keys in an older format. CNTools registers none with it.'; return 77; }
   mkdir -p "$dir"; addr="$(< "$CK_WORK/base.addr")"
   CK_SECRET=Y ck_cli "$dir/out" dijkstra node key-gen-BLS --verification-key-file "$dir/bls.vkey" --signing-key-file "$dir/bls.skey" || return
   # The final key format, new in cardano-cli 11.9; CNTools reads only that.
@@ -283,7 +285,7 @@ ck_cli_minimum_ada() {
   ck_cli "$CK_WORK/minimum-plain" latest transaction calculate-min-required-utxo --protocol-params-file "$CK_HOME/lib/data/protocol.json" --tx-out "$addr+10000000" || return
   ck_cli "$CK_WORK/minimum-assets" latest transaction calculate-min-required-utxo --protocol-params-file "$CK_HOME/lib/data/protocol.json" --tx-out "$addr+10000000 + 1 $policy.74657374" || return
   plain="$(< "$CK_WORK/minimum-plain")"; assets="$(< "$CK_WORK/minimum-assets")"
-  # cardano-cli 11.9 prints "Coin <lovelace>", the only form CNTools reads.
+  # The only form CNTools reads.
   [[ "$plain" =~ ^Coin\ ([0-9]+)$ ]] || { ck_note 'Unexpected minimum-ADA output'; return 1; }; minimum="${BASH_REMATCH[1]}"
   [[ "$assets" =~ ^Coin\ ([0-9]+)$ ]] || { ck_note 'Unexpected token minimum-ADA output'; return 1; }
   (( BASH_REMATCH[1] > minimum && minimum > 0 )) || { ck_note 'Token minimum-ADA should exceed an equivalent ADA-only output'; return 1; }

@@ -8,11 +8,9 @@
 # bootstrap peers. The guild network is not handled here: it stays in PraosMode.
 #
 # The pre-release networks (dijkstra, musashi) also take their config and
-# genesis files from the book. Dijkstra's overlay pins its own cardano-node, as
-# the shared pin in release.json can be too new for a network that forked with an
-# older release: cardano-node 12.0.0 can't read its genesis. The pin only moves
-# when MinNodeVersion in the book's config asks for a newer release, and then to
-# exactly that one. Without a pin in the overlay, Dijkstra runs the shared node.
+# genesis files from the book. Dijkstra runs the shared cardano-node pin in
+# release.json, unless MinNodeVersion in the book's config asks for a newer
+# release: then its overlay pins that one, until the shared pin has caught up.
 # Musashi's overlay says "latest" instead, because its Leios builds roll weekly:
 # deployments install the newest release, and this tool leaves the node alone.
 # On mainnet, preprod and preview only the network data changes: the config and
@@ -22,10 +20,10 @@
 # tree is left for a person, or the pins workflow, to review. Running it twice
 # in a row changes nothing.
 #
-# cardano-cli is not pinned per network: every network uses the shared pin in
-# files/node-implementations/cnode/release.json, which this tool never changes.
+# This tool never changes a cardano-cli pin: neither the shared one in
+# files/node-implementations/cnode/release.json, nor the one in an overlay.
 # What stays manual, and is listed in the summary: pinning a db-sync build once
-# one is published, and whether the shared CLI still works with the new node.
+# one is published, and whether the CLI still works with the new node.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
@@ -117,8 +115,8 @@ elif [[ "${KIND}" == "prerelease" ]]; then
     die "the book's ${NETWORK} config has no MinNodeVersion, so it doesn't say which release to pin"
 
   # Musashi names a Leios build, such as 11.2.0.164-rc-2026w44. Dijkstra names a
-  # cardano-node release, such as 11.2.0, and keeps the node it has when that is
-  # the same release or a newer one.
+  # cardano-node release, such as 11.2.0, and the shared pin covers it when it is
+  # that release or a newer one.
   case "${NETWORK}" in
     musashi)
       [[ "${MIN_NODE_VERSION}" == *-* ]] ||
@@ -130,11 +128,10 @@ elif [[ "${KIND}" == "prerelease" ]]; then
       ;;
     dijkstra)
       SHARED_NODE="$(jq -er '.version' "${SHARED_RELEASE}")" || die "release.json pins no cardano-node"
-      VERSION="$(jq -r --arg shared "${SHARED_NODE}" '.version // $shared' "${OVERLAY}")"
-      if ! version_at_least "${MIN_NODE_VERSION}" "${VERSION}"; then
-        VERSION="${MIN_NODE_VERSION}"
-      elif [[ "$(jq -r 'has("version")' "${OVERLAY}")" != "true" ]]; then
+      VERSION="${MIN_NODE_VERSION}"
+      if version_at_least "${MIN_NODE_VERSION}" "${SHARED_NODE}"; then
         USES_SHARED_NODE="Y"
+        VERSION="${SHARED_NODE}"
       fi
       TAG="${VERSION}"
       ASSET_X86="cardano-node-${VERSION}-linux-amd64.tar.gz"
@@ -319,7 +316,8 @@ stage_if_changed "${STAGE}/topology.json" "topology.json"
 
 # ---- binaries -------------------------------------------------------------------
 PIN_CHANGED="N"
-SHARED_CLI="$(jq -r '.companions["cardano-cli"].version // "unknown"' "${SHARED_RELEASE}")"
+CLI_PIN="$(jq -r '.companions["cardano-cli"].version // "unknown"' "${SHARED_RELEASE}")"
+[[ ! -f "${OVERLAY}" ]] || CLI_PIN="$(jq -r --arg shared "${CLI_PIN}" '.companions["cardano-cli"].version // $shared' "${OVERLAY}")"
 if [[ "${KIND}" == "prerelease" && "${FOLLOWS_LATEST}" == "N" ]]; then
   # An overlay without a node of its own runs the shared one.
   OLD_VERSION="$(jq -r --arg shared "${SHARED_NODE:-unknown}" '.version // $shared' "${OVERLAY}")"
@@ -327,7 +325,9 @@ if [[ "${KIND}" == "prerelease" && "${FOLLOWS_LATEST}" == "N" ]]; then
   RELEASE_URL="https://github.com/${REPOSITORY}/releases/tag/${TAG}"
   cp "${OVERLAY}" "${STAGE}/overlay.json"
 
-  if [[ "${USES_SHARED_NODE}" == "N" && "${TAG}" != "${OLD_TAG}" ]]; then
+  if [[ "${USES_SHARED_NODE}" == "Y" ]]; then
+    jq 'del(.releaseTag, .version, .artifacts)' "${OVERLAY}" > "${STAGE}/overlay.json"
+  elif [[ "${TAG}" != "${OLD_TAG}" ]]; then
     fetch "${API_BASE}/repos/${REPOSITORY}/releases/tags/${TAG}" "${STAGE}/release.json" ||
       die "the network requires ${MIN_NODE_VERSION}, but ${REPOSITORY} has no release ${TAG}"
     asset_field() { # $1 = asset name, $2 = field
@@ -406,10 +406,8 @@ fi
     if [[ "${USES_SHARED_NODE}" == "Y" ]]; then
       printf 'The book requires `%s` or later, which the shared cardano-node pin covers, so %s has no node pin of its own.\n\n' \
         "${MIN_NODE_VERSION}" "${NETWORK}"
-    elif [[ "${PIN_CHANGED}" == "Y" ]]; then
-      printf 'The book now requires `%s`.\n\n' "${MIN_NODE_VERSION}"
     else
-      printf 'The book requires `%s` or later, which the pinned node covers.\n\n' "${MIN_NODE_VERSION}"
+      printf 'The book now requires `%s`.\n\n' "${MIN_NODE_VERSION}"
     fi
     printf '| | Now | Proposed |\n| --- | --- | --- |\n'
     printf '| Release | %s | [%s](%s) |\n' "${OLD_TAG}" "${TAG}" "${RELEASE_URL}"
@@ -439,12 +437,9 @@ fi
   fi
   if [[ "${KIND}" == "prerelease" ]]; then
     printf '### Needs a person\n\n'
-    printf -- '- cardano-cli stays at the shared pin %s, which every network uses. Check that CNTools still works with it against this node.\n' \
-      "${SHARED_CLI}"
+    printf -- '- cardano-cli stays at %s. Check that CNTools still works with it against this node.\n' \
+      "${CLI_PIN}"
     if [[ "${NETWORK}" == "dijkstra" ]]; then
-      [[ "${USES_SHARED_NODE}" == "Y" ]] ||
-        printf -- '- Dijkstra pins its own node, and the shared pin is cardano-node %s. Drop the pin from the overlay once that release runs on this network.\n' \
-          "${SHARED_NODE}"
       printf -- '- No db-sync build is pinned, as none that supports Dijkstra is published. Pin one in the overlay when there is.\n'
     else
       printf -- '- `bech32` and `cardano-submit-api` come from the pinned cardano-node archive, which this tool does not change.\n'

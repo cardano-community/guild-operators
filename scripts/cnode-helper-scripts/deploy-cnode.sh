@@ -140,7 +140,7 @@ cnode_deploy_fetch() {
 }
 
 cnode_deploy_preflight_snapshot() {
-  local release_path=""
+  local source_config="" rendered_release=""
   local -a shell_payloads json_payloads
 
   shell_payloads=(
@@ -169,7 +169,6 @@ cnode_deploy_preflight_snapshot() {
     "files/configs/cnode/${NETWORK}/alonzo-genesis.json"
     "files/configs/cnode/${NETWORK}/byron-genesis.json"
     "files/configs/cnode/${NETWORK}/conway-genesis.json"
-    "files/configs/cnode/${NETWORK}/dijkstra-genesis.json"
     "files/configs/cnode/${NETWORK}/shelley-genesis.json"
     "files/configs/cnode/${NETWORK}/topology.json"
     "files/configs/cnode/${NETWORK}/config.json"
@@ -179,11 +178,13 @@ cnode_deploy_preflight_snapshot() {
   if cnode_deploy_is_prerelease_network; then
     json_payloads+=("$(cnode_deploy_release_overlay_path)")
   fi
+  source_config="$(dispatcher_source_path "files/configs/cnode/${NETWORK}/config.json")" ||
+    err_exit "Could not resolve the ${NETWORK} config during preflight."
+  if cnode_deploy_config_names_dijkstra_genesis "${source_config}"; then
+    json_payloads+=("files/configs/cnode/${NETWORK}/dijkstra-genesis.json")
+  fi
   if cnode_deploy_is_genesis_network; then
-    local source_config=""
     json_payloads+=("files/configs/cnode/${NETWORK}/peer-snapshot.json")
-    source_config="$(dispatcher_source_path "files/configs/cnode/${NETWORK}/config.json")" ||
-      err_exit "Could not resolve the ${NETWORK} config during preflight."
     if cnode_deploy_config_uses_checkpoints "${source_config}"; then
       json_payloads+=("files/configs/cnode/${NETWORK}/checkpoints.json")
     fi
@@ -205,21 +206,14 @@ cnode_deploy_preflight_snapshot() {
     err_exit "CNTools launcher preflight helper is unavailable."
   dispatcher_preflight_cntools_launcher ||
     err_exit "CNTools launcher preflight failed."
-  release_path="$(dispatcher_source_path 'files/node-implementations/cnode/release.json')" ||
-    err_exit "Could not resolve cnode release metadata during preflight."
-  cnode_deploy_validate_release_metadata "${release_path}" ||
-    err_exit "Guild cnode release metadata failed preflight validation."
-  if cnode_deploy_is_prerelease_network; then
-    local rendered_release
-    rendered_release="$(mktemp "${TMPDIR:-/tmp}/cnode-release.XXXXXX")" ||
-      err_exit "Could not stage cnode release metadata during preflight."
-    if ! cnode_deploy_render_release_metadata "${rendered_release}" ||
-       ! cnode_deploy_validate_release_metadata "${rendered_release}"; then
-      rm -f -- "${rendered_release}"
-      err_exit "Guild cnode release metadata for ${NETWORK} failed preflight validation."
-    fi
+  rendered_release="$(mktemp "${TMPDIR:-/tmp}/cnode-release.XXXXXX")" ||
+    err_exit "Could not stage cnode release metadata during preflight."
+  if ! cnode_deploy_render_release_metadata "${rendered_release}" ||
+     ! cnode_deploy_validate_release_metadata "${rendered_release}"; then
     rm -f -- "${rendered_release}"
+    err_exit "Guild cnode release metadata for ${NETWORK} failed preflight validation."
   fi
+  rm -f -- "${rendered_release}"
 }
 
 cnode_deploy_init_context() {
@@ -1366,8 +1360,7 @@ cnode_deploy_download_resolved_artifact() {
     err_exit "Checksum verification failed for ${CNODE_RESOLVED_FILENAME}."
 }
 
-# Dijkstra and Musashi run node builds the other networks don't, and their
-# configuration adds a Dijkstra genesis.
+# Dijkstra and Musashi run node builds the other networks don't.
 cnode_deploy_is_prerelease_network() {
   [[ "${NETWORK:-}" =~ ^(dijkstra|musashi)$ ]]
 }
@@ -1380,6 +1373,12 @@ cnode_deploy_is_genesis_network() {
 
 cnode_deploy_config_uses_checkpoints() { # $1 = config file
   jq -e '[.. | objects | .CheckpointsFile? | strings] | length > 0' "$1" >/dev/null 2>&1
+}
+
+# A network whose config names a Dijkstra genesis is in that era or ready to fork
+# to it, and ships the file.
+cnode_deploy_config_names_dijkstra_genesis() { # $1 = config file
+  jq -e '[.. | objects | .DijkstraGenesisFile? | strings] | length > 0' "$1" >/dev/null 2>&1
 }
 
 # Name the network's Dijkstra genesis in an operator's config.json that has
@@ -1398,10 +1397,10 @@ cnode_deploy_add_dijkstra_genesis() {
   ' "$1" > "$3"
 }
 
-# Bring an operator's config.json up to this release: the Dijkstra genesis on
-# every network, and GenesisMode where the network runs it. Notes which of the
-# two changed something, for the reason shown to the operator. $1 = operator's
-# config, $2 = shipped config, $3 = output.
+# Bring an operator's config.json up to this release: the Dijkstra genesis where
+# the shipped config names one, and GenesisMode. Notes which of the two changed
+# something, for the reason shown to the operator. $1 = operator's config,
+# $2 = shipped config, $3 = output.
 cnode_deploy_migrate_config() {
   local current="$1" shipped="$2" output="$3" named="$3.named"
 
@@ -1411,10 +1410,6 @@ cnode_deploy_migrate_config() {
     return 1
   fi
   cnode_deploy_same_json "${current}" "${named}" || CNODE_DEPLOY_NEEDS_DIJKSTRA="Y"
-  if ! cnode_deploy_is_genesis_network; then
-    mv -f -- "${named}" "${output}"
-    return
-  fi
   if ! cnode_deploy_migrate_genesis_config "${named}" "${shipped}" "${output}"; then
     rm -f -- "${named}"
     return 1
@@ -1543,35 +1538,12 @@ cnode_deploy_release_overlay_path() {
   printf 'files/node-implementations/cnode/networks/%s.json' "${NETWORK}"
 }
 
-# Write the release metadata for this network: release.json, plus the entries a
-# pre-release network pins differently from its overlay. A null entry removes a
-# component the network has no build of. An overlay whose node is "latest"
-# replaces release.json's node archives with the release to follow.
-cnode_deploy_render_release_metadata() {
-  local destination="$1"
-  local overlay rendered
-
-  cnode_deploy_fetch \
-    "files/node-implementations/cnode/release.json" "${destination}" || return 1
-  cnode_deploy_is_prerelease_network || return 0
-  overlay="$(mktemp "${destination}.overlay.XXXXXX")" || return 1
-  rendered="$(mktemp "${destination}.rendered.XXXXXX")" || {
-    rm -f -- "${overlay}"
-    return 1
-  }
-  if cnode_deploy_fetch "$(cnode_deploy_release_overlay_path)" "${overlay}" &&
-     jq -s '
-       (.[0] * .[1]) |
-       .companions |= with_entries(select(.value != null)) |
-       if .version == "latest" then del(.artifacts) else . end
-     ' \
-       "${destination}" "${overlay}" > "${rendered}" &&
-     mv -f -- "${rendered}" "${destination}"; then
-    rm -f -- "${overlay}"
-    return 0
-  fi
-  rm -f -- "${overlay}" "${rendered}"
-  return 1
+# Write the release metadata for this network. Dijkstra and Musashi can't run
+# what release.json pins, so without their overlay nothing is written.
+cnode_deploy_render_release_metadata() { # $1 = destination
+  ! cnode_deploy_is_prerelease_network ||
+    dispatcher_source_path "$(cnode_deploy_release_overlay_path)" >/dev/null || return 1
+  dispatcher_render_release_metadata cnode "$1"
 }
 
 cnode_deploy_install_release_metadata() {
@@ -2145,10 +2117,9 @@ cnode_deploy_install_network_files() {
   if [[ ${CNODE_DEPLOY_FORCE_CONFIG} == 'Y' ]]; then
     [[ ${CNODE_DEPLOY_UPDATE_CONFIG} != 'Y' ]] ||
       log_info "-s f replaces config.json and topology.json, so -s u has nothing to update."
-  else
+  elif cnode_deploy_is_genesis_network; then
     cnode_deploy_update_kept_file config.json cnode_deploy_migrate_config
-    ! cnode_deploy_is_genesis_network ||
-      cnode_deploy_update_kept_file topology.json cnode_deploy_migrate_genesis_topology
+    cnode_deploy_update_kept_file topology.json cnode_deploy_migrate_genesis_topology
   fi
   if (( ${#CNODE_DEPLOY_PENDING_FILES[@]} > 0 )); then
     PROFILE_PENDING_CONFIG_FILES="${CNODE_DEPLOY_PENDING_FILES[*]}"
@@ -2227,12 +2198,14 @@ populate_cnode() {
     cnode_deploy_fetch_network_config "alonzo-genesis.json" "alonzo-genesis.json.tmp" || err_exit "${err_msg} alonzo-genesis.json"
     cnode_deploy_fetch_network_config "byron-genesis.json" "byron-genesis.json.tmp" || err_exit "${err_msg} byron-genesis.json"
     cnode_deploy_fetch_network_config "conway-genesis.json" "conway-genesis.json.tmp" || err_exit "${err_msg} conway-genesis.json"
-    cnode_deploy_fetch_network_config "dijkstra-genesis.json" "dijkstra-genesis.json.tmp" || err_exit "${err_msg} dijkstra-genesis.json"
     cnode_deploy_fetch_network_config "shelley-genesis.json" "shelley-genesis.json.tmp" || err_exit "${err_msg} shelley-genesis.json"
     cnode_deploy_fetch_network_config "topology.json" "topology.json.tmp" || err_exit "${err_msg} topology.json"
     cnode_deploy_fetch_network_config "config.json" "config.json.tmp" || err_exit "${err_msg} config.json"
     cnode_deploy_fetch_network_config "db-sync-config.json" "dbsync.json.tmp" || err_exit "${err_msg} db-sync-config.json"
     cnode_deploy_fetch_network_config "submitapi.json" "submitapi.json.tmp" || err_exit "${err_msg} submitapi.json"
+    if cnode_deploy_config_names_dijkstra_genesis "config.json.tmp"; then
+      cnode_deploy_fetch_network_config "dijkstra-genesis.json" "dijkstra-genesis.json.tmp" || err_exit "${err_msg} dijkstra-genesis.json"
+    fi
     if cnode_deploy_is_genesis_network; then
       cnode_deploy_fetch_network_config "peer-snapshot.json" "peer-snapshot.json.tmp" || err_exit "${err_msg} peer-snapshot.json"
     fi
