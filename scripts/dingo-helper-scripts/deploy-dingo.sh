@@ -4,7 +4,7 @@
 
 DINGO_DEPLOY_OPENSSL_ERROR=""
 DINGO_DEPLOY_OPENSSL_BIN=""
-# The genesis files of a network that dingo_deploy_uses_network_files names.
+# The genesis files of a network where dingo_deploy_uses_network_files is true.
 DINGO_DEPLOY_GENESIS_FILES=(
   byron-genesis.json shelley-genesis.json alonzo-genesis.json
   conway-genesis.json dijkstra-genesis.json
@@ -49,21 +49,25 @@ dingo_deploy_is_prerelease_network() {
   [[ "${NETWORK:-}" =~ ^(dijkstra|musashi)$ ]]
 }
 
-# The networks where Dingo runs on Guild's genesis files instead of on the copy
-# inside its binary: those with a Dijkstra genesis, which that copy lacks and the
-# node needs from the hard fork on. Preview forks on 2026-12-28, and Dijkstra and
-# Musashi are restarted with new files now and then. Add preprod and mainnet once
-# their genesis is final: a Dingo database only opens with the one it first saw.
+# True when Dingo runs on Guild's genesis files instead of on the copy inside its
+# binary: on the networks whose config names a Dijkstra genesis, which that copy
+# lacks and the node needs from the hard fork on. A Dingo database only opens with
+# the Dijkstra genesis it first saw, so a network gets one here once it is final.
 dingo_deploy_uses_network_files() {
-  [[ "${NETWORK:-}" =~ ^(preview|dijkstra|musashi)$ ]]
+  local config
+  config="$(dispatcher_source_path "files/configs/cnode/${NETWORK}/config.json")" || return 1
+  jq -e '[.. | objects | .DijkstraGenesisFile? | strings] | length > 0' "${config}" >/dev/null 2>&1
 }
 
-# What such a network needs besides its genesis files: the checkpoints, and the
-# keys Dingo's Mithril bootstrap verifies with. Dingo looks for both beside the
-# node configuration. Dijkstra and Musashi have neither.
+# What such a network needs besides its genesis files: the checkpoints its config
+# names, and the keys Dingo's Mithril bootstrap verifies with. Dingo looks for both
+# beside the node configuration. Dijkstra and Musashi have neither.
 dingo_deploy_network_extras() {
+  local config
+  config="$(dispatcher_source_path "files/configs/cnode/${NETWORK}/config.json")" || return 1
+  ! jq -e '[.. | objects | .CheckpointsFile? | strings] | length > 0' "${config}" >/dev/null 2>&1 ||
+    printf '%s\n' "files/configs/cnode/${NETWORK}/checkpoints.json"
   dingo_deploy_is_prerelease_network || printf '%s\n' \
-    "files/configs/cnode/${NETWORK}/checkpoints.json" \
     "files/configs/dingo/${NETWORK}/genesis.vkey" \
     "files/configs/dingo/${NETWORK}/ancillary.vkey"
 }
@@ -262,11 +266,11 @@ dingo_deploy_preflight_snapshot() {
   GUILD_DEPLOY_PREFLIGHT_BASH_BIN="${DINGO_DEPLOY_BASH_BIN:-bash}" \
     dispatcher_preflight_shell_payloads "${shell_payloads[@]}" || return 1
   dispatcher_preflight_json_payloads \
-    files/node-implementations/dingo/release.json || return 1
+    files/node-implementations/dingo/release.json \
+    "files/configs/cnode/${NETWORK}/config.json" || return 1
   if dingo_deploy_uses_network_files; then
     mapfile -t -O "${#source_payloads[@]}" source_payloads < <(dingo_deploy_network_extras)
     dispatcher_preflight_json_payloads \
-      "files/configs/cnode/${NETWORK}/config.json" \
       "${DINGO_DEPLOY_GENESIS_FILES[@]/#/files/configs/cnode/${NETWORK}/}" || return 1
   fi
   dispatcher_preflight_source_payloads "${source_payloads[@]}" || return 1

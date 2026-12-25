@@ -23,6 +23,8 @@ WARNINGS="${TEST_ROOT}/warnings"
 mkdir -p "${NODE_HOME}/files" "${NODE_HOME}/scripts/archive"
 # shellcheck source=../../scripts/dingo-helper-scripts/deploy-dingo.sh
 . "${REPO_ROOT}/scripts/dingo-helper-scripts/deploy-dingo.sh"
+SOURCE_ROOT="${REPO_ROOT}"
+dispatcher_source_path() { [[ -f "${SOURCE_ROOT}/$1" ]] && printf '%s\n' "${SOURCE_ROOT}/$1"; }
 dingo_deploy_info() { :; }
 dingo_deploy_warn() { printf '%s\n' "$1" >> "${WARNINGS}"; }
 LINE="cardanoConfig: \"${NODE_HOME}/files/cardano-config.json\""
@@ -80,15 +82,30 @@ for network in preprod mainnet; do
   unchanged "${network}, which runs on Dingo's built-in configuration,"
 done
 
-# Dingo gets Guild's files on every network that has a Dijkstra genesis.
+# The network's config decides: once it names a Dijkstra genesis, a kept dingo.yaml
+# on that network needs the line too.
+mkdir -p "${TEST_ROOT}/source/files/configs/cnode/preprod"
+jq '.DijkstraGenesisFile = "/opt/cardano/cnode/files/dijkstra-genesis.json"' \
+  "${REPO_ROOT}/files/configs/cnode/preprod/config.json" > "${TEST_ROOT}/source/files/configs/cnode/preprod/config.json"
+SOURCE_ROOT="${TEST_ROOT}/source"
+keep preprod 'network: "preprod"'
+update 'network: "preprod"' "${LINE}"
+SOURCE_ROOT="${REPO_ROOT}"
+
+# What the repository has for each network fits together: a dingo.yaml that names
+# the node configuration where that is installed, and the files beside it.
 for config in "${REPO_ROOT}"/files/configs/dingo/*/dingo.yaml; do
   NETWORK="$(basename -- "$(dirname -- "${config}")")"
-  jq -e '[.. | objects | has("DijkstraGenesisFile")] | any' \
-    "${REPO_ROOT}/files/configs/cnode/${NETWORK}/config.json" >/dev/null && expected=Y || expected=N
-  dingo_deploy_uses_network_files && uses=Y || uses=N
-  grep -q '^cardanoConfig:' "${config}" && named=Y || named=N
-  [[ "${uses}${named}" == "${expected}${expected}" ]] ||
-    fail "${NETWORK}: Dijkstra genesis in the network's config ${expected}, installed for Dingo ${uses}, named in dingo.yaml ${named}"
+  if ! dingo_deploy_uses_network_files; then
+    ! grep -q '^cardanoConfig:' "${config}" ||
+      fail "${NETWORK}: dingo.yaml names a node configuration that is not installed"
+    continue
+  fi
+  grep -Fxq 'cardanoConfig: "@NODE_HOME@/files/cardano-config.json"' "${config}" ||
+    fail "${NETWORK} has a Dijkstra genesis, but its dingo.yaml does not name the node configuration"
+  while IFS= read -r file; do
+    [[ -s "${REPO_ROOT}/${file}" ]] || fail "${NETWORK} has a Dijkstra genesis, but Dingo also needs ${file}"
+  done < <(printf '%s\n' "${DINGO_DEPLOY_GENESIS_FILES[@]/#/files/configs/cnode/${NETWORK}/}"; dingo_deploy_network_extras)
 done
 
 # Dingo stores the hash of each genesis file in its database: Blake2b-256 of the
