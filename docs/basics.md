@@ -362,6 +362,7 @@ root. The entry in `~/.bashrc` is only a convenience.
     │   ├── shelley-genesis.json  # Genesis file referenced in config.json
     │   ├── alonzo-genesis.json    # Alonzo Genesis file referenced in config.json
     │   ├── conway-genesis.json    # Conway Genesis file referenced in config.json
+    │   ├── dijkstra-genesis.json  # Dijkstra Genesis file referenced in config.json
     │   ├── config.json           # Config file used by cardano-node
     │   ├── peer-snapshot.json    # Largest pools' relays a syncing node starts from (GenesisMode networks)
     │   ├── checkpoints.json      # Known early blocks, mainnet and preview

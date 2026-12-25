@@ -55,7 +55,10 @@ cntools_pool_query() {
         --stake-pool-id "${bech}" "${network[@]}" --socket-path "${CNTOOLS_SOCKET}" --output-json || status=$?
       if ((status != 0)); then
         cntools_transaction_log_cli_failure 'Pool state query failed' "${status}" "${errors}" "${response}"
-        return 1
+        # Dingo answers this query on Musashi only.
+        [[ "${CNTOOLS_KOIOS_ENABLED:-N}" == Y ]] || return 1
+        cntools_transaction_log WARN "Local pool query unavailable pool=${bech}; asking Koios"
+        cntools_pool_query "${bech}" "${hex}" koios; return $?
       fi
       cntools_pool_parse_local "${response}" "${bech}" "${hex}" || return $? ;;
     koios)

@@ -237,6 +237,37 @@ cntools_pool_parameters_json >/dev/null && fail "a margin below the network mini
 CNTOOLS_POOL_REG_MIN_MARGIN=0
 cntools_pool_parameters_json >/dev/null || fail "the same margin below protocol 12"
 
+# ── a node without the pool query ────────────────────────────────────────────
+# Dingo answers cardano-cli 11.9's pool query on Musashi only. Koios is asked
+# instead when it is set up; without it the check fails.
+(
+  POOL_HEX="${CNTOOLS_POOL_REG_HEX}" POOL_BECH="${POOL_ID}"
+  jq -n --arg id "${POOL_BECH}" --arg hex "${POOL_HEX}" --arg stake "stake_test1uqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq0kxc5e" '[{
+    pool_id_bech32:$id,pool_id_hex:$hex,pool_status:"registered",retiring_epoch:null,pledge:"1",fixed_cost:"340000000",
+    margin:0.05,vrf_key_hash:("ab"*32),reward_addr:$stake,owners:[$stake],relays:[],meta_url:null,meta_hash:null,meta_json:null}]' > "${TEST_ROOT}/pool-info.json"
+  cntools_transaction_temp_file() { printf -v "$1" '%s' "${TEST_ROOT}/temporary-$1"; }
+  cntools_transaction_network_arguments_into() { :; }
+  cntools_transaction_run_cli() { return 1; }
+  cntools_transaction_log_cli_failure() { :; }
+  cntools_wallet_reward_credential_into() { printf -v "$1" '%s' "${POOL_HEX}"; }
+  cntools_wallet_query_http() { printf 'x' >> "${TEST_ROOT}/koios-asked"; cp "${TEST_ROOT}/pool-info.json" "$3"; }
+  CNTOOLS_NETWORK=preprod CNTOOLS_WALLET_REGISTER_BACKEND=local CNTOOLS_WALLET_REGISTER_OPERATION=pool-modify CNTOOLS_POOL_REG_INDEX=0
+  CNTOOLS_POOL_IDS=("${POOL_BECH}") CNTOOLS_POOL_HEX_IDS=("${POOL_HEX}") CNTOOLS_POOL_NAMES=(pool)
+  CNTOOLS_KOIOS_ENABLED=N CNTOOLS_KOIOS_API=''
+  cntools_pool_query "${POOL_BECH}" "${POOL_HEX}" local && fail "a pool check without a node answer and without Koios"
+  cntools_pool_registration_query_state_into state && fail "a registration check without a node answer and without Koios"
+  [[ ! -e "${TEST_ROOT}/koios-asked" ]] || fail "Koios was asked although it is off"
+  CNTOOLS_KOIOS_ENABLED=Y CNTOOLS_KOIOS_API=https://koios.example/api/v1
+  cntools_pool_query "${POOL_BECH}" "${POOL_HEX}" local || fail "Koios was not asked for the target pool"
+  assert_eq "${CNTOOLS_POOL_STATUS}" registered "the target pool from Koios"
+  for CNTOOLS_WALLET_REGISTER_OPERATION in pool-modify pool-retire; do
+    state=''
+    cntools_pool_registration_query_state_into state || fail "Koios was not asked for the registration (${CNTOOLS_WALLET_REGISTER_OPERATION})"
+    assert_eq "$(jq -c '.registered' <<< "${state}")" true "the registration from Koios (${CNTOOLS_WALLET_REGISTER_OPERATION})"
+  done
+  (( failures == 0 ))
+) || failures=$((failures + 1))
+
 if (( failures > 0 )); then
   printf '%s cntools dijkstra checks failed\n' "${failures}" >&2
   exit 1

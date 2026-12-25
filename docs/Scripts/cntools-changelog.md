@@ -11,7 +11,9 @@ and this adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - BLS key registration. On a network in the Dijkstra era, Pool → Register and Modify create the pool's BLS key when its folder has none and register it, so the pool can get a seat in the Leios voting committee. A registered pool only needs Pool → Modify and Done; no other setting has to change. Pool → Show lists the registered key.
 
 #### Changed
-- CNTools uses cardano-cli 11.9.0.0, which has the final BLS key format and a new layout for pool data. Local mode needs cardano-node 12.0 or later. BLS keys made with cardano-cli 11.8 or earlier are refused, as nodes do; CNTools says how to replace them.
+- CNTools uses cardano-cli 11.9.0.0, which has the final BLS key format and a new layout for pool data. Reading a pool from the node needs cardano-node 12.0. BLS keys made with cardano-cli 11.8 or earlier are refused, as nodes do; CNTools says how to replace them.
+- When the node can't answer a pool query, registering, modifying or retiring a pool and delegating to one read the pool from Koios, as Pool → Show already did. Dingo v0.103.0 answers the query of cardano-cli 11.9 on Musashi only.
+- On the Dijkstra testnet, which stays on cardano-node 11.2.4 and has no Koios, CNTools can't show or change a pool, or delegate to one.
 
 ## [14.2.7] - Unreleased
 #### Fixed

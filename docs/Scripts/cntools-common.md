@@ -784,8 +784,10 @@ Move `bls.skey` and `bls.vkey` out of the pool folder, and CNTools creates a new
 pair.
 
 **Pool data from the node.** cardano-cli 11.9 reads pools with a node query that
-cardano-node 11.2 and Dingo v0.101.0 don't have, so local mode needs
-cardano-node 12.0 or later.
+came with cardano-node 12.0. Dingo v0.103.0 answers it on Musashi only, so on
+the other networks CNTools reads pools from Koios. The Dijkstra testnet has no
+Koios and still runs cardano-node 11.2.4, so CNTools can't show or change a pool
+there, or delegate to one.
 
 **Minimum margin.** Protocol 12 adds `minPoolMargin`, 1.5 % on dijkstranet. The
 margin prompt names the minimum, the review marks a margin below it, and CNTools

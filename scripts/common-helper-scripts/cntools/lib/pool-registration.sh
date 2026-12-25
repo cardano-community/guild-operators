@@ -120,9 +120,12 @@ cntools_pool_registration_state_into() {
 
 cntools_pool_registration_query_state_into() {
   cntools_pool_inspect_reset
-  if [[ "${CNTOOLS_WALLET_REGISTER_BACKEND}" == local ]]; then
-    cntools_pool_inspect_local "${CNTOOLS_POOL_REG_INDEX}" || return 1
-  else
+  if [[ "${CNTOOLS_WALLET_REGISTER_BACKEND}" != local ]]; then
+    cntools_pool_inspect_koios "${CNTOOLS_POOL_REG_INDEX}" || return 1
+  elif ! cntools_pool_inspect_local "${CNTOOLS_POOL_REG_INDEX}"; then
+    # Dingo answers the pool query on Musashi only.
+    [[ "${CNTOOLS_KOIOS_ENABLED:-N}" == Y && "${CNTOOLS_KOIOS_API:-}" =~ ^https://[^[:space:]]+$ ]] || return 1
+    cntools_transaction_log WARN 'Local pool query unavailable; asking Koios'
     cntools_pool_inspect_koios "${CNTOOLS_POOL_REG_INDEX}" || return 1
   fi
   cntools_pool_registration_state_into "$1"
