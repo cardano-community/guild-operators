@@ -44,7 +44,7 @@ ENV \
 ENV CARDANO_NODE_SOCKET_PATH=${IMAGE_NODE_HOME}/sockets/node.socket
 
 RUN case "${IMAGE_NODE_IMPLEMENTATION}:${IMAGE_NODE_NETWORK}" in \
-      cnode:mainnet|cnode:guild|cnode:preprod|cnode:preview|dingo:preprod|dingo:preview|amaru:preprod|amaru:preview) ;; \
+      cnode:mainnet|cnode:preprod|cnode:preview|dingo:preprod|dingo:preview|amaru:preprod|amaru:preview) ;; \
       *) echo "Unsupported Docker deployment: ${IMAGE_NODE_IMPLEMENTATION}:${IMAGE_NODE_NETWORK}" >&2; exit 1 ;; \
     esac
 

@@ -109,7 +109,6 @@ cntools_wallet_query_local_socket_ready() {
 cntools_wallet_query_network_arguments() {
   case "${CNTOOLS_NETWORK:-}" in
     mainnet) CNTOOLS_WALLET_NETWORK_ARGS=(--mainnet) ;;
-    guild) CNTOOLS_WALLET_NETWORK_ARGS=(--testnet-magic 141) ;;
     preprod) CNTOOLS_WALLET_NETWORK_ARGS=(--testnet-magic 1) ;;
     preview) CNTOOLS_WALLET_NETWORK_ARGS=(--testnet-magic 2) ;;
     dijkstra) CNTOOLS_WALLET_NETWORK_ARGS=(--testnet-magic 6) ;;

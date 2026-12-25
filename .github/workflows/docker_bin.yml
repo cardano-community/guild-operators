@@ -30,7 +30,6 @@ on:
           - mainnet
           - preprod
           - preview
-          - guild
           - dijkstra
           - musashi
   push:
@@ -92,7 +91,7 @@ jobs:
         node_implementation="${{ (github.event_name == 'push' && 'cnode') || github.event.inputs.node_implementation }}"
         node_network="${{ (github.event_name == 'push' && 'mainnet') || github.event.inputs.node_network }}"
         case "${node_implementation}:${node_network}" in
-          cnode:mainnet|cnode:guild|cnode:preprod|cnode:preview|cnode:dijkstra|cnode:musashi|dingo:preprod|dingo:preview|amaru:preprod|amaru:preview) ;;
+          cnode:mainnet|cnode:preprod|cnode:preview|cnode:dijkstra|cnode:musashi|dingo:preprod|dingo:preview|amaru:preprod|amaru:preview) ;;
           *)
             echo "Unsupported Docker deployment: ${node_implementation}:${node_network}" >&2
             exit 1

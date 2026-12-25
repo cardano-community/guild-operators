@@ -325,7 +325,7 @@ set_defaults() {
     exit 1
   else
     case "${NETWORK_NAME,,}" in
-      mainnet|preprod|guild)
+      mainnet|preprod)
       RELEASE="release"
       ;;
       preview)

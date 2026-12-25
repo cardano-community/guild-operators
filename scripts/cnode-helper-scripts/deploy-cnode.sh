@@ -140,7 +140,7 @@ cnode_deploy_fetch() {
 }
 
 cnode_deploy_preflight_snapshot() {
-  local release_path=""
+  local release_path="" source_config=""
   local -a shell_payloads json_payloads
 
   shell_payloads=(
@@ -171,6 +171,7 @@ cnode_deploy_preflight_snapshot() {
     "files/configs/cnode/${NETWORK}/conway-genesis.json"
     "files/configs/cnode/${NETWORK}/shelley-genesis.json"
     "files/configs/cnode/${NETWORK}/topology.json"
+    "files/configs/cnode/${NETWORK}/peer-snapshot.json"
     "files/configs/cnode/${NETWORK}/config.json"
     "files/configs/cnode/${NETWORK}/db-sync-config.json"
     "files/configs/cnode/${NETWORK}/submitapi.json"
@@ -181,14 +182,10 @@ cnode_deploy_preflight_snapshot() {
       "files/configs/cnode/${NETWORK}/dijkstra-genesis.json"
     )
   fi
-  if cnode_deploy_is_genesis_network; then
-    local source_config=""
-    json_payloads+=("files/configs/cnode/${NETWORK}/peer-snapshot.json")
-    source_config="$(dispatcher_source_path "files/configs/cnode/${NETWORK}/config.json")" ||
-      err_exit "Could not resolve the ${NETWORK} config during preflight."
-    if cnode_deploy_config_uses_checkpoints "${source_config}"; then
-      json_payloads+=("files/configs/cnode/${NETWORK}/checkpoints.json")
-    fi
+  source_config="$(dispatcher_source_path "files/configs/cnode/${NETWORK}/config.json")" ||
+    err_exit "Could not resolve the ${NETWORK} config during preflight."
+  if cnode_deploy_config_uses_checkpoints "${source_config}"; then
+    json_payloads+=("files/configs/cnode/${NETWORK}/checkpoints.json")
   fi
 
   declare -F dispatcher_preflight_shell_payloads >/dev/null 2>&1 ||
@@ -1374,21 +1371,16 @@ cnode_deploy_is_prerelease_network() {
   [[ "${NETWORK:-}" =~ ^(dijkstra|musashi)$ ]]
 }
 
-# Every network but guild runs GenesisMode without bootstrap peers, so it ships
-# a peer snapshot, and checkpoints where the network publishes them.
-cnode_deploy_is_genesis_network() {
-  [[ "${NETWORK:-}" =~ ^(mainnet|preprod|preview|dijkstra|musashi)$ ]]
-}
-
+# Every network runs GenesisMode without bootstrap peers, so it ships a peer
+# snapshot, and checkpoints where the network publishes them.
 cnode_deploy_config_uses_checkpoints() { # $1 = config file
   jq -e '[.. | objects | .CheckpointsFile? | strings] | length > 0' "$1" >/dev/null 2>&1
 }
 
-# Bring an operator's config.json to what this release ships for a GenesisMode
-# network, keeping everything else they set: GenesisMode, the shipped
-# checkpoints and trust threshold, and the LedgerDB snapshot options in their
-# LedgerDB.Snapshots block. $1 = operator's config, $2 = shipped config,
-# $3 = output.
+# Bring an operator's config.json to what this release ships, keeping
+# everything else they set: GenesisMode, the shipped checkpoints and trust
+# threshold, and the LedgerDB snapshot options in their LedgerDB.Snapshots
+# block. $1 = operator's config, $2 = shipped config, $3 = output.
 cnode_deploy_migrate_genesis_config() {
   local current="$1" shipped="$2" output="$3"
 
@@ -2099,7 +2091,7 @@ cnode_deploy_install_network_files() {
   if [[ ${CNODE_DEPLOY_FORCE_CONFIG} == 'Y' ]]; then
     [[ ${CNODE_DEPLOY_UPDATE_CONFIG} != 'Y' ]] ||
       log_info "-s f replaces config.json and topology.json, so -s u has nothing to update."
-  elif cnode_deploy_is_genesis_network; then
+  else
     cnode_deploy_update_kept_file config.json cnode_deploy_migrate_genesis_config
     cnode_deploy_update_kept_file topology.json cnode_deploy_migrate_genesis_topology
   fi
@@ -2167,26 +2159,24 @@ populate_cnode() {
 
   local err_msg="Could not stage network configuration file:"
   # Stage node config, genesis and topology from the cnode namespace.
-  if [[ ${NETWORK} =~ ^(mainnet|preprod|preview|guild|dijkstra|musashi)$ ]]; then
+  if [[ ${NETWORK} =~ ^(mainnet|preprod|preview|dijkstra|musashi)$ ]]; then
     cnode_deploy_fetch_network_config "alonzo-genesis.json" "alonzo-genesis.json.tmp" || err_exit "${err_msg} alonzo-genesis.json"
     cnode_deploy_fetch_network_config "byron-genesis.json" "byron-genesis.json.tmp" || err_exit "${err_msg} byron-genesis.json"
     cnode_deploy_fetch_network_config "conway-genesis.json" "conway-genesis.json.tmp" || err_exit "${err_msg} conway-genesis.json"
     cnode_deploy_fetch_network_config "shelley-genesis.json" "shelley-genesis.json.tmp" || err_exit "${err_msg} shelley-genesis.json"
     cnode_deploy_fetch_network_config "topology.json" "topology.json.tmp" || err_exit "${err_msg} topology.json"
+    cnode_deploy_fetch_network_config "peer-snapshot.json" "peer-snapshot.json.tmp" || err_exit "${err_msg} peer-snapshot.json"
     cnode_deploy_fetch_network_config "config.json" "config.json.tmp" || err_exit "${err_msg} config.json"
     cnode_deploy_fetch_network_config "db-sync-config.json" "dbsync.json.tmp" || err_exit "${err_msg} db-sync-config.json"
     cnode_deploy_fetch_network_config "submitapi.json" "submitapi.json.tmp" || err_exit "${err_msg} submitapi.json"
     if cnode_deploy_is_prerelease_network; then
       cnode_deploy_fetch_network_config "dijkstra-genesis.json" "dijkstra-genesis.json.tmp" || err_exit "${err_msg} dijkstra-genesis.json"
     fi
-    if cnode_deploy_is_genesis_network; then
-      cnode_deploy_fetch_network_config "peer-snapshot.json" "peer-snapshot.json.tmp" || err_exit "${err_msg} peer-snapshot.json"
-    fi
     if cnode_deploy_config_uses_checkpoints config.json.tmp; then
       cnode_deploy_fetch_network_config "checkpoints.json" "checkpoints.json.tmp" || err_exit "${err_msg} checkpoints.json"
     fi
   else
-    err_exit "Unknown network specified! Kindly re-check the network name, valid options are: mainnet, guild, preprod, preview, dijkstra, or musashi."
+    err_exit "Unknown network specified! Kindly re-check the network name, valid options are: mainnet, preprod, preview, dijkstra, or musashi."
   fi
   log_ok "Network configuration staged" "${NETWORK}"
   sed -e "s@/opt/cardano/cnode@${NODE_HOME}@g" -i ./*.json.tmp

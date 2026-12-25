@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2034,SC2154,SC2317,SC2329
-# Kept configuration on a GenesisMode network. A plain refresh leaves the
+# Kept configuration of a cnode deployment. A plain refresh leaves the
 # operator's config and topology as they are and records what this release
 # would change; -s u moves them from PraosMode to GenesisMode in place,
 # keeping everything else they set and a backup; -s f replaces them. The peer
-# snapshot and checkpoints are installed every time, and guild stays as it is.
-# cnode.sh only warns. Amaru's environment file follows the same rule, tested
-# in amaru-config-update.sh.
+# snapshot and checkpoints are installed every time. cnode.sh only warns.
+# Amaru's environment file follows the same rule, tested in
+# amaru-config-update.sh.
 set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
@@ -226,15 +226,6 @@ refresh u
 [[ "$(jq -r '.ConsensusMode' "${FILES}/config.json")" == "PraosMode" ]] || fail "a config in another layout was changed"
 grep -qF "another layout" "${WARNINGS}" || fail "a config in another layout was not reported"
 
-# --- guild stays in PraosMode --------------------------------------------------------
-old_deployment guild
-cp "${FILES}/config.json" "${TEST_ROOT}/guild-config.json"
-cp "${FILES}/topology.json" "${TEST_ROOT}/guild-topology.json"
-refresh u
-cmp -s "${FILES}/config.json" "${TEST_ROOT}/guild-config.json" || fail "the guild config was changed"
-cmp -s "${FILES}/topology.json" "${TEST_ROOT}/guild-topology.json" || fail "the guild topology was changed"
-[[ ! -e "${FILES}/peer-snapshot.json" ]] || fail "guild got a peer snapshot"
-
 # --- only the missing file is installed --------------------------------------------
 old_deployment preview
 rm -f "${FILES}/conway-genesis.json"
@@ -296,8 +287,8 @@ cp "${TOPOLOGY}" "${TEST_ROOT}/bp-relay-layout.json"
 grep -qF "connects to public relays" <<< "$(check_genesis_topology)" || fail "cnode.sh did not warn about a block producer on ledger peers"
 cmp -s "${TOPOLOGY}" "${TEST_ROOT}/bp-relay-layout.json" || fail "cnode.sh changed a block producer that reads ledger peers"
 
-# PraosMode (guild) is left alone.
-cp "${ROOT_DIR}/files/configs/cnode/guild/config.json" "${CONFIG}"
+# PraosMode, as in a config.json that was not moved over, is left alone.
+jq '.ConsensusMode = "PraosMode"' "${ROOT_DIR}/files/configs/cnode/preprod/config.json" > "${CONFIG}"
 jq '.useLedgerAfterSlot = -1 | .localRoots[].trustable = false' "${TOPOLOGY}" > "${TOPOLOGY}.next" && mv "${TOPOLOGY}.next" "${TOPOLOGY}"
 cp "${TOPOLOGY}" "${TEST_ROOT}/praos-topology.json"
 [[ -z "$(check_genesis_topology)" ]] || fail "cnode.sh spoke about a PraosMode node"

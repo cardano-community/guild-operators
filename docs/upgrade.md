@@ -96,7 +96,7 @@ Update it in place, with backups:
 ```
 
 [Moving to Ouroboros Genesis](#genesis-mode) lists exactly what changes and how
-to check the switch. The guild network stays in PraosMode.
+to check the switch.
 
 #### 4. Restart the node
 
@@ -214,8 +214,7 @@ The public bootstrap peers that nodes in PraosMode sync from are being shut
 down. Mainnet, preprod, preview, Dijkstra and Musashi therefore run Ouroboros
 Genesis (`"ConsensusMode": "GenesisMode"`). A syncing node connects to many of
 the largest pools listed in the network's peer snapshot and compares their
-chains, instead of trusting a few bootstrap hosts. The Guild network stays in
-PraosMode.
+chains, instead of trusting a few bootstrap hosts.
 
 A refresh keeps an existing cnode deployment's `config.json` and
 `topology.json` as they are and warns that they still need this release's

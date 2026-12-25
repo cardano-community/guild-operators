@@ -267,7 +267,7 @@ upgrade.
 | `guild-deploy.sh -s b`, `-s l` | `github.com` (GHCup, libsodium, secp256k1, blst) |
 | `guild-deploy.sh -s p` on RHEL and its rebuilds | `dl.fedoraproject.org` (EPEL) |
 | Update checks (`UPDATE_CHECK=Y`, the default) | `raw.githubusercontent.com`, `api.github.com` |
-| Koios queries: `env`, CNTools, gLiveView, `cncli.sh`, `amaru-leaderlog.sh` | `api.koios.rest` (mainnet), `preprod.koios.rest`, `preview.koios.rest`, `guild.koios.rest`, or the host in `KOIOS_API` |
+| Koios queries: `env`, CNTools, gLiveView, `cncli.sh`, `amaru-leaderlog.sh` | `api.koios.rest` (mainnet), `preprod.koios.rest`, `preview.koios.rest`, or the host in `KOIOS_API` |
 | `cncli.sh ptsendtip`, `ptsendslots` | `api.pooltool.io` |
 | Mithril client: `mithril-client.sh`, `cnode.sh` with `MITHRIL_DOWNLOAD=Y` | `aggregator.<release>-<network>.api.mithril.network`; the snapshot storage the aggregator lists (`storage.googleapis.com` for mainnet in November 2026); `raw.githubusercontent.com` (verification keys, when `mithril.env` is created) |
 | Mithril signer | `aggregator.<release>-<network>.api.mithril.network`; `raw.githubusercontent.com` (era and protocol settings, verification keys, when `mithril-signer.sh -e` creates `mithril.env`) |

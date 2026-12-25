@@ -171,7 +171,7 @@ You should see logs flooding your screen (dont worry, that is expected) - and pe
 The deployed `${CNODE_HOME}/files/config.json` contains the network-specific
 genesis paths, tracing, logging, mempool, and Prometheus settings. Start with
 the template installed for the selected network; do not copy a mainnet config
-onto preprod, preview, or Guild. The current templates do not define a
+onto preprod or preview. The current templates do not define a
 `PeerSharing` config key.
 
 `${CNODE_HOME}/files/topology.json` defines P2P peer selection:
@@ -192,7 +192,7 @@ onto preprod, preview, or Guild. The current templates do not define a
   pools and their relays at a recent slot, which a syncing node uses until its
   own ledger reaches `useLedgerAfterSlot`.
 
-Every network except Guild runs Ouroboros Genesis (`"ConsensusMode":
+Every network runs Ouroboros Genesis (`"ConsensusMode":
 "GenesisMode"` in `config.json`). A syncing node does not trust one set of
 bootstrap peers: it connects to many of the largest pools from the peer
 snapshot and compares their chains. The public bootstrap peers are being shut
