@@ -169,6 +169,7 @@ cnode_deploy_preflight_snapshot() {
     "files/configs/cnode/${NETWORK}/alonzo-genesis.json"
     "files/configs/cnode/${NETWORK}/byron-genesis.json"
     "files/configs/cnode/${NETWORK}/conway-genesis.json"
+    "files/configs/cnode/${NETWORK}/dijkstra-genesis.json"
     "files/configs/cnode/${NETWORK}/shelley-genesis.json"
     "files/configs/cnode/${NETWORK}/topology.json"
     "files/configs/cnode/${NETWORK}/config.json"
@@ -176,10 +177,7 @@ cnode_deploy_preflight_snapshot() {
     "files/configs/cnode/${NETWORK}/submitapi.json"
   )
   if cnode_deploy_is_prerelease_network; then
-    json_payloads+=(
-      "$(cnode_deploy_release_overlay_path)"
-      "files/configs/cnode/${NETWORK}/dijkstra-genesis.json"
-    )
+    json_payloads+=("$(cnode_deploy_release_overlay_path)")
   fi
   if cnode_deploy_is_genesis_network; then
     local source_config=""
@@ -1384,6 +1382,51 @@ cnode_deploy_config_uses_checkpoints() { # $1 = config file
   jq -e '[.. | objects | .CheckpointsFile? | strings] | length > 0' "$1" >/dev/null 2>&1
 }
 
+# Name the network's Dijkstra genesis in an operator's config.json that has
+# none: cardano-node 12 does not start without one. A flat config has the key at
+# the top level. In the nested format it is under Protocol from format version 5
+# and under Testing before that. A config that names a genesis keeps its own.
+# $1 = operator's config, $2 = shipped config, $3 = output.
+cnode_deploy_add_dijkstra_genesis() {
+  jq --slurpfile shipped "$2" '
+    def genesis: [.. | objects | .DijkstraGenesisFile? | strings][0];
+    ($shipped[0] | genesis) as $file |
+    if $file == null or genesis != null then .
+    elif has("Configuration") | not then .DijkstraGenesisFile = $file
+    elif ((.Version | numbers) // 0) >= 5 then .Configuration.Protocol.DijkstraGenesisFile = $file
+    else .Configuration.Testing.DijkstraGenesisFile = $file end
+  ' "$1" > "$3"
+}
+
+# Bring an operator's config.json up to this release: the Dijkstra genesis on
+# every network, and GenesisMode where the network runs it. Notes which of the
+# two changed something, for the reason shown to the operator. $1 = operator's
+# config, $2 = shipped config, $3 = output.
+cnode_deploy_migrate_config() {
+  local current="$1" shipped="$2" output="$3" named="$3.named"
+
+  jq -e 'type == "object"' "${current}" >/dev/null 2>&1 || return 1
+  if ! cnode_deploy_add_dijkstra_genesis "${current}" "${shipped}" "${named}"; then
+    rm -f -- "${named}"
+    return 1
+  fi
+  cnode_deploy_same_json "${current}" "${named}" || CNODE_DEPLOY_NEEDS_DIJKSTRA="Y"
+  if ! cnode_deploy_is_genesis_network; then
+    mv -f -- "${named}" "${output}"
+    return
+  fi
+  if ! cnode_deploy_migrate_genesis_config "${named}" "${shipped}" "${output}"; then
+    rm -f -- "${named}"
+    return 1
+  fi
+  cnode_deploy_same_json "${named}" "${output}" || CNODE_DEPLOY_NEEDS_GENESIS_MODE="Y"
+  rm -f -- "${named}"
+}
+
+cnode_deploy_same_json() {
+  [[ "$(jq -cS . "$1" 2>/dev/null)" == "$(jq -cS . "$2" 2>/dev/null)" ]]
+}
+
 # Bring an operator's config.json to what this release ships for a GenesisMode
 # network, keeping everything else they set: GenesisMode, the shipped
 # checkpoints and trust threshold, and the LedgerDB snapshot options in their
@@ -1457,17 +1500,17 @@ cnode_deploy_apply_migration() {
 
   jq -e . "${migrated}" >/dev/null 2>&1 || {
     rm -f -- "${migrated}"
-    err_exit "Could not migrate ${file} to GenesisMode."
+    err_exit "Could not update ${file} for this release."
   }
-  if [[ "$(jq -cS . "${file}")" == "$(jq -cS . "${migrated}")" ]]; then
+  if cnode_deploy_same_json "${file}" "${migrated}"; then
     rm -f -- "${migrated}"
     return 0
   fi
   backup="${file}_bkp$(date +%s)"
-  cp -f -- "${file}" "${backup}" || err_exit "Could not back up ${file} before migrating it."
-  mv -f -- "${migrated}" "${file}" || err_exit "Could not install the migrated ${file}."
+  cp -f -- "${file}" "${backup}" || err_exit "Could not back up ${file} before updating it."
+  mv -f -- "${migrated}" "${file}" || err_exit "Could not install the updated ${file}."
   CNODE_DEPLOY_UPDATED_FILES+=("${file}")
-  log_info "${file} updated for GenesisMode; the previous copy is ${backup}."
+  log_info "${file} updated for this release; the previous copy is ${backup}."
 }
 
 # cnode_deploy_update_kept_file <file> <migrate function>: bring a kept file
@@ -1490,7 +1533,7 @@ cnode_deploy_update_kept_file() {
     return 0
   fi
   if jq -e . "${migrated}" >/dev/null 2>&1 &&
-     [[ "$(jq -cS . "${file}")" != "$(jq -cS . "${migrated}")" ]]; then
+     ! cnode_deploy_same_json "${file}" "${migrated}"; then
     CNODE_DEPLOY_PENDING_FILES+=("files/${file}")
   fi
   rm -f -- "${migrated}"
@@ -2089,8 +2132,11 @@ cnode_deploy_seed_initial_env_port() {
 # deployment's files folder.
 cnode_deploy_install_network_files() {
   local network_file
+  local -a reasons=()
   CNODE_DEPLOY_PENDING_FILES=()
   CNODE_DEPLOY_UPDATED_FILES=()
+  CNODE_DEPLOY_NEEDS_DIJKSTRA="N"
+  CNODE_DEPLOY_NEEDS_GENESIS_MODE="N"
   PROFILE_PENDING_CONFIG_FILES=''
   PROFILE_PENDING_CONFIG_REASON=''
   # The operator's config and topology change only when asked: -s u updates
@@ -2099,18 +2145,28 @@ cnode_deploy_install_network_files() {
   if [[ ${CNODE_DEPLOY_FORCE_CONFIG} == 'Y' ]]; then
     [[ ${CNODE_DEPLOY_UPDATE_CONFIG} != 'Y' ]] ||
       log_info "-s f replaces config.json and topology.json, so -s u has nothing to update."
-  elif cnode_deploy_is_genesis_network; then
-    cnode_deploy_update_kept_file config.json cnode_deploy_migrate_genesis_config
-    cnode_deploy_update_kept_file topology.json cnode_deploy_migrate_genesis_topology
+  else
+    cnode_deploy_update_kept_file config.json cnode_deploy_migrate_config
+    ! cnode_deploy_is_genesis_network ||
+      cnode_deploy_update_kept_file topology.json cnode_deploy_migrate_genesis_topology
   fi
   if (( ${#CNODE_DEPLOY_PENDING_FILES[@]} > 0 )); then
     PROFILE_PENDING_CONFIG_FILES="${CNODE_DEPLOY_PENDING_FILES[*]}"
-    PROFILE_PENDING_CONFIG_REASON="GenesisMode: the public bootstrap peers are being shut down"
+    [[ "${CNODE_DEPLOY_PENDING_FILES[*]}" != *topology.json* ]] || CNODE_DEPLOY_NEEDS_GENESIS_MODE="Y"
+    if [[ "${CNODE_DEPLOY_NEEDS_DIJKSTRA}" == "Y" ]]; then
+      reasons+=("cardano-node 12 does not start unless config.json names a Dijkstra genesis")
+      log_warn "config.json names no Dijkstra genesis, and cardano-node 12 does not start without one."
+    fi
+    if [[ "${CNODE_DEPLOY_NEEDS_GENESIS_MODE}" == "Y" ]]; then
+      reasons+=("GenesisMode: the public bootstrap peers are being shut down")
+      log_warn "The public bootstrap peers are being shut down, so a node left on them may not sync again after it falls behind. This release's GenesisMode does without them."
+    fi
+    PROFILE_PENDING_CONFIG_REASON="${reasons[0]}${reasons[1]:+. ${reasons[1]}}"
     network_file="${CNODE_DEPLOY_PENDING_FILES[*]#files/}"
     if (( ${#CNODE_DEPLOY_PENDING_FILES[@]} > 1 )); then
-      log_warn "${network_file// / and } still need this release's GenesisMode changes. The public bootstrap peers are being shut down, so a node left on them may not sync again after it falls behind. Refresh with -s u to update them in place, or with -s f to replace them; a backup is kept either way."
+      log_warn "${network_file// / and } still need these changes. Refresh with -s u to update them in place, or with -s f to replace them; a backup is kept either way."
     else
-      log_warn "${network_file} still needs this release's GenesisMode changes. The public bootstrap peers are being shut down, so a node left on them may not sync again after it falls behind. Refresh with -s u to update it in place, or with -s f to replace it; a backup is kept either way."
+      log_warn "${network_file} still needs this change. Refresh with -s u to update it in place, or with -s f to replace it; a backup is kept either way."
     fi
   elif [[ ${CNODE_DEPLOY_UPDATE_CONFIG} == 'Y' && ${CNODE_DEPLOY_FORCE_CONFIG} != 'Y' &&
           ${#CNODE_DEPLOY_UPDATED_FILES[@]} -eq 0 ]]; then
@@ -2171,14 +2227,12 @@ populate_cnode() {
     cnode_deploy_fetch_network_config "alonzo-genesis.json" "alonzo-genesis.json.tmp" || err_exit "${err_msg} alonzo-genesis.json"
     cnode_deploy_fetch_network_config "byron-genesis.json" "byron-genesis.json.tmp" || err_exit "${err_msg} byron-genesis.json"
     cnode_deploy_fetch_network_config "conway-genesis.json" "conway-genesis.json.tmp" || err_exit "${err_msg} conway-genesis.json"
+    cnode_deploy_fetch_network_config "dijkstra-genesis.json" "dijkstra-genesis.json.tmp" || err_exit "${err_msg} dijkstra-genesis.json"
     cnode_deploy_fetch_network_config "shelley-genesis.json" "shelley-genesis.json.tmp" || err_exit "${err_msg} shelley-genesis.json"
     cnode_deploy_fetch_network_config "topology.json" "topology.json.tmp" || err_exit "${err_msg} topology.json"
     cnode_deploy_fetch_network_config "config.json" "config.json.tmp" || err_exit "${err_msg} config.json"
     cnode_deploy_fetch_network_config "db-sync-config.json" "dbsync.json.tmp" || err_exit "${err_msg} db-sync-config.json"
     cnode_deploy_fetch_network_config "submitapi.json" "submitapi.json.tmp" || err_exit "${err_msg} submitapi.json"
-    if cnode_deploy_is_prerelease_network; then
-      cnode_deploy_fetch_network_config "dijkstra-genesis.json" "dijkstra-genesis.json.tmp" || err_exit "${err_msg} dijkstra-genesis.json"
-    fi
     if cnode_deploy_is_genesis_network; then
       cnode_deploy_fetch_network_config "peer-snapshot.json" "peer-snapshot.json.tmp" || err_exit "${err_msg} peer-snapshot.json"
     fi

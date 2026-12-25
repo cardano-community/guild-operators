@@ -46,8 +46,9 @@ assert_eq "$(jq -er '.companions | has("cardano-db-sync")' "${BASE_RELEASE}")" "
 
 # --- pinned versions ------------------------------------------------------------
 render_release dijkstra
-assert_eq "$(jq -c '{version, artifacts}' "${RELEASE}")" "$(jq -c '{version, artifacts}' "${BASE_RELEASE}")" \
-  "Dijkstra installs the shared cardano-node"
+assert_eq "$(jq -er '.version' "${RELEASE}")" "11.2.4" "Dijkstra node: 12.0.0 can't read this network's genesis"
+[[ "$(jq -er '.artifacts["linux-x86_64"].url' "${RELEASE}")" == */cardano-node/releases/download/11.2.4/* ]] ||
+  fail "Dijkstra node comes from the 11.2.4 release"
 assert_eq "$(jq -er '.companions["cardano-cli"].version' "${RELEASE}")" "11.9.0.0" "Dijkstra cli"
 assert_eq "$(jq -er '.companions | has("cardano-db-sync")' "${RELEASE}")" "false" "Dijkstra has no db-sync build"
 
@@ -211,24 +212,31 @@ adapter_section="$(sed -n '/read -ra CONFIG_CONTENTS/,/if \[\[ -n "\${PROM_HOST}
 eval "read_adapter_config() { CCLI=true; PROM_HOST=''; PROM_PORT=''; ${adapter_section}
 }"
 
-for spec in dijkstra:nested musashi:flat preview:flat; do
+for spec in dijkstra:nested musashi:flat preview:flat mainnet:migrated; do
   network="${spec%%:*}"
   files="${TEST_ROOT}/${network}-files"
   mkdir -p "${files}"
   cp "${ROOT_DIR}/files/configs/cnode/${network}/"*.json "${files}/"
   sed -i.bak "s#/opt/cardano/cnode/files#${files}#g" "${files}/config.json"
   CONFIG="${files}/config.json"
+  if [[ "${spec#*:}" == "migrated" ]]; then
+    # What cardano-node 12's "config migrate" makes of a flat config: format
+    # version 5, with every genesis file under Protocol.
+    jq '{Version: 5, Configuration: {
+        Protocol: with_entries(select(.key | endswith("GenesisFile"))),
+        HermodTracing: {TraceOptions}, Testing: {}}}' "${CONFIG}" > "${CONFIG}.next" && mv "${CONFIG}.next" "${CONFIG}"
+  fi
   read_adapter_config || fail "${network} config was not read"
   assert_eq "${GENESIS_JSON}" "${files}/shelley-genesis.json" "${network} Shelley genesis"
   assert_eq "${CONWAY_GENESIS_JSON}" "${files}/conway-genesis.json" "${network} Conway genesis"
   assert_eq "${PROM_PORT}" "12798" "${network} Prometheus port"
   assert_eq "${PROM_HOST}" "127.0.0.1" "${network} Prometheus host"
-  if [[ "${network}" == "preview" ]]; then
-    assert_eq "${DIJKSTRA_GENESIS_JSON}" "null" "preview has no Dijkstra genesis"
-  else
-    assert_eq "${DIJKSTRA_GENESIS_JSON}" "${files}/dijkstra-genesis.json" "${network} Dijkstra genesis"
-  fi
+  assert_eq "${DIJKSTRA_GENESIS_JSON}" "${files}/dijkstra-genesis.json" "${network} Dijkstra genesis"
 done
+# A config kept from an older release may name none.
+jq 'del(.Configuration.Protocol.DijkstraGenesisFile)' "${CONFIG}" > "${CONFIG}.next" && mv "${CONFIG}.next" "${CONFIG}"
+read_adapter_config || fail "a config without a Dijkstra genesis was not read"
+assert_eq "${DIJKSTRA_GENESIS_JSON}" "null" "a config without a Dijkstra genesis"
 
 # --- installing the binaries ----------------------------------------------------
 if ! tar --version 2>/dev/null | grep -q GNU; then
@@ -337,12 +345,12 @@ reports() { # $1 = binary, $2 = version
 }
 
 install_network dijkstra
-shared_node="$(jq -er '.version' "${BASE_RELEASE}")"
-reports cardano-node "${shared_node}"
+reports cardano-node 11.2.4
 reports cardano-cli 11.9.0.0
 [[ ! -e "${NODE_HOME}/bin/cardano-db-sync" ]] || fail "Dijkstra has no db-sync to install"
-reports cardano-submit-api "${shared_node}"
-reports bech32 "${shared_node}"
+reports cardano-submit-api 11.2.4
+reports bech32 11.2.4
+shared_node="$(jq -er '.version' "${BASE_RELEASE}")"
 
 install_network musashi
 reports cardano-node 11.9.0.164

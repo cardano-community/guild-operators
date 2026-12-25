@@ -9,15 +9,15 @@
   "companions": {
     "cardano-db-sync": null,
     "cardano-node-support": {
-      "version": "11.2.4",
+      "version": "12.0.0",
       "artifacts": {
         "linux-x86_64": {
-          "url": "https://github.com/IntersectMBO/cardano-node/releases/download/11.2.4/cardano-node-11.2.4-linux-amd64.tar.gz",
-          "sha256": "fb69ec27ecf7ccaa9b44cdc0d4b3cc1e1a97898947b649a451faa9cd48ed5540"
+          "url": "https://github.com/IntersectMBO/cardano-node/releases/download/12.0.0/cardano-node-12.0.0-linux-amd64.tar.gz",
+          "sha256": "09d1824f97604147b648f9d5f846e66c3b6bb063fd5d12c9dd3e26ef8ed28830"
         },
         "linux-aarch64": {
-          "url": "https://github.com/IntersectMBO/cardano-node/releases/download/11.2.4/cardano-node-11.2.4-linux-arm64.tar.gz",
-          "sha256": "f0bb8b864ec1e44f2b28effe051f17479672dfc50ad46e66d44cf0db6e51032b"
+          "url": "https://github.com/IntersectMBO/cardano-node/releases/download/12.0.0/cardano-node-12.0.0-linux-arm64.tar.gz",
+          "sha256": "bce1ec55a4acf8e562a29babea4d8251493bffa317a31fd0c052185a5cc0efaa"
         }
       }
     }

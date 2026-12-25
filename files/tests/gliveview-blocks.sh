@@ -234,11 +234,11 @@ curl() {
     *pool_list\?pool_id_hex=in.*) printf '[]\n' ;;
     *blocks\?block_height=in.*)
       printf '[{"block_height":14341256,"hash":"048eab9b3189","abs_slot":205958070,"tx_count":2,"block_size":2000,"pool":"%s","proto_major":11,"proto_minor":0},' "$(b32 "${SHARE}")"
-      printf '{"block_height":14341257,"hash":"7ed158763112","abs_slot":205958077,"tx_count":7,"block_size":4600,"pool":"%s","proto_major":11,"proto_minor":2}]\n' "$(b32 1111111111111111111111111111111111111111111111111111111b)" ;;
+      printf '{"block_height":14341257,"hash":"7ed158763112","abs_slot":205958077,"tx_count":7,"block_size":4600,"pool":"%s","proto_major":11,"proto_minor":786448}]\n' "$(b32 1111111111111111111111111111111111111111111111111111111b)" ;;
     *blocks\?limit=100*)
       printf '[{"pool":"%s","tx_count":0,"block_size":4,"proto_major":11,"proto_minor":2,"block_time":1797525060},' "$(b32 "${KLF}")"
       printf '{"pool":"%s","tx_count":7,"block_size":9000,"proto_major":11,"proto_minor":2,"block_time":1797525030},' "$(b32 "${TLK}")"
-      printf '{"pool":"%s","tx_count":3,"block_size":4512,"proto_major":11,"proto_minor":0,"block_time":1797524460},' "$(b32 "${SHARE}")"
+      printf '{"pool":"%s","tx_count":3,"block_size":4512,"proto_major":11,"proto_minor":786448,"block_time":1797524460},' "$(b32 "${SHARE}")"
       # A header with a version below zero, as one mainnet block has.
       printf '{"pool":"%s","tx_count":1,"block_size":800,"proto_major":11,"proto_minor":-16319,"block_time":1797524400}]\n' "$(b32 "${SHARE}")" ;;
     *epoch_params*) printf '[{"max_block_size":90112}]\n' ;;
@@ -286,7 +286,7 @@ assert_eq "${GLV_WANT_HEIGHTS}" "14341257,14341256,14341255" "then all of them, 
 BLK_JOB_FILE="${TEST_ROOT}/blocks"; BLK_JOB_PID=999999
 glv_blocks_job_run "${GLV_WANT_HEIGHTS}" "${GLV_WANT_HEX}" > "${BLK_JOB_FILE}"
 glv_blocks_job_poll
-assert_eq "${BLK_KOIOS[14341257]}" "7ed158763112|205958077|7|4600|11.2|$(b32 1111111111111111111111111111111111111111111111111111111b)" "a block as Koios describes it"
+assert_eq "${BLK_KOIOS[14341257]}" "7ed158763112|205958077|7|4600|11|$(b32 1111111111111111111111111111111111111111111111111111111b)" "a block as Koios describes it"
 assert_eq "${POOLS[1111111111111111111111111111111111111111111111111111111b]}" "$(b32 1111111111111111111111111111111111111111111111111111111b)|NEW|" \
   "a pool the pool list did not have is looked up"
 D_NOW=1797525200
@@ -301,7 +301,7 @@ glv_row_split "${D_ROWS[1]}"; glv_row_koios koios; glv_row_tx tx "${koios}"; glv
 assert_eq "${tx}|${label}|${group}" "2|SHARE|" "the winner's transactions and ticker"
 glv_row_split "${D_ROWS[0]}"
 glv_row_koios koios
-assert_eq "${R_NOTE}|${koios}" "|7ed158763112|205958077|7|4600|11.2|$(b32 1111111111111111111111111111111111111111111111111111111b)" \
+assert_eq "${R_NOTE}|${koios}" "|7ed158763112|205958077|7|4600|11|$(b32 1111111111111111111111111111111111111111111111111111111b)" \
   "a block the log gave without a hash would take Koios's"
 glv_row_split "B|00:00:00|14341257|205958077|-1||ffffffffffff|${KLF}|"
 glv_row_koios koios
@@ -376,13 +376,13 @@ grep -qF 'blocks?limit=100&select=' "${CURL_CALLS}" || fail "the newest 100 bloc
 if grep -qF 'blocks?order=' "${CURL_CALLS}"; then fail "an explicit order makes Koios sort every block"; fi
 glv_last100_sum
 assert_eq "${L100_SUM[0]}|${L100_SUM[1]}|${L100_SUM[2]}|${L100_SUM[3]}" "3|1|11|40" "pools, empty blocks, transactions, fill in tenths"
-assert_eq "${L100_SUM[4]}|${L100_SUM[5]}|${L100_SUM[6]}" "COINBASE 2|11.2 50 % · 11.0 25 %|11" "groups, protocol versions, a version below zero left out, and the minutes"
+assert_eq "${L100_SUM[4]}|${L100_SUM[5]}|${L100_SUM[6]}" "COINBASE 2|11.2 50 % · 11 25 %|11" "groups, protocol versions without a software tag, a version below zero left out, and the minutes"
 glv_panel_last100 P_D 47 6
 last="$(panel_text P_D)"
 assert_has "${last}" "Last 100 blocks" "the title"
 assert_has "${last}" "11 min · Koios" "the span"
 assert_has "${last}" "Groups  COINBASE 2" "the groups"
-assert_has "${last}" "Protocol  11.2 50 % · 11.0 25 %" "the versions"
+assert_has "${last}" "Protocol  11.2 50 % · 11 25 %" "the versions"
 glv_panel_last100 P_D 120 4
 line="$(panel_text P_D | grep -F Pools)"
 assert_has "${line}" "Average fill          4.0 %" "one line of figures across the page"

@@ -108,6 +108,31 @@ in_copy_list() {
   dispatcher_binary_layout_preflight || fail "STRICT_VERSION_CHECK=N did not skip the check"
 ) || exit 1
 
+# cardano-node 12 needs a Dijkstra genesis in config.json, which only -s u or -s f
+# puts in a kept one. Without either, nothing is installed.
+(
+  new_target no_dijkstra_genesis
+  shared_binaries "${OLD_NODE}" "${OLD_CLI}"
+  shipped="${ROOT_DIR}/files/configs/cnode/preview/config.json"
+  jq 'del(.DijkstraGenesisFile)' "${shipped}" > "${NODE_HOME}/files/config.json"
+  expect_stop "./guild-deploy.sh -s du -n preview -t node -p ${NODE_PARENT}"
+  expect_stop "does not start without a Dijkstra genesis"
+  S_ARGS="d"
+  expect_stop "names no Dijkstra genesis"
+  expect_stop "./guild-deploy.sh -s ud -n preview -t node -p ${NODE_PARENT}"
+  printf 'STRICT_VERSION_CHECK="N"\n' > "${NODE_HOME}/scripts/env"
+  expect_stop "names no Dijkstra genesis"
+  : > "${NODE_HOME}/scripts/env"
+  for S_ARGS in du df; do
+    dispatcher_binary_layout_preflight || fail "-s ${S_ARGS} should update the config"
+  done
+  S_ARGS="d"
+  jq '{Version: 4, Configuration: {Testing: {DijkstraGenesisFile: "dijkstra-genesis.json"}}}' "${shipped}" > "${NODE_HOME}/files/config.json"
+  dispatcher_binary_layout_preflight || fail "a nested config that names the genesis stopped"
+  cp "${shipped}" "${NODE_HOME}/files/config.json"
+  dispatcher_binary_layout_preflight || fail "a config that names the genesis stopped"
+) || exit 1
+
 # Other flags stay in the command the operator is told to run.
 (
   new_target keeps_flags

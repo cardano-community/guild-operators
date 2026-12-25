@@ -218,6 +218,7 @@ expected_config_names="$(
     config.json \
     conway-genesis.json \
     db-sync-config.json \
+    dijkstra-genesis.json \
     shelley-genesis.json \
     submitapi.json \
     topology.json |
@@ -229,9 +230,8 @@ expected_config_names="$(
 config_names_for() { # $1 = network
   case "$1" in
     guild) printf '%s\n' ${expected_config_names} ;;
-    preprod) printf '%s\n' ${expected_config_names} peer-snapshot.json ;;
+    preprod|dijkstra|musashi) printf '%s\n' ${expected_config_names} peer-snapshot.json ;;
     mainnet|preview) printf '%s\n' ${expected_config_names} peer-snapshot.json checkpoints.json ;;
-    dijkstra|musashi) printf '%s\n' ${expected_config_names} dijkstra-genesis.json peer-snapshot.json ;;
   esac | LC_ALL=C sort
 }
 
@@ -248,6 +248,9 @@ for network in guild mainnet preprod preview dijkstra musashi; do
 
   config="${canonical_dir}/config.json"
   topology="${canonical_dir}/topology.json"
+  # cardano-node 12 does not start without a Dijkstra genesis.
+  [[ "$(jq -r '[.. | objects | .DijkstraGenesisFile? | strings] | join(" ")' "${config}")" == \
+     "/opt/cardano/cnode/files/dijkstra-genesis.json" ]] || fail "${network} config names no Dijkstra genesis"
   mode="$(jq -r '(.Configuration.Consensus // .).ConsensusMode' "${config}")"
   if [[ "${network}" == "guild" ]]; then
     [[ "${mode}" == "PraosMode" ]] || fail "guild should stay in PraosMode"

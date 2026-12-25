@@ -2870,17 +2870,48 @@ dispatcher_layout_check_target() {
   fi
 }
 
+# True when this release's config.json names a Dijkstra genesis, which
+# cardano-node 12 does not start without, and the deployment's kept config.json
+# does not. -s u adds it, and -s f replaces the file.
+dispatcher_layout_config_lacks_genesis() {
+  local config="${NODE_HOME}/files/config.json" shipped=""
+  local names='[.. | objects | has("DijkstraGenesisFile")] | any'
+
+  [[ -f "${config}" && ! "${S_ARGS:-}" =~ [uf] ]] || return 1
+  shipped="$(dispatcher_source_path "files/configs/cnode/${NETWORK}/config.json" 2>/dev/null)" ||
+    return 1
+  jq -e "${names}" "${shipped}" >/dev/null 2>&1 &&
+    jq -e "${names} | not" "${config}" >/dev/null 2>&1
+}
+
 # Decide what a cnode deployment needs. Sets BINARY_LAYOUT_NOTES as well.
 dispatcher_layout_check_cnode() {
   local want_download="$1"
   local node_override="" cli_override=""
   local node_binary="" cli_binary="" node_version="" cli_version=""
   local minimums="" minimum_node="" minimum_cli=""
-  local strict="Y"
+  local strict="Y" needed_flags="d"
+  local -a needed=("Install the required versions as well:")
 
   node_override="$(dispatcher_layout_env_value CNODEBIN)"
   cli_override="$(dispatcher_layout_env_value CCLI)"
   [[ "$(dispatcher_layout_env_value STRICT_VERSION_CHECK)" != "N" ]] || strict="N"
+
+  minimums="$(dispatcher_layout_cnode_minimums || true)"
+  if dispatcher_layout_config_lacks_genesis; then
+    [[ "${want_download}" != "Y" ]] ||
+      dispatcher_layout_stop \
+        "cardano-node ${minimums%%$'\t'*} does not start with this deployment's config.json, because it names no Dijkstra genesis." \
+        "" \
+        "Update the configuration as well. u changes config.json and topology.json in place" \
+        "to what this release needs, and keeps a backup of each:" \
+        "  $(dispatcher_layout_command "u${S_ARGS:-}")"
+    needed_flags="du"
+    needed=(
+      "Install the required versions as well, and update config.json and topology.json: the new"
+      "node does not start without a Dijkstra genesis in config.json. A backup of each is kept:"
+    )
+  fi
 
   if [[ -n "${node_override}" ]]; then
     node_binary="${node_override}"
@@ -2904,12 +2935,11 @@ dispatcher_layout_check_cnode() {
         "This deployment has a chain database, but $(id -un) has no cardano-node." \
         "If it belongs to another OS user, run this as that user." \
         "Otherwise install the binaries:" \
-        "  $(dispatcher_layout_command "d${S_ARGS:-}")"
+        "  $(dispatcher_layout_command "${needed_flags}${S_ARGS:-}")"
     fi
     return 0
   fi
 
-  minimums="$(dispatcher_layout_cnode_minimums || true)"
   [[ -n "${minimums}" && "${strict}" = "Y" ]] || return 0
   IFS=$'\t' read -r minimum_node minimum_cli <<< "${minimums}"
   node_version="$(dispatcher_layout_tool_version "${node_binary}")"
@@ -2953,8 +2983,8 @@ dispatcher_layout_check_cnode() {
       "This deployment has cardano-node ${node_version:-unknown} and cardano-cli ${cli_version:-not found}." \
       "Refreshing only the scripts would stop the node from starting at its next restart." \
       "" \
-      "Install the required versions as well:" \
-      "  $(dispatcher_layout_command "d${S_ARGS:-}")" \
+      "${needed[@]}" \
+      "  $(dispatcher_layout_command "${needed_flags}${S_ARGS:-}")" \
       "" \
       "The running node is not touched. The new version takes effect when you restart it," \
       "and a major upgrade can replay the ledger for several hours, so test on a relay first."

@@ -116,6 +116,7 @@ RUN --mount=type=secret,id=github_token \
         "${IMAGE_NODE_HOME}/files/alonzo-genesis.json" \
         "${IMAGE_NODE_HOME}/files/byron-genesis.json" \
         "${IMAGE_NODE_HOME}/files/conway-genesis.json" \
+        "${IMAGE_NODE_HOME}/files/dijkstra-genesis.json" \
         "${IMAGE_NODE_HOME}/files/shelley-genesis.json" \
         "${IMAGE_NODE_HOME}/files/config.json" \
         "${IMAGE_NODE_HOME}/files/dbsync.json" \
