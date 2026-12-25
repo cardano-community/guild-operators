@@ -40,15 +40,15 @@
       }
     },
     "cardano-db-sync": {
-      "version": "13.7.2.1",
+      "version": "13.9.0.1",
       "artifacts": {
         "linux-x86_64": {
-          "url": "https://share.koios.rest/api/public/dl/xFdZDfM4/bin/cardano-db-sync-13.7.2.1-x86_64.tar.gz",
-          "sha256": "b53b96f9c8a773cd8d0a1d9b30f44b330d9dba3c64f0f14fa0a84301ef843da0"
+          "url": "https://share.koios.rest/api/public/dl/xFdZDfM4/bin/cardano-db-sync-13.9.0.1-x86_64.tar.gz",
+          "sha256": "64ccd11137add9e126e1bbe432813704eac258be69d991bf5e29bef3f34411e2"
         },
         "linux-aarch64": {
-          "url": "https://share.koios.rest/api/public/dl/xFdZDfM4/bin/cardano-db-sync-13.7.2.1-aarch64.tar.gz",
-          "sha256": "c3cbad802f85b7f3bbcdc070f8569759689af0cf2182f55790a14a2745486a8b"
+          "url": "https://share.koios.rest/api/public/dl/xFdZDfM4/bin/cardano-db-sync-13.9.0.1-aarch64.tar.gz",
+          "sha256": "45656a3de63f940423e03dad8ac0d903b326d45546b7c2a53c59f99985502937"
         }
       }
     }
