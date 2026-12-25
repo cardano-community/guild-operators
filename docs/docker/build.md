@@ -47,7 +47,7 @@ The accepted build combinations are:
 
 | Implementation | Networks |
 | --- | --- |
-| `cnode` (default) | `mainnet` (default), `preprod`, `preview`, `guild` |
+| `cnode` (default) | `mainnet` (default), `preprod`, `preview` |
 | `dingo` | `preprod`, `preview` |
 | `amaru` | `preprod`, `preview` |
 

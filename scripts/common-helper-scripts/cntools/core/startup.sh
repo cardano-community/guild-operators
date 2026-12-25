@@ -221,7 +221,6 @@ cntools_startup_resolve_koios_api() {
 cntools_startup_default_koios_api() {
   case "${1:-}" in
     mainnet) printf 'https://api.koios.rest/api/v1\n' ;;
-    guild) printf 'https://guild.koios.rest/api/v1\n' ;;
     preprod) printf 'https://preprod.koios.rest/api/v1\n' ;;
     preview) printf 'https://preview.koios.rest/api/v1\n' ;;
     *) return 1 ;;

@@ -1840,6 +1840,10 @@ printf '%s\n' \
   '  dispatcher_mark_in_progress' \
   '}' \
   > "${full_snapshot_remote}/scripts/dingo-helper-scripts/deploy-dingo.sh"
+printf '%s\n' \
+  '#!/usr/bin/env bash' \
+  'deploy_cnode_profile() { mkdir -p "${NODE_HOME}/files"; }' \
+  > "${full_snapshot_remote}/scripts/cnode-helper-scripts/deploy-cnode.sh"
 git -C "${full_snapshot_remote}" add LICENSE scripts
 git -C "${full_snapshot_remote}" commit -q -m "full dispatcher snapshot"
 full_snapshot_revision="$(git -C "${full_snapshot_remote}" rev-parse HEAD)"
@@ -1868,6 +1872,38 @@ if find "${TEST_DIR}" -maxdepth 1 -type d -name 'guild-operators-source.*' \
   -print -quit | grep -q .; then
   fail "end-to-end snapshot deployment left a temporary checkout"
 fi
+
+# Each implementation takes the networks it has configuration for, and no other.
+for network_config in "${REPO_ROOT}"/files/configs/{cnode,dingo,amaru}/*/; do
+  network="$(basename "${network_config}")"
+  implementation="$(basename "$(dirname "${network_config}")")"
+  dispatcher_network_supported "${implementation}" "${network}" ||
+    fail "${implementation} has configuration for ${network}, but refuses to deploy it"
+done
+for unknown_network in cnode:guild cnode:prepord cnode: dingo:guild amaru:dijkstra; do
+  if dispatcher_network_supported "${unknown_network%%:*}" "${unknown_network#*:}"; then
+    fail "${unknown_network%%:*} accepts the unknown network '${unknown_network#*:}'"
+  fi
+done
+
+# An unknown network, such as the retired guild network, is refused before
+# anything changes: no profile runs and there is no target folder.
+unknown_network_log="${TEST_DIR}/unknown-network.log"
+if (
+  unset NODE_IMPLEMENTATION NODE_PARENT NODE_NAME NETWORK BRANCH G_ACCOUNT
+  TMPDIR="${TEST_DIR}"
+  SUDO="N"
+  export TMPDIR SUDO
+  configure_local_git_remote "${full_snapshot_remote}"
+  bash "${REPO_ROOT}/scripts/cnode-helper-scripts/guild-deploy.sh" \
+    -g fixture-account -n guild -p "${TEST_DIR}" -t unknown-network -s pd -b master
+) > "${unknown_network_log}" 2>&1; then
+  fail "guild-deploy.sh accepted the retired guild network"
+fi
+grep -qF "Unknown network 'guild' for cnode." "${unknown_network_log}" ||
+  fail "guild-deploy.sh did not say that the network is unknown: $(< "${unknown_network_log}")"
+[[ ! -e "${TEST_DIR}/unknown_network" ]] ||
+  fail "guild-deploy.sh changed the target before it refused the unknown network"
 
 installed_target="$(cd "${full_snapshot_target}" && pwd)"
 installed_dispatcher="${installed_target}/scripts/guild-deploy.sh"

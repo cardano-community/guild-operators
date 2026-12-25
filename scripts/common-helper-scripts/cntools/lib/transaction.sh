@@ -7,7 +7,7 @@ CNTOOLS_TRANSACTION_SCHEMA_VERSION=1
 # Every network CNTools builds transactions for, with the magic a package
 # records (null for mainnet). The CLI network arguments, the package
 # validator and the package picker all read this table.
-CNTOOLS_TRANSACTION_NETWORKS='{"mainnet":null,"guild":141,"preprod":1,"preview":2,"dijkstra":6,"musashi":164}'
+CNTOOLS_TRANSACTION_NETWORKS='{"mainnet":null,"preprod":1,"preview":2,"dijkstra":6,"musashi":164}'
 # Why the last package check failed: the parts it rejected, comma-separated.
 CNTOOLS_TRANSACTION_PACKAGE_PROBLEMS=''
 CNTOOLS_TRANSACTION_MAX_BODY_BYTES=4194304

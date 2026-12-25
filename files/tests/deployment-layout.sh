@@ -218,24 +218,24 @@ expected_config_names="$(
     config.json \
     conway-genesis.json \
     db-sync-config.json \
+    peer-snapshot.json \
     shelley-genesis.json \
     submitapi.json \
     topology.json |
     LC_ALL=C sort
 )"
 
-# Every network but guild runs GenesisMode and ships a peer snapshot; mainnet and
-# preview also ship the checkpoints the book publishes for them.
+# Every network runs GenesisMode and ships a peer snapshot; mainnet and preview
+# also ship the checkpoints the book publishes for them.
 config_names_for() { # $1 = network
   case "$1" in
-    guild) printf '%s\n' ${expected_config_names} ;;
-    preprod) printf '%s\n' ${expected_config_names} peer-snapshot.json ;;
-    mainnet|preview) printf '%s\n' ${expected_config_names} peer-snapshot.json checkpoints.json ;;
-    dijkstra|musashi) printf '%s\n' ${expected_config_names} dijkstra-genesis.json peer-snapshot.json ;;
+    preprod) printf '%s\n' ${expected_config_names} ;;
+    mainnet|preview) printf '%s\n' ${expected_config_names} checkpoints.json ;;
+    dijkstra|musashi) printf '%s\n' ${expected_config_names} dijkstra-genesis.json ;;
   esac | LC_ALL=C sort
 }
 
-for network in guild mainnet preprod preview dijkstra musashi; do
+for network in mainnet preprod preview dijkstra musashi; do
   canonical_dir="${ROOT_DIR}/files/configs/cnode/${network}"
   [[ -d "${canonical_dir}" ]] ||
     fail "missing canonical cnode configuration for ${network}"
@@ -249,10 +249,6 @@ for network in guild mainnet preprod preview dijkstra musashi; do
   config="${canonical_dir}/config.json"
   topology="${canonical_dir}/topology.json"
   mode="$(jq -r '(.Configuration.Consensus // .).ConsensusMode' "${config}")"
-  if [[ "${network}" == "guild" ]]; then
-    [[ "${mode}" == "PraosMode" ]] || fail "guild should stay in PraosMode"
-    continue
-  fi
   [[ "${mode}" == "GenesisMode" ]] || fail "${network} is not in GenesisMode"
   jq -e 'has("bootstrapPeers") | not' "${topology}" >/dev/null || fail "${network} still has bootstrap peers"
   [[ "$(jq -r '.peerSnapshotFile' "${topology}")" == "peer-snapshot.json" ]] ||

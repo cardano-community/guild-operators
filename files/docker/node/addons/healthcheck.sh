@@ -288,9 +288,6 @@ check_node() {
     JQ=$(which jq)
     URL="${KOIOS_API}/tip"
 
-    # Adjust NETWORK variable if needed
-    if [[ "$NETWORK" == "guild-mainnet" ]]; then NETWORK=mainnet; fi
-
     FIRST=$($CCLI query tip --testnet-magic "${NWMAGIC}" | jq .block)
 
     # If Koios is disabled:

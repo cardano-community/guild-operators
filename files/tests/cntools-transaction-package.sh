@@ -133,7 +133,7 @@ problems array N 'not a JSON object'
 problems missing-file N 'file missing, unreadable, oversized or unsafe'
 
 # One network table gives the magic and the CLI arguments.
-for case in "mainnet|null|--mainnet" "guild|141|--testnet-magic 141" "preprod|1|--testnet-magic 1" \
+for case in "mainnet|null|--mainnet" "preprod|1|--testnet-magic 1" \
             "preview|2|--testnet-magic 2" "dijkstra|6|--testnet-magic 6" "musashi|164|--testnet-magic 164"; do
   IFS='|' read -r name magic arguments <<< "${case}"
   [[ "$(cntools_transaction_network_magic "${name}")" == "${magic}" ]] || fail "magic of ${name}"

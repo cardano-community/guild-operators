@@ -38,7 +38,7 @@ render_release() { # $1 = network, sets RELEASE
 }
 
 # --- other networks keep release.json unchanged --------------------------------
-for network in mainnet preprod preview guild; do
+for network in mainnet preprod preview; do
   render_release "${network}"
   cmp -s "${BASE_RELEASE}" "${RELEASE}" || fail "${network} must use release.json as it is"
 done
@@ -154,7 +154,7 @@ for spec in dijkstra:6:86400 musashi:164:21600; do
   assert_eq "${slot_time}" "$((start + 1000))" "${network} slot time"
   CNTOOLS_SHELLEY_GENESIS=""
 done
-for network in mainnet guild preprod preview; do
+for network in mainnet preprod preview; do
   CNTOOLS_NETWORK="${network}"
   arguments=()
   cntools_transaction_network_arguments_into arguments "${network}" || fail "${network} lost its transaction magic"

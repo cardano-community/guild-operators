@@ -150,24 +150,19 @@ SGVERSION=v1.5.0rc
     echo ""
     get_cron_job_executable "stake-distribution-update"
     set_cron_variables "stake-distribution-update"
-    # Special condition for guild network (NWMAGIC=141) where activity and entries are minimal, and epoch duration is 1 hour
-    ([[ ${NWMAGIC} -eq 141 ]] && install_cron_job "stake-distribution-update" "*/10 * * * *") ||
-      install_cron_job "stake-distribution-update" "15 */2 * * *"
+    install_cron_job "stake-distribution-update" "15 */2 * * *"
 
     get_cron_job_executable "pool-history-cache-update"
     set_cron_variables "pool-history-cache-update"
-    ([[ ${NWMAGIC} -eq 141 ]] && install_cron_job "pool-history-cache-update" "*/5 * * * *") ||
-      install_cron_job "pool-history-cache-update" "*/10 * * * *"
+    install_cron_job "pool-history-cache-update" "*/10 * * * *"
 
     get_cron_job_executable "epoch-info-cache-update"
     set_cron_variables "epoch-info-cache-update"
-    ([[ ${NWMAGIC} -eq 141 ]] && install_cron_job "epoch-info-cache-update" "*/5 * * * *") ||
-      install_cron_job "epoch-info-cache-update" "*/5 * * * *"
+    install_cron_job "epoch-info-cache-update" "*/5 * * * *"
 
     get_cron_job_executable "active-stake-cache-update"
     set_cron_variables "active-stake-cache-update"
-    ([[ ${NWMAGIC} -eq 141 ]] && install_cron_job "active-stake-cache-update" "*/5 * * * *") ||
-      install_cron_job "active-stake-cache-update" "*/15 * * * *"
+    install_cron_job "active-stake-cache-update" "*/15 * * * *"
 
     get_cron_job_executable "populate-next-epoch-nonce"
     set_cron_variables "populate-next-epoch-nonce"
@@ -186,11 +181,11 @@ SGVERSION=v1.5.0rc
     install_cron_job "pool-info-cache-update" "*/10 * * * *"
 
     # Preprod/Preview networks use same registry as testnet.
-    if [[ ${NWMAGIC} -eq 764824073 || ${NWMAGIC} -eq 1 || ${NWMAGIC} -eq 2 || ${NWMAGIC} -eq 141 ]]; then
+    if [[ ${NWMAGIC} -eq 764824073 || ${NWMAGIC} -eq 1 || ${NWMAGIC} -eq 2 ]]; then
       get_cron_job_executable "asset-registry-update"
       set_cron_variables "asset-registry-update"
       # Point the update script to testnet regisry repo structure (default: mainnet)
-      [[ ${NWMAGIC} -eq 1 || ${NWMAGIC} -eq 2 || ${NWMAGIC} -eq 141 ]] && set_cron_asset_registry_testnet_variables
+      [[ ${NWMAGIC} -eq 1 || ${NWMAGIC} -eq 2 ]] && set_cron_asset_registry_testnet_variables
       install_cron_job "asset-registry-update" "*/10 * * * *"
     fi
 
@@ -229,7 +224,6 @@ SGVERSION=v1.5.0rc
       1) KOIOS_SRV="preprod.koios.rest" ;;
       2) KOIOS_SRV="preview.koios.rest" ;;
       6) KOIOS_SRV="dijkstra.koios.rest" ;;
-      141) KOIOS_SRV="guild.koios.rest" ;;
       *) KOIOS_SRV="" ;;
     esac
     # The API definition is the same on every network.

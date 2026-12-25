@@ -869,11 +869,6 @@ common_select_network() {
       [[ -z ${SHELLEY_TRANS_EPOCH} ]] && SHELLEY_TRANS_EPOCH=208
       [[ -z ${KOIOS_API} ]] && KOIOS_API="https://api.koios.rest/api/v1"
       ;;
-    141)
-      [[ -z ${NETWORK_NAME} ]] && NETWORK_NAME="Guild"
-      [[ -z ${SHELLEY_TRANS_EPOCH} ]] && SHELLEY_TRANS_EPOCH=2
-      [[ -z ${KOIOS_API} ]] && KOIOS_API="https://guild.koios.rest/api/v1"
-      ;;
     1)
       [[ -z ${NETWORK_NAME} ]] && NETWORK_NAME="PreProd"
       [[ -z ${SHELLEY_TRANS_EPOCH} ]] && SHELLEY_TRANS_EPOCH=4

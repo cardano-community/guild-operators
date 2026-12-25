@@ -38,7 +38,6 @@ cntools_wallet_address_source_usable() {
 cntools_wallet_address_network_arguments() {
   case "${CNTOOLS_NETWORK:-}" in
     mainnet) CNTOOLS_WALLET_ADDRESS_NETWORK_ARGS=(--mainnet) ;;
-    guild) CNTOOLS_WALLET_ADDRESS_NETWORK_ARGS=(--testnet-magic 141) ;;
     preprod) CNTOOLS_WALLET_ADDRESS_NETWORK_ARGS=(--testnet-magic 1) ;;
     preview) CNTOOLS_WALLET_ADDRESS_NETWORK_ARGS=(--testnet-magic 2) ;;
     dijkstra) CNTOOLS_WALLET_ADDRESS_NETWORK_ARGS=(--testnet-magic 6) ;;
@@ -236,7 +235,7 @@ cntools_wallet_address_materialize() {
   cntools_wallet_directory_safe "${wallet_directory}" || return 1
   if ! cntools_wallet_address_network_arguments; then
     cntools_wallet_material_problem \
-      "addresses cannot be made for network ${CNTOOLS_NETWORK:-unset}: CNTools knows mainnet, guild, preprod, preview, dijkstra and musashi"
+      "addresses cannot be made for network ${CNTOOLS_NETWORK:-unset}: CNTools knows mainnet, preprod, preview, dijkstra and musashi"
     return 1
   fi
   if cntools_wallet_address_source_arguments \

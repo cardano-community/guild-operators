@@ -201,7 +201,6 @@ legacyLayoutNotice() {
     764824073) network=mainnet ;;
     1) network=preprod ;;
     2) network=preview ;;
-    141) network=guild ;;
   esac
   deploy_args="-C -s pd${network:+ -n ${network}} -t ${CNODE_NAME:-cnode} -p $(dirname "${CNODE_HOME:-/opt/cardano/cnode}")"
   printf '%b\n' "" \

@@ -454,7 +454,7 @@ reset_fixtures
 rm -f "${BOOK}/leios/peer-snapshot.json"
 expect_refusal musashi "could not read peer-snapshot.json"
 
-expect_usage="$(bash "${TOOL}" guild 2>&1 || true)"
-grep -qF "usage:" <<< "${expect_usage}" || fail "the guild network should show usage: it stays in PraosMode"
+expect_usage="$(bash "${TOOL}" unknown 2>&1 || true)"
+grep -qF "usage:" <<< "${expect_usage}" || fail "an unknown network should show usage"
 
 printf 'update-network-pins: PASS\n'

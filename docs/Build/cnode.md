@@ -12,7 +12,8 @@ bash <(curl -sSfL "${GUILD_DEPLOY}") -i cnode -n preview -s pd
 Later refreshes run the deployment's own copy, for example
 `/opt/cardano/cnode/scripts/guild-deploy.sh -s d`.
 
-It supports `mainnet`, `preprod`, `preview`, and the Guild development network.
+It supports `mainnet`, `preprod`, `preview`, and the
+[`dijkstra` and `musashi` testnets](#dijkstra-and-musashi-testnets).
 When `-t` is omitted, the deployment root and service name default to `cnode`.
 
 ## Profile contract
@@ -229,7 +230,6 @@ The canonical repository configuration is implementation-scoped:
 
 ```text
 files/configs/cnode/
-├── guild/
 ├── mainnet/
 ├── preprod/
 └── preview/
@@ -266,7 +266,7 @@ The default target remains `/opt/cardano/cnode`:
 │   ├── cnode-release.json
 │   ├── config.json
 │   ├── topology.json
-│   ├── peer-snapshot.json   # GenesisMode networks; replaced on every refresh
+│   ├── peer-snapshot.json   # replaced on every refresh
 │   ├── checkpoints.json     # mainnet and preview; replaced on every refresh
 │   ├── dbsync.json
 │   ├── submitapi.json
