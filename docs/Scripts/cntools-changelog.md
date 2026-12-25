@@ -8,7 +8,7 @@ and this adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [14.2.8] - Unreleased
 #### Removed
-- The guild network, which is no longer running. A transaction package made for it is refused.
+- The guild network, which is no longer maintained. A transaction package made for it is refused.
 
 ## [14.2.7] - Unreleased
 #### Fixed
