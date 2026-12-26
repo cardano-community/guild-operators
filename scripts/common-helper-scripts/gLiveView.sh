@@ -2623,6 +2623,7 @@ glv_params_job_run() {
      ["Economic","refScriptCostStride","Ref script cost stride"],
      ["Economic","refInputsCostPerDatumByte","Ref input cost per datum byte"],
      ["Economic","refInputsCostPerMultiAssetPolicy","Ref input cost per policy"],
+     ["Economic","refInputsCostPerMultiAssetByte","Ref input cost per asset byte"],
      ["Economic","minPoolMargin","Min pool margin"],
      ["Economic","maxPledgeLeverage","Max pledge leverage"],
      ["Governance","poolRetireMaxEpoch","Pool max retirement epoch"],
@@ -3756,7 +3757,7 @@ glv_blocks_job_run() {
     answer="$(glv_koios "blocks?block_height=in.($1)&select=block_height,hash,abs_slot,tx_count,block_size,pool,proto_major,proto_minor")" ||
       { printf 'fail\n'; return 0; }
     jq -r '.[] | ["blk", .block_height, .hash, .abs_slot, .tx_count, .block_size,
-      (if (.proto_major | type) == "number" and .proto_major >= 0 and (.proto_minor // 0) >= 0 then "\(.proto_major).\(.proto_minor // 0)" else "" end), (.pool // "")]
+      (if (.proto_major | type) == "number" and .proto_major >= 0 and (.proto_minor // 0) >= 0 then "\(.proto_major)" + (if (.proto_minor // 0) > 15 then "" else ".\(.proto_minor // 0)" end) else "" end), (.pool // "")]
       | map(if . == null then "" else tostring end) | join("|")' <<< "${answer}" 2>/dev/null
     while IFS= read -r id; do
       [[ -n "${id}" && -z "${POOLS_B32[${id}]:-}" ]] || continue
@@ -3812,7 +3813,7 @@ glv_last100_job_run() {
   answer="$(glv_koios "blocks?limit=100&select=block_height,pool,tx_count,block_size,proto_major,proto_minor,block_time")" ||
     { printf 'fail\n'; return 0; }
   jq -r '.[] | ["b", (.pool // ""), .tx_count, .block_size,
-    (if (.proto_major | type) == "number" and .proto_major >= 0 and (.proto_minor // 0) >= 0 then "\(.proto_major).\(.proto_minor // 0)" else "" end), .block_time]
+    (if (.proto_major | type) == "number" and .proto_major >= 0 and (.proto_minor // 0) >= 0 then "\(.proto_major)" + (if (.proto_minor // 0) > 15 then "" else ".\(.proto_minor // 0)" end) else "" end), .block_time]
     | map(if . == null then "" else tostring end) | join("|")' <<< "${answer}" 2>/dev/null || { printf 'fail\n'; return 0; }
   while IFS= read -r id; do
     [[ -n "${id}" && -z "${POOLS_B32[${id}]:-}" ]] || continue
@@ -9334,7 +9335,7 @@ glv_help_entries() {
         glv_help_add "Size" \
           "The block's size as the node fetched it, header included, from cardano-node's log; on other nodes the body size Koios gives."
         glv_help_add "Proto" \
-          "The protocol version the pool's node announced in the block header. Ahead of a hard fork it shows how many pools run a node that is ready for it."
+          "The protocol version the pool's node announced in the block header. Ahead of a hard fork it shows how many pools run a node that is ready for it. cardano-node 12 and other implementations put a tag of their own software after the major version, which is left out here."
         glv_help_add "Selecting a block" \
           "Tab puts the focus on this list. Up and down select a block, PgUp and PgDn move further, g goes to the newest and G to the oldest. The selected block is described below the list, from Koios."
       fi

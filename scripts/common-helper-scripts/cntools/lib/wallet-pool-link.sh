@@ -82,21 +82,22 @@ cntools_wallet_link_addresses_into() {
 cntools_wallet_link_parse_local() {
   local file="$1" rows='' hex='' state='' owners='' reward='' next_owners='' next_reward='' pool='' value='' bech=''
   shift
-  jq -e '
+  jq -e "${CNTOOLS_POOL_STATE_JQ}"'
     def hash: type == "string" and test("^[0-9a-f]{56}$");
-    def params: type == "object" and (.spsOwners | type == "array" and all(.[]; hash)) and
-      (.spsAccountId | type == "object" and ((.keyHash | hash) or (.scriptHash | hash)));
-    type == "object" and all(to_entries[]; (.key | test("^[0-9a-f]{56}$")) and (.value | type == "object" and
-      (.poolParams | params) and (.futurePoolParams == null or (.futurePoolParams | params)) and
+    def owners: type == "array" and all(.[]; hash);
+    def account: type == "object" and ((.keyHash | hash) or (.scriptHash | hash));
+    pool_state | type == "object" and all(to_entries[]; (.key | test("^[0-9a-f]{56}$")) and (.value | type == "object" and
+      (.owners | owners) and (.accountId | account) and has("futureStakePoolParams") and
+      (.futureStakePoolParams | . == null or ((.owners | owners) and (.accountAddress.credential | account))) and
       (.retiring == null or (.retiring | type == "number" and . >= 0 and floor == .))))
   ' "${file}" >/dev/null 2>&1 || return 1
-  rows="$(jq -r '
-    def account: if .spsAccountId.keyHash then "key:" + .spsAccountId.keyHash else "script:" + .spsAccountId.scriptHash end;
-    to_entries[] | [.key,
+  rows="$(jq -r "${CNTOOLS_POOL_STATE_JQ}"'
+    def account: if .keyHash then "key:" + .keyHash else "script:" + .scriptHash end;
+    pool_state | to_entries[] | [.key,
       (if .value.retiring == null then "registered" else "retiring:" + (.value.retiring | tostring) end),
-      (.value.poolParams.spsOwners | join(" ")), (.value.poolParams | account),
-      (if .value.futurePoolParams == null then "-" else (.value.futurePoolParams.spsOwners | join(" ")) end),
-      (if .value.futurePoolParams == null then "-" else (.value.futurePoolParams | account) end)] | join("\u001f")
+      (.value.owners | join(" ")), (.value.accountId | account),
+      (.value.futureStakePoolParams | if . == null then "-" else (.owners | join(" ")) end),
+      (.value.futureStakePoolParams | if . == null then "-" else (.accountAddress.credential | account) end)] | join("\u001f")
   ' "${file}")" || return 1
   for pool in "$@"; do
     CNTOOLS_WALLET_LINK_STATES["${pool}"]=not-registered; CNTOOLS_WALLET_LINK_SOURCES["${pool}"]='Local node'

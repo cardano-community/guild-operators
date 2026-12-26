@@ -1,6 +1,6 @@
 name: Network binaries
 
-# The binaries the pre-release networks install, on both supported architectures.
+# The binaries the networks with pins of their own install, on both supported architectures.
 
 on:
   workflow_dispatch:

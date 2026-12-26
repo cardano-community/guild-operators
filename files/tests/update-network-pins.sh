@@ -306,7 +306,7 @@ jq_edit "${BOOK}/leios/config.json" 'del(.MinNodeVersion)'
 bash "${TOOL}" musashi --summary "${summary}" || fail "musashi needed MinNodeVersion"
 
 # Pinned by hand: node and tag come from the release the book names. The
-# archive's own CLI is not used: every network runs the shared cardano-cli pin.
+# archive's own CLI is not used, and the overlay's cardano-cli pin stays.
 reset_fixtures
 pin_musashi
 book_requires leios "11.3.0.200-rc-2026w99"
@@ -314,8 +314,9 @@ fake_release "${LEIOS}" rc-2026w99 11.3.0.200 11.5.0.0 "${MUSASHI_X86}" "${MUSAS
 bash "${TOOL}" musashi --summary "${summary}" || fail "pinned musashi update failed"
 [[ "$(jq -r '.releaseTag' "${MUSASHI_OVERLAY}")" == "rc-2026w99" ]] || fail "tag not recorded"
 [[ "$(jq -r '.version' "${MUSASHI_OVERLAY}")" == "11.3.0.200" ]] || fail "node version not recorded"
-jq -e '.companions | has("cardano-cli") | not' "${MUSASHI_OVERLAY}" >/dev/null || fail "musashi pins the archive's cli"
-grep -qF "shared pin" "${summary}" || fail "summary hides the shared CLI check"
+cli_pin="$(jq -c '.companions["cardano-cli"]' "${ROOT_DIR}/files/node-implementations/cnode/networks/musashi.json")"
+[[ "$(jq -c '.companions["cardano-cli"]' "${MUSASHI_OVERLAY}")" == "${cli_pin}" ]] || fail "musashi's cli pin changed"
+grep -qF "cardano-cli stays at $(jq -r '.version' <<< "${cli_pin}")." "${summary}" || fail "the summary names another CLI, or none"
 [[ "$(jq -r '.artifacts["linux-x86_64"].sha256' "${MUSASHI_OVERLAY}")" =~ ^[0-9a-f]{64}$ ]] || fail "digest not recorded"
 [[ "$(jq -c '.companions["cardano-node-support"]' "${MUSASHI_OVERLAY}")" == \
    "$(jq -c '.companions["cardano-node-support"]' "${ROOT_DIR}/files/node-implementations/cnode/networks/musashi.json")" ]] ||
@@ -387,7 +388,7 @@ config="${REPO}/files/configs/cnode/dijkstra/config.json"
 [[ "$(jq -r '.Configuration.HermodTracing.TraceOptionNodeName' "${config}")" == "cnode" ]] || fail "nested node name was lost"
 [[ "$(jq -r '.Configuration.Protocol.ShelleyGenesisFile' "${config}")" == "/opt/cardano/cnode/files/shelley-genesis.json" ]] ||
   fail "nested paths are not absolute"
-grep -qF "shared pin" "${summary}" || fail "summary hides the shared CLI check"
+grep -qF "cardano-cli stays at " "${summary}" || fail "the summary hides the CLI check"
 grep -qF "db-sync" "${summary}" || fail "summary hides the manual db-sync step"
 before="$(checkout_hash)"
 bash "${TOOL}" dijkstra | grep -qF "cardano-node 99.10.0" || fail "second dijkstra run should be up to date"

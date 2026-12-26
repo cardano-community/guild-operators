@@ -6,6 +6,15 @@ All notable CNTools release changes are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [14.3.0] - Unreleased
+#### Added
+- BLS key registration, on the networks that install cardano-cli 11.9: preview from its Dijkstra hard fork on, and Musashi. Pool → Register and Modify create the pool's BLS key when its folder has none and register it, so the pool can get a seat in the Leios voting committee. A registered pool only needs Pool → Modify and Done; no other setting has to change. Pool → Show lists the registered key.
+
+#### Changed
+- CNTools runs the cardano-cli release its network's deployment installs: 11.9.0.0 on preview and Musashi, which has the final BLS key format and a new layout for pool data, and 11.8.0.0 on the other networks. It refuses the other release on each network.
+- BLS keys made with cardano-cli 11.8 or earlier are refused, as newer nodes do; CNTools says how to replace them.
+- When the node can't answer a pool query, registering, modifying or retiring a pool and delegating to one read the pool from Koios, as Pool → Show already did. Dingo v0.103.0 on preview needs this.
+
 ## [14.2.7] - Unreleased
 #### Fixed
 - On Dijkstra and Musashi, CNTools in local mode could not read DReps or governance proposals from the node, and the log said "An era mismatch occurred". Delegate, Cast vote and registering, updating or retiring a DRep were refused. Info & Status, List Proposals and Wallet → Remove used Koios instead, or showed nothing without it. CNTools asked in the Conway era, and a node answers these queries only in the era it is in. CNTools now asks in the era the node reports, so mainnet, preprod and preview change over by themselves at their hard fork.

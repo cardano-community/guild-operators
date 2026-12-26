@@ -76,6 +76,7 @@ files/tools/pin-node-release.sh amaru latest
 contract. It intentionally contains only the schema and implementation
 identity, the official Amaru GitHub repository and Linux asset selectors, and
 the independently pinned Cardano CLI and collector versions and artifacts.
+On preview, `networks/preview.json` next to it pins a newer Cardano CLI.
 Amaru uses `version: "latest"`; the node entry contains no release tag, URL, or
 checksum that needs updating for every upstream build.
 

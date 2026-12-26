@@ -374,13 +374,13 @@ dingo_configure_runtime_role() {
   [[ "${signer_requested}" != "Y" ]] || dingo_configure_mithril_signer "${pool_dir}"
 }
 
-# The pool's BLS key lets the node vote in the Leios committee, which runs on
-# Dijkstra and Musashi. cnode.sh passes the same file to cardano-node. Dingo
+# The pool's BLS key lets the node vote in the Leios committee, which every chain
+# in the Dijkstra era has. cnode.sh passes the same file to cardano-node. Dingo
 # waits with voting until the key is registered with the pool.
 dingo_configure_leios_vote_key() {
   local bls_file="${1}/${POOL_BLS_SK_FILENAME}"
 
-  [[ "${CARDANO_NETWORK:-}" =~ ^(dijkstra|musashi)$ && -f "${bls_file}" ]] || return 0
+  [[ -f "${bls_file}" ]] || return 0
   [[ -z "${DINGO_LEIOS_VOTE_SIGNING_KEY_FILE:-}" ]] || return 0
   if ! dingo_secret_file_is_private "${bls_file}"; then
     printf 'ERROR: BLS signing key must be owned by uid %s with no group/other permissions: %s\n' \

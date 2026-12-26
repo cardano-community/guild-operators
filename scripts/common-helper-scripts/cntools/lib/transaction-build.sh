@@ -219,7 +219,7 @@ cntools_transaction_calculate_min_fee_into() {
     return 1
   fi
   _cntools_result="$(< "${_cntools_output_file}")"
-  # cardano-cli 11.8 prints "<lovelace> Lovelace".
+  # cardano-cli prints "<lovelace> Lovelace".
   if [[ "${_cntools_result}" =~ ^([0-9]+)\ Lovelace$ ]]; then
     CNTOOLS_TRANSACTION_MIN_FEE="${BASH_REMATCH[1]}"
     _cntools_output_ref="${BASH_REMATCH[1]}"
@@ -276,7 +276,7 @@ cntools_transaction_calculate_min_utxo_into() {
     return 1
   fi
   _cntools_result="$(< "${_cntools_output_file}")"
-  # cardano-cli 11.8 prints "Coin <lovelace>".
+  # cardano-cli prints "Coin <lovelace>".
   if [[ "${_cntools_result}" =~ ^Coin\ ([0-9]+)$ ]]; then
     _cntools_output_ref="${BASH_REMATCH[1]}"
   else

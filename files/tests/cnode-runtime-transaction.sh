@@ -119,15 +119,18 @@ run_release_metadata_test() (
   local valid_manifest="${REPO_ROOT}/files/node-implementations/cnode/release.json"
   local invalid_manifest="${node_root}/invalid-release.json"
   local release_fixture="${valid_manifest}"
-  local requested_source=""
+  local requested_sources="${node_root}/requested-sources"
+  local NETWORK="mainnet"
 
   mkdir -p "${node_root}/files"
   jq '.implementation = "dingo"' "${valid_manifest}" > "${invalid_manifest}"
   NODE_HOME="${node_root}"
 
-  dispatcher_source_copy() {
-    requested_source="$1"
-    cp -- "${release_fixture}" "$2"
+  # The snapshot has release.json and no overlay for this network.
+  dispatcher_source_path() {
+    printf '%s\n' "$1" >> "${requested_sources}"
+    [[ "$1" == "files/node-implementations/cnode/release.json" ]] || return 1
+    printf '%s\n' "${release_fixture}"
   }
   curl() {
     fail "cnode release metadata attempted network access: $*"
@@ -135,9 +138,9 @@ run_release_metadata_test() (
 
   cnode_deploy_install_release_metadata
   assert_eq \
-    "${requested_source}" \
-    "files/node-implementations/cnode/release.json" \
-    "cnode release metadata snapshot path"
+    "$(tr '\n' ' ' < "${requested_sources}")" \
+    "files/node-implementations/cnode/release.json files/node-implementations/cnode/networks/${NETWORK}.json " \
+    "cnode release metadata snapshot paths"
   cmp -s "${valid_manifest}" "${node_root}/files/cnode-release.json" ||
     fail "cnode release metadata was not installed atomically"
   assert_eq "${CARDANO_NODE_VERSION}" \

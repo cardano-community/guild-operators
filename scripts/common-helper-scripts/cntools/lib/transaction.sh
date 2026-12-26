@@ -13,9 +13,6 @@ CNTOOLS_TRANSACTION_PACKAGE_PROBLEMS=''
 CNTOOLS_TRANSACTION_MAX_BODY_BYTES=4194304
 CNTOOLS_TRANSACTION_MAX_WITNESS_BYTES=524288
 CNTOOLS_TRANSACTION_MAX_PACKAGE_BYTES=16777216
-# The only cardano-cli release CNTools runs: the shared companion pin of every
-# node implementation and network. Its output formats are the ones CNTools reads.
-CNTOOLS_TRANSACTION_CARDANO_CLI_VERSION="11.8.0.0"
 CNTOOLS_TRANSACTION_TIMEOUT="${CNTOOLS_TRANSACTION_TIMEOUT:-60}"
 [[ "${CNTOOLS_TRANSACTION_TIMEOUT}" =~ ^[1-9][0-9]*$ ]] ||
   CNTOOLS_TRANSACTION_TIMEOUT=60
@@ -27,8 +24,8 @@ CNTOOLS_TRANSACTION_XXD="${CNTOOLS_TRANSACTION_XXD:-}"
 CNTOOLS_TRANSACTION_ED25519_SPKI_PREFIX="302a300506032b6570032100"
 CNTOOLS_TRANSACTION_VALIDATED_CLI_PATH=""
 CNTOOLS_TRANSACTION_VALIDATED_CLI_VERSION=""
-# The era of the transaction being built: "latest" (Conway in cardano-cli
-# 11.8) or "dijkstra". Nodes in the Dijkstra era accept Conway-era
+# The era of the transaction being built: "latest" (Conway in cardano-cli 11.8
+# and 11.9) or "dijkstra". Nodes in the Dijkstra era accept Conway-era
 # transactions, and hardware wallets sign only those, so every transaction is
 # Conway-era unless it needs a Dijkstra feature on a network at protocol 12 or
 # later (see cntools_transaction_era_dijkstra_available). Signing, assembly,
@@ -514,8 +511,21 @@ cntools_transaction_era_dijkstra_available() {
   (( major >= CNTOOLS_TRANSACTION_DIJKSTRA_PROTOCOL ))
 }
 
+# The cardano-cli release that every node implementation installs on this network,
+# and the only one CNTools runs there. 11.9 comes with a network's Dijkstra-era
+# node. The other networks run 11.8, and so does the Dijkstra testnet: its node
+# 11.2 does not answer 11.9's pool query.
+cntools_transaction_cli_version_into() {
+  case "${CNTOOLS_NETWORK:-}" in
+    preview|musashi) printf -v "$1" '%s' 11.9.0.0 ;;
+    *) printf -v "$1" '%s' 11.8.0.0 ;;
+  esac
+}
+
 cntools_transaction_cli_version_supported() {
-  [[ "${1:-}" == "${CNTOOLS_TRANSACTION_CARDANO_CLI_VERSION}" ]]
+  local required_cli_version=""
+  cntools_transaction_cli_version_into required_cli_version
+  [[ "${1:-}" == "${required_cli_version}" ]]
 }
 
 # Shelley slots on supported deployment networks are one second. A lifetime
@@ -537,6 +547,7 @@ cntools_transaction_require_cli() {
   local error_output=""
   local version_line=""
   local reported_version=""
+  local required_version=""
   local error_size=""
   local status=0
 
@@ -586,8 +597,9 @@ cntools_transaction_require_cli() {
   if ! cntools_transaction_cli_version_supported "${reported_version}"; then
     CNTOOLS_TRANSACTION_VALIDATED_CLI_PATH=""
     CNTOOLS_TRANSACTION_VALIDATED_CLI_VERSION=""
+    cntools_transaction_cli_version_into required_version
     cntools_transaction_set_error \
-      "CNTools transaction support requires Cardano CLI ${CNTOOLS_TRANSACTION_CARDANO_CLI_VERSION}; the selected executable reports ${reported_version:-an unsupported version}. Refresh the pinned deployment with guild-deploy.sh -s d before continuing."
+      "CNTools transaction support requires Cardano CLI ${required_version} on ${CNTOOLS_NETWORK:-this network}; the selected executable reports ${reported_version:-an unsupported version}. Refresh the pinned deployment with guild-deploy.sh -s d before continuing."
     return 1
   fi
   CNTOOLS_TRANSACTION_VALIDATED_CLI_PATH="${CNTOOLS_CLI}"
