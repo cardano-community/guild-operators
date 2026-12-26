@@ -418,8 +418,7 @@ run_alternate_profile_test() (
       '.otelcol.artifacts["linux-x86_64"].sha256 = "not-a-sha256"'
   fi
 
-  # guild is a cnode-only network.
-  NETWORK="guild"
+  NETWORK="unknown"
   if "${validate_function}" >/dev/null 2>&1; then
     fail "${implementation} accepted an unsupported network"
   fi

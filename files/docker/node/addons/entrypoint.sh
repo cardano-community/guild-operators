@@ -12,7 +12,7 @@ IMAGE_NODE_HOME="${IMAGE_NODE_HOME:-/opt/cardano/${IMAGE_NODE_IMPLEMENTATION}}"
 DEPLOYMENT_FILE="${IMAGE_NODE_HOME}/.deployment.json"
 
 case "${IMAGE_NODE_IMPLEMENTATION}:${IMAGE_NODE_NETWORK}" in
-  cnode:mainnet|cnode:guild|cnode:preprod|cnode:preview|dingo:preprod|dingo:preview|amaru:preprod|amaru:preview) ;;
+  cnode:mainnet|cnode:preprod|cnode:preview|dingo:preprod|dingo:preview|amaru:preprod|amaru:preview) ;;
   *)
     printf 'ERROR: unsupported image identity %s:%s\n' \
       "${IMAGE_NODE_IMPLEMENTATION}" "${IMAGE_NODE_NETWORK}" >&2

@@ -40,7 +40,7 @@ at another node's existing data directory.
 executable. It is the mature choice for an existing stake-pool deployment,
 mainnet, block production, or use of the broader Guild toolset such as CNTools,
 CNCLI, Mithril helpers, db-sync, and Ogmios. It supports
-`mainnet`, `preprod`, `preview`, the Guild development network, and the
+`mainnet`, `preprod`, `preview`, and the
 [`dijkstra` and `musashi` testnets](Build/cnode.md#dijkstra-and-musashi-testnets). Omitting
 `-i` selects `cnode`, preserving the familiar deployment path and behavior.
 
@@ -364,7 +364,7 @@ root. The entry in `~/.bashrc` is only a convenience.
     │   ├── conway-genesis.json    # Conway Genesis file referenced in config.json
     │   ├── dijkstra-genesis.json  # Dijkstra Genesis file, on preview, Dijkstra and Musashi
     │   ├── config.json           # Config file used by cardano-node
-    │   ├── peer-snapshot.json    # Largest pools' relays a syncing node starts from (GenesisMode networks)
+    │   ├── peer-snapshot.json    # Largest pools' relays a syncing node starts from
     │   ├── checkpoints.json      # Known early blocks, mainnet and preview
     │   └── topology.json         # Map of chain for cardano-node to boot from
     ├── db                        # DB Store for cardano-node

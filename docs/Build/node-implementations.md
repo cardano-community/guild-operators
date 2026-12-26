@@ -5,7 +5,7 @@ the same `guild-deploy.sh` entrypoint:
 
 | Implementation | Selector | Default folder | Networks | Deployment status |
 | --- | --- | --- | --- | --- |
-| cardano-node | `cnode` | `/opt/cardano/cnode` | mainnet, preprod, preview, guild, dijkstra, musashi | Default, supported deployment |
+| cardano-node | `cnode` | `/opt/cardano/cnode` | mainnet, preprod, preview, dijkstra, musashi | Default, supported deployment |
 | Dingo | `dingo` | `/opt/cardano/dingo` | mainnet, preprod, preview, dijkstra, musashi | Experimental relay deployment, plus block production on the testnets |
 | Amaru | `amaru` | `/opt/cardano/amaru` | mainnet, preprod, preview | Experimental rolling-release deployment, relay or block producer |
 

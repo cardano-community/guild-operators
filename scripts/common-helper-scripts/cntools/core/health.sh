@@ -27,7 +27,7 @@ cntools_health_reference_slot() {
   local byron_start=0
   local transition_epoch=0
   local byron_epoch_length=0
-  local byron_slot_ms=0
+  local byron_slot_seconds=20
   local shelley_slot_seconds=1
   local byron_slots=0
   local byron_end=0
@@ -39,25 +39,16 @@ cntools_health_reference_slot() {
       byron_start=1506203091
       transition_epoch=208
       byron_epoch_length=21600
-      byron_slot_ms=20000
-      ;;
-    guild)
-      byron_start=1639090522
-      transition_epoch=2
-      byron_epoch_length=360
-      byron_slot_ms=100
       ;;
     preprod)
       byron_start=1654041600
       transition_epoch=4
       byron_epoch_length=21600
-      byron_slot_ms=20000
       ;;
     preview)
       byron_start=1666656000
       transition_epoch=0
       byron_epoch_length=4320
-      byron_slot_ms=20000
       ;;
     dijkstra|musashi)
       # These networks start again at a respin, so their start is the
@@ -72,18 +63,14 @@ cntools_health_reference_slot() {
       fi
       transition_epoch=0
       byron_epoch_length=4320
-      byron_slot_ms=20000
       ;;
     *) return 1 ;;
   esac
 
   byron_slots=$((transition_epoch * byron_epoch_length))
-  byron_end=$((
-    byron_start +
-    ((transition_epoch * byron_epoch_length * byron_slot_ms) / 1000)
-  ))
+  byron_end=$((byron_start + byron_slots * byron_slot_seconds))
   if (( now < byron_end )); then
-    printf '%s\n' "$((((now - byron_start) * 1000) / byron_slot_ms))"
+    printf '%s\n' "$(((now - byron_start) / byron_slot_seconds))"
   else
     printf '%s\n' "$((
       byron_slots + ((now - byron_end) / shelley_slot_seconds)
@@ -125,7 +112,6 @@ cntools_epoch_start_slot_into() {
     mainnet) _epoch_transition=208; _epoch_byron=21600; _epoch_shelley=432000 ;;
     preprod) _epoch_transition=4; _epoch_byron=21600; _epoch_shelley=432000 ;;
     preview) _epoch_transition=0; _epoch_byron=4320; _epoch_shelley=86400 ;;
-    guild) _epoch_transition=2; _epoch_byron=360; _epoch_shelley=3600 ;;
     dijkstra) _epoch_transition=0; _epoch_byron=4320; _epoch_shelley=86400 ;;
     musashi) _epoch_transition=0; _epoch_byron=4320; _epoch_shelley=21600 ;;
     *) return 1 ;;

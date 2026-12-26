@@ -29,7 +29,7 @@ If applicable, add screenshots to help explain your problem.
 - Deployment type: [host or Docker]
 - Guild Operators branch/tag:
 - Node implementation: [cnode, Dingo, or Amaru]
-- Network: [mainnet, guild, preprod, or preview as applicable]
+- Network: [mainnet, preprod, or preview as applicable]
 - Product/script version:
 - Node version: [output of `cardano-node version`, `dingo version`, or
   `amaru --version`]
