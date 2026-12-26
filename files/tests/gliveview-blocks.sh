@@ -61,7 +61,8 @@ glv_load ui_colour_256 ui_colour ui_theme ui_put ui_gap ui_putw ui_kv ui_endl ui
   glv_chain_collect glv_chain_columns glv_pool_own glv_block_pool glv_pool_label glv_pool_group glv_fork_text \
   glv_pools_load glv_pools_add glv_pools_print glv_pools_lookup glv_pools_job_run glv_blocks_wanted \
   glv_blocks_job_run glv_blocks_job_poll glv_last100_job_run glv_last100_failed glv_last100_job_poll \
-  glv_last100_sum glv_detail_job_run glv_detail_job_poll glv_chain_selected glv_chain_select \
+  glv_last100_sum glv_detail_job_run glv_detail_job_start glv_detail_job_poll glv_detail_tick \
+  glv_chain_selected glv_chain_select \
   glv_row_koios glv_row_who glv_row_tx glv_row_start glv_row_event glv_panel_recent glv_panel_events \
   glv_panel_blocks glv_lovelace_ada glv_panel_block_detail glv_panel_last100
 # The block section's state, as the script declares it.
@@ -234,11 +235,11 @@ curl() {
     *pool_list\?pool_id_hex=in.*) printf '[]\n' ;;
     *blocks\?block_height=in.*)
       printf '[{"block_height":14341256,"hash":"048eab9b3189","abs_slot":205958070,"tx_count":2,"block_size":2000,"pool":"%s","proto_major":11,"proto_minor":0},' "$(b32 "${SHARE}")"
-      printf '{"block_height":14341257,"hash":"7ed158763112","abs_slot":205958077,"tx_count":7,"block_size":4600,"pool":"%s","proto_major":11,"proto_minor":2}]\n' "$(b32 1111111111111111111111111111111111111111111111111111111b)" ;;
+      printf '{"block_height":14341257,"hash":"7ed158763112","abs_slot":205958077,"tx_count":7,"block_size":4600,"pool":"%s","proto_major":11,"proto_minor":786448}]\n' "$(b32 1111111111111111111111111111111111111111111111111111111b)" ;;
     *blocks\?limit=100*)
       printf '[{"pool":"%s","tx_count":0,"block_size":4,"proto_major":11,"proto_minor":2,"block_time":1797525060},' "$(b32 "${KLF}")"
       printf '{"pool":"%s","tx_count":7,"block_size":9000,"proto_major":11,"proto_minor":2,"block_time":1797525030},' "$(b32 "${TLK}")"
-      printf '{"pool":"%s","tx_count":3,"block_size":4512,"proto_major":11,"proto_minor":0,"block_time":1797524460},' "$(b32 "${SHARE}")"
+      printf '{"pool":"%s","tx_count":3,"block_size":4512,"proto_major":11,"proto_minor":786448,"block_time":1797524460},' "$(b32 "${SHARE}")"
       # A header with a version below zero, as one mainnet block has.
       printf '{"pool":"%s","tx_count":1,"block_size":800,"proto_major":11,"proto_minor":-16319,"block_time":1797524400}]\n' "$(b32 "${SHARE}")" ;;
     *epoch_params*) printf '[{"max_block_size":90112}]\n' ;;
@@ -286,7 +287,7 @@ assert_eq "${GLV_WANT_HEIGHTS}" "14341257,14341256,14341255" "then all of them, 
 BLK_JOB_FILE="${TEST_ROOT}/blocks"; BLK_JOB_PID=999999
 glv_blocks_job_run "${GLV_WANT_HEIGHTS}" "${GLV_WANT_HEX}" > "${BLK_JOB_FILE}"
 glv_blocks_job_poll
-assert_eq "${BLK_KOIOS[14341257]}" "7ed158763112|205958077|7|4600|11.2|$(b32 1111111111111111111111111111111111111111111111111111111b)" "a block as Koios describes it"
+assert_eq "${BLK_KOIOS[14341257]}" "7ed158763112|205958077|7|4600|11|$(b32 1111111111111111111111111111111111111111111111111111111b)" "a block as Koios describes it"
 assert_eq "${POOLS[1111111111111111111111111111111111111111111111111111111b]}" "$(b32 1111111111111111111111111111111111111111111111111111111b)|NEW|" \
   "a pool the pool list did not have is looked up"
 D_NOW=1797525200
@@ -301,7 +302,7 @@ glv_row_split "${D_ROWS[1]}"; glv_row_koios koios; glv_row_tx tx "${koios}"; glv
 assert_eq "${tx}|${label}|${group}" "2|SHARE|" "the winner's transactions and ticker"
 glv_row_split "${D_ROWS[0]}"
 glv_row_koios koios
-assert_eq "${R_NOTE}|${koios}" "|7ed158763112|205958077|7|4600|11.2|$(b32 1111111111111111111111111111111111111111111111111111111b)" \
+assert_eq "${R_NOTE}|${koios}" "|7ed158763112|205958077|7|4600|11|$(b32 1111111111111111111111111111111111111111111111111111111b)" \
   "a block the log gave without a hash would take Koios's"
 glv_row_split "B|00:00:00|14341257|205958077|-1||ffffffffffff|${KLF}|"
 glv_row_koios koios
@@ -338,12 +339,43 @@ DETAIL_JOB_FILE="${TEST_ROOT}/detail"; DETAIL_JOB_PID=999999; DETAIL_JOB_HASH=04
 glv_detail_job_run 048eab9b3189 "$(b32 "${SHARE}")" > "${DETAIL_JOB_FILE}"
 glv_detail_job_poll
 assert_eq "${DETAIL_BLK[048eab9b3189]}" "3957844|417325556209|9|25|13299" "the block's fees, output and confirmations"
+assert_eq "${DETAIL_DONE[048eab9b3189]:-}|${DETAIL_FAILED[048eab9b3189]:-}" "${D_NOW}|" "a block that was found is not a failure"
 PAGE_SCROLL=0; CHAIN_SEL=''
 glv_chain_select 2
 glv_chain_selected index
 assert_eq "${index}" 2 "the selection moves down the list"
 glv_row_split "${D_ROWS[index]}"
 assert_eq "${R_BLOCK}|${R_HASH}" "14341256|048eab9b3189" "the selected row"
+
+# How often the selected block is asked for: every ten minutes, and every 30
+# seconds while Koios does not answer.
+glv_focus_key() { GLV_FOCUS_KEY=recent; }
+# detail_asked <variable> <seconds>: how many times Koios is asked for the
+# block in that time.
+detail_asked() {
+  local -n _asked="$1"
+  local end=$((D_NOW + $2))
+  : > "${CURL_CALLS}"
+  while (( D_NOW < end )); do
+    D_NOW=$((D_NOW + 1))
+    glv_detail_tick
+    [[ -n "${DETAIL_JOB_PID}" ]] || continue
+    wait "${DETAIL_JOB_PID}" || true
+    glv_detail_job_poll
+  done
+  _asked="$(grep -c 'block_info' "${CURL_CALLS}" || true)"
+}
+detail_now="${D_NOW}"
+VIEW=2; PAGE_FOCUS=Y; DETAIL_WANT=''; DETAIL_DONE=(); DETAIL_FAILED=()
+detail_asked asked 590
+assert_eq "${asked}" 1 "a block that was found is asked for once in ten minutes"
+detail_asked asked 20
+assert_eq "${asked}" 1 "and again after them"
+KOIOS_MODE=down; DETAIL_DONE=()
+detail_asked asked 60
+assert_eq "${asked}" 2 "a failure is tried again after 30 seconds"
+KOIOS_MODE=ok; D_NOW="${detail_now}"; PAGE_FOCUS=N
+
 glv_panel_blocks 94 10 0 "${index}"
 chain="$(panel_text P_RECENT)"
 assert_has "${chain}" "Pool         Group        Tx      Size  Proto" "the Chain page's columns"
@@ -376,13 +408,13 @@ grep -qF 'blocks?limit=100&select=' "${CURL_CALLS}" || fail "the newest 100 bloc
 if grep -qF 'blocks?order=' "${CURL_CALLS}"; then fail "an explicit order makes Koios sort every block"; fi
 glv_last100_sum
 assert_eq "${L100_SUM[0]}|${L100_SUM[1]}|${L100_SUM[2]}|${L100_SUM[3]}" "3|1|11|40" "pools, empty blocks, transactions, fill in tenths"
-assert_eq "${L100_SUM[4]}|${L100_SUM[5]}|${L100_SUM[6]}" "COINBASE 2|11.2 50 % · 11.0 25 %|11" "groups, protocol versions, a version below zero left out, and the minutes"
+assert_eq "${L100_SUM[4]}|${L100_SUM[5]}|${L100_SUM[6]}" "COINBASE 2|11.2 50 % · 11 25 %|11" "groups, protocol versions without a software tag, a version below zero left out, and the minutes"
 glv_panel_last100 P_D 47 6
 last="$(panel_text P_D)"
 assert_has "${last}" "Last 100 blocks" "the title"
 assert_has "${last}" "11 min · Koios" "the span"
 assert_has "${last}" "Groups  COINBASE 2" "the groups"
-assert_has "${last}" "Protocol  11.2 50 % · 11.0 25 %" "the versions"
+assert_has "${last}" "Protocol  11.2 50 % · 11 25 %" "the versions"
 glv_panel_last100 P_D 120 4
 line="$(panel_text P_D | grep -F Pools)"
 assert_has "${line}" "Average fill          4.0 %" "one line of figures across the page"

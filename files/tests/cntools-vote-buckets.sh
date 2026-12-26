@@ -138,7 +138,7 @@ assert_eq "${out}" 'ROW Default vote | No if the pool does not vote | value' "no
 out="$(pool "${base}")"
 assert_eq "${out}" '' "Koios without the field"
 # The local node's pool state has no delegation: no default vote row.
-out="$(cntools_pool_settings_rows '{"spsPledge":1000000,"spsCost":170000000,"spsMargin":0.01}' local | grep -c 'Default vote')"
+out="$(cntools_pool_settings_rows '{"pledge":1000000,"cost":170000000,"margin":0.01}' local | grep -c 'Default vote')"
 assert_eq "${out}" 0 "local pool state"
 
 if (( failures > 0 )); then

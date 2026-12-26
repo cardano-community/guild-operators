@@ -235,7 +235,8 @@ node_adapter_init() {
   }
 
   # The config is flat, or nested from node 11.2 with the genesis files under
-  # .Configuration.Protocol and the Dijkstra genesis under .Configuration.Testing.
+  # .Configuration.Protocol. The Dijkstra genesis is there too from format
+  # version 5, and under .Configuration.Testing before that.
   read -ra CONFIG_CONTENTS <<<"$(jq -r '
     (.Configuration.Protocol // .) as $protocol |
     (.Configuration.Testing // .) as $testing |
@@ -245,7 +246,7 @@ node_adapter_init() {
       $protocol.ShelleyGenesisFile // "null",
       $protocol.Protocol // "Cardano",
       $protocol.ConwayGenesisFile // "null",
-      $testing.DijkstraGenesisFile // "null"
+      $protocol.DijkstraGenesisFile // $testing.DijkstraGenesisFile // "null"
     ] | @tsv' "${CONFIG}" 2>/dev/null)"
 
   DIJKSTRA_GENESIS_JSON="${CONFIG_CONTENTS[5]}"

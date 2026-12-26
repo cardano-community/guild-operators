@@ -55,11 +55,11 @@ assert_eq "${mainnet:0:7}" stake1u "a mainnet key stake address"
 # GONE is not registered.
 jq -n --arg own "$(fill aa)" --arg other "$(fill bb)" --arg h1 "$(fill 11)" --arg h2 "$(fill 22)" \
   --arg h3 "$(fill 33)" --arg h4 "$(fill 44)" '{
-  ($own): {poolParams:{spsOwners:[$h1,$h2],spsAccountId:{keyHash:$h1},spsPledge:1,spsCost:1,spsMargin:0,spsRelays:[]},
-           futurePoolParams:{spsOwners:[$h1,$h2],spsAccountId:{keyHash:$h3},spsPledge:1,spsCost:1,spsMargin:0,spsRelays:[]},
+  ($own): {owners:[$h1,$h2],accountId:{keyHash:$h1},pledge:1,cost:1,margin:0,relays:[],blsKey:null,
+           futureStakePoolParams:{owners:[$h1,$h2],accountAddress:{credential:{keyHash:$h3},network:"Testnet"},pledge:1,cost:1,margin:0,relays:[],blsKey:null},
            retiring:null},
-  ($other): {poolParams:{spsOwners:[$h2],spsAccountId:{keyHash:$h4},spsPledge:1,spsCost:1,spsMargin:0,spsRelays:[]},
-             futurePoolParams:null, retiring:400}}' > "${TEST_ROOT}/pool-state.json"
+  ($other): {owners:[$h2],accountId:{keyHash:$h4},pledge:1,cost:1,margin:0,relays:[],blsKey:null,
+             futureStakePoolParams:null, retiring:400}}' > "${TEST_ROOT}/pool-state.json"
 jq -n --arg own "${OWN}" --arg own_hex "$(fill aa)" --arg other "${OTHER}" --arg other_hex "$(fill bb)" \
   --arg w1 "${W1}" --arg w2 "${W2}" --arg w4 "${W4}" '[
   {pool_id_bech32:$own, pool_id_hex:$own_hex, pool_status:"registered", retiring_epoch:null,
