@@ -270,6 +270,10 @@ amaru_deploy_preflight_snapshot() {
 
 amaru_deploy_prepare_layout() {
   amaru_deploy_progress "Creating Amaru node layout" "${NODE_HOME}"
+  dispatcher_make_parent_folders "${NODE_HOME}" || {
+    amaru_deploy_fail "Could not create the folders above ${NODE_HOME}"
+    return 1
+  }
   amaru_deploy_privileged mkdir -p \
     "${NODE_HOME}" \
     "${NODE_HOME}/bin" \

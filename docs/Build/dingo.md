@@ -354,7 +354,8 @@ the service:
 
 The bootstrap refuses a `db/` folder below any folder that other users can write to,
 that belongs to another user, or that is a symbolic link. `guild-deploy.sh` takes
-such write access away inside the deployment, and warns about the folders above it.
+such write access away inside the deployment, and makes missing folders above it
+without it. It only warns about a folder above it that was already there.
 
 After `guild-deploy.sh` completes, it suggests bootstrap only while the Dingo
 database is empty and suggests `-d` only while the systemd unit is absent. A

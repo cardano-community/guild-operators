@@ -1958,6 +1958,8 @@ setup_folder() {
     log_info "Added ${CNODE_DEPLOY_ENV_PREFIX}_HOME=${NODE_HOME} to ${HOME}/.bashrc."
   fi
 
+  dispatcher_make_parent_folders "${NODE_HOME}" ||
+    err_exit "Could not create the folders above ${NODE_HOME}."
   $sudo mkdir -p "${NODE_HOME}"/files "${NODE_HOME}"/db "${NODE_HOME}"/guild-db "${NODE_HOME}"/logs "${NODE_HOME}"/scripts "${NODE_HOME}"/scripts/adapters "${NODE_HOME}"/scripts/archive "${NODE_HOME}"/scripts/lib "${NODE_HOME}"/sockets "${NODE_HOME}"/priv "${NODE_HOME}"/bin "${MITHRIL_HOME}"/data-stores
   $sudo chown -R "$U_ID":"$G_ID" "${NODE_HOME}" 2>/dev/null
   # Under a umask of 0002 mkdir can make sockets group-writable, and then anyone
