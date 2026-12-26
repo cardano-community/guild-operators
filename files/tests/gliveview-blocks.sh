@@ -61,7 +61,8 @@ glv_load ui_colour_256 ui_colour ui_theme ui_put ui_gap ui_putw ui_kv ui_endl ui
   glv_chain_collect glv_chain_columns glv_pool_own glv_block_pool glv_pool_label glv_pool_group glv_fork_text \
   glv_pools_load glv_pools_add glv_pools_print glv_pools_lookup glv_pools_job_run glv_blocks_wanted \
   glv_blocks_job_run glv_blocks_job_poll glv_last100_job_run glv_last100_failed glv_last100_job_poll \
-  glv_last100_sum glv_detail_job_run glv_detail_job_poll glv_chain_selected glv_chain_select \
+  glv_last100_sum glv_detail_job_run glv_detail_job_start glv_detail_job_poll glv_detail_tick \
+  glv_chain_selected glv_chain_select \
   glv_row_koios glv_row_who glv_row_tx glv_row_start glv_row_event glv_panel_recent glv_panel_events \
   glv_panel_blocks glv_lovelace_ada glv_panel_block_detail glv_panel_last100
 # The block section's state, as the script declares it.
@@ -338,12 +339,43 @@ DETAIL_JOB_FILE="${TEST_ROOT}/detail"; DETAIL_JOB_PID=999999; DETAIL_JOB_HASH=04
 glv_detail_job_run 048eab9b3189 "$(b32 "${SHARE}")" > "${DETAIL_JOB_FILE}"
 glv_detail_job_poll
 assert_eq "${DETAIL_BLK[048eab9b3189]}" "3957844|417325556209|9|25|13299" "the block's fees, output and confirmations"
+assert_eq "${DETAIL_DONE[048eab9b3189]:-}|${DETAIL_FAILED[048eab9b3189]:-}" "${D_NOW}|" "a block that was found is not a failure"
 PAGE_SCROLL=0; CHAIN_SEL=''
 glv_chain_select 2
 glv_chain_selected index
 assert_eq "${index}" 2 "the selection moves down the list"
 glv_row_split "${D_ROWS[index]}"
 assert_eq "${R_BLOCK}|${R_HASH}" "14341256|048eab9b3189" "the selected row"
+
+# How often the selected block is asked for: every ten minutes, and every 30
+# seconds while Koios does not answer.
+glv_focus_key() { GLV_FOCUS_KEY=recent; }
+# detail_asked <variable> <seconds>: how many times Koios is asked for the
+# block in that time.
+detail_asked() {
+  local -n _asked="$1"
+  local end=$((D_NOW + $2))
+  : > "${CURL_CALLS}"
+  while (( D_NOW < end )); do
+    D_NOW=$((D_NOW + 1))
+    glv_detail_tick
+    [[ -n "${DETAIL_JOB_PID}" ]] || continue
+    wait "${DETAIL_JOB_PID}" || true
+    glv_detail_job_poll
+  done
+  _asked="$(grep -c 'block_info' "${CURL_CALLS}" || true)"
+}
+detail_now="${D_NOW}"
+VIEW=2; PAGE_FOCUS=Y; DETAIL_WANT=''; DETAIL_DONE=(); DETAIL_FAILED=()
+detail_asked asked 590
+assert_eq "${asked}" 1 "a block that was found is asked for once in ten minutes"
+detail_asked asked 20
+assert_eq "${asked}" 1 "and again after them"
+KOIOS_MODE=down; DETAIL_DONE=()
+detail_asked asked 60
+assert_eq "${asked}" 2 "a failure is tried again after 30 seconds"
+KOIOS_MODE=ok; D_NOW="${detail_now}"; PAGE_FOCUS=N
+
 glv_panel_blocks 94 10 0 "${index}"
 chain="$(panel_text P_RECENT)"
 assert_has "${chain}" "Pool         Group        Tx      Size  Proto" "the Chain page's columns"
