@@ -26,7 +26,7 @@
 # Do NOT modify code below           #
 ######################################
 
-GLV_VERSION=v2.3.0
+GLV_VERSION=v2.3.1
 
 PARENT="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
 
@@ -3968,7 +3968,7 @@ glv_detail_job_poll() {
     IFS='|' read -r -a field <<< "${line}|"
     case "${field[0]}" in
       blk) [[ "${field[1]}" == "${DETAIL_JOB_HASH}" ]] || continue
-           DETAIL_BLK["${field[1]}"]="${field[2]}|${field[3]}|${field[4]}|${field[5]}|${field[6]}"; got=Y ;;
+           DETAIL_BLK["${field[1]}"]="${field[2]}|${field[3]}|${field[4]}|${field[5]}|${field[6]}"; found=Y ;;
       pool) [[ -n "${field[1]}" ]] && DETAIL_POOL["${field[1]}"]="${D_NOW:-0}|${field[2]}|${field[3]}|${field[4]}|${field[5]}|${field[6]}" ;;
       max) glv_is_int "${field[1]}" && L100_MAX="${field[1]}" ;;
       ok) ok=Y ;;

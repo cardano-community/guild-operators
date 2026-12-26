@@ -1344,7 +1344,7 @@ run_alternate_profile_test() (
       fail "Dingo changed a sticky socket folder"
     chmod 0755 "${NODE_HOME}/sockets"
     assert_rendered_yaml "${NODE_HOME}/files/dingo.yaml" "${default_port}"
-    if [[ "${network}" =~ ^(dijkstra|musashi)$ ]]; then
+    if [[ "${network}" =~ ^(preview|dijkstra|musashi)$ ]]; then
       # The network's genesis files come from the cnode profile, and Dingo gets
       # a node config that names them without a folder.
       local genesis_file genesis_source="${REPO_ROOT}/files/configs/cnode/${network}"
@@ -1358,31 +1358,43 @@ run_alternate_profile_test() (
         "${NODE_HOME}/files/cardano-config.json")
       [[ "$(find "${NODE_HOME}/files" -maxdepth 1 -name '*-genesis.json' | wc -l)" -eq 5 ]] ||
         fail "${network} did not get its five genesis files"
+      if [[ "${network}" == "preview" ]]; then
+        # Dingo looks for the checkpoints and the Mithril keys beside the config.
+        cmp -s "${genesis_source}/$(jq -r '.CheckpointsFile' "${NODE_HOME}/files/cardano-config.json")" \
+          "${NODE_HOME}/files/checkpoints.json" || fail "Dingo did not get the ${network} checkpoints"
+        for genesis_file in genesis.vkey ancillary.vkey; do
+          cmp -s "${REPO_ROOT}/files/configs/dingo/${network}/${genesis_file}" "${NODE_HOME}/files/${genesis_file}" ||
+            fail "Dingo did not get the ${network} Mithril ${genesis_file}"
+        done
+      else
+        assert_not_exists "${NODE_HOME}/files/checkpoints.json"
+        assert_not_exists "${NODE_HOME}/files/genesis.vkey"
+      fi
 
-      # A restarted network: an old database keeps its genesis files until -s f.
+      # New genesis files: an old database keeps its own until -s f.
       jq '.systemStart = "2020-01-01T00:00:00Z"' "${genesis_source}/shelley-genesis.json" \
         > "${NODE_HOME}/files/shelley-genesis.json"
       : > "${NODE_HOME}/db/.old-network"
       dingo_deploy_install_network_files 2> "${test_root}/restart.err" ||
-        fail "Dingo failed on a restarted ${network}"
-      grep -Fq "${network} was restarted with new genesis files. This deployment keeps following the old network" \
-        "${test_root}/restart.err" || fail "Dingo did not report the restarted ${network}"
+        fail "Dingo failed on new ${network} genesis files"
+      grep -Fq "${network} has new genesis files. This deployment keeps the old ones" \
+        "${test_root}/restart.err" || fail "Dingo did not report the new ${network} genesis files"
       [[ "$(jq -r '.systemStart' "${NODE_HOME}/files/shelley-genesis.json")" == 2020-* ]] ||
         fail "Dingo changed the genesis files under an existing database"
       DINGO_DEPLOY_FORCE_CONFIG=Y dingo_deploy_install_network_files 2> "${test_root}/restart.err" ||
-        fail "Dingo failed to follow a restarted ${network} with -s f"
-      grep -Fq "that database belongs to the old network" "${test_root}/restart.err" ||
+        fail "Dingo failed to install new ${network} genesis files with -s f"
+      grep -Fq "that database only opens with the old ones" "${test_root}/restart.err" ||
         fail "Dingo did not warn about the old ${network} database"
       cmp -s "${genesis_source}/shelley-genesis.json" "${NODE_HOME}/files/shelley-genesis.json" ||
-        fail "Dingo -s f did not install the restarted ${network}'s genesis"
+        fail "Dingo -s f did not install the new ${network} genesis files"
       jq '.systemStart = "2020-01-01T00:00:00Z"' "${genesis_source}/shelley-genesis.json" \
         > "${NODE_HOME}/files/shelley-genesis.json"
       rm -f -- "${NODE_HOME}/db/.old-network"
       dingo_deploy_install_network_files 2> "${test_root}/restart.err" ||
-        fail "Dingo failed to follow a restarted ${network} without a database"
+        fail "Dingo failed to install new ${network} genesis files without a database"
       [[ ! -s "${test_root}/restart.err" ]] || fail "Dingo warned about a database that isn't there"
       cmp -s "${genesis_source}/shelley-genesis.json" "${NODE_HOME}/files/shelley-genesis.json" ||
-        fail "Dingo without a database did not follow the restarted ${network}"
+        fail "Dingo without a database did not get the new ${network} genesis files"
     else
       ! grep -q cardanoConfig "${NODE_HOME}/files/dingo.yaml" ||
         fail "Dingo does not use its built-in genesis files on ${network}"
@@ -1735,19 +1747,19 @@ run_alternate_profile_test() (
         "${launcher}" run >/dev/null 2> "${test_root}/dingo-signer.err"; then
         fail "Dingo started a Mithril signer it cannot run"
       fi
+      # Leios voting: cnode.sh takes the same key file.
+      assert_dingo_env '!DINGO_LEIOS_VOTE_SIGNING_KEY_FILE'
+      printf '{}\n' > "${dingo_pool_dir}/bls.skey"
+      chmod 0644 "${dingo_pool_dir}/bls.skey"
+      ! DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" run >/dev/null 2>&1 ||
+        fail "Dingo accepted a BLS signing key that others can read"
+      chmod 0600 "${dingo_pool_dir}/bls.skey"
+      DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" run
+      assert_dingo_env "DINGO_LEIOS_VOTE_SIGNING_KEY_FILE=${dingo_pool_dir}/bls.skey"
       printf '{}\n' > "${dingo_pool_dir}/cold.vkey"
       if [[ "${network}" =~ ^(dijkstra|musashi)$ ]]; then
         grep -Fq "${network} has no Mithril aggregator" "${test_root}/dingo-signer.err" ||
           fail "Dingo did not say why it cannot sign on ${network}"
-        # Leios voting: cnode.sh takes the same key file.
-        assert_dingo_env '!DINGO_LEIOS_VOTE_SIGNING_KEY_FILE'
-        printf '{}\n' > "${dingo_pool_dir}/bls.skey"
-        chmod 0644 "${dingo_pool_dir}/bls.skey"
-        ! DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" run >/dev/null 2>&1 ||
-          fail "Dingo accepted a BLS signing key that others can read"
-        chmod 0600 "${dingo_pool_dir}/bls.skey"
-        DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" run
-        assert_dingo_env "DINGO_LEIOS_VOTE_SIGNING_KEY_FILE=${dingo_pool_dir}/bls.skey"
       else
         grep -Fq "needs the pool cold verification key: ${dingo_pool_dir}/cold.vkey" \
           "${test_root}/dingo-signer.err" ||
