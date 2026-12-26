@@ -293,23 +293,57 @@ The current manifest was verified against the official
 [cardano-node 11.2.4 release](https://github.com/IntersectMBO/cardano-node/releases/tag/11.2.4)
 and
 [cardano-cli 11.8.0.0 release](https://github.com/IntersectMBO/cardano-cli/releases/tag/cardano-cli-11.8.0.0),
-using their published GitHub release-asset digests.
+using their published GitHub release-asset digests. So were the
+[cardano-node 12.0.0 pre-release](https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0)
+and the
+[cardano-cli 11.9.0.0 release](https://github.com/IntersectMBO/cardano-cli/releases/tag/cardano-cli-11.9.0.0),
+which only some networks install.
 The companion Koios bundles, pinned Catalyst Toolbox and GHCup binaries,
 openBlockPerf installer, and hardware-wallet support files were fully
 downloaded and hashed. Every latest direct-tool installation requires the
 digest published with its selected GitHub release asset.
 
-### Dijkstra and Musashi testnets
+### Networks with their own versions {: #network-versions}
 
-`-n dijkstra` and `-n musashi` are for testing the upcoming Dijkstra hard fork and
-the Ouroboros Leios prototype. What they install differently from the other networks
-is set in `files/node-implementations/cnode/networks/<network>.json`, which only
-overrides entries in `release.json`.
+A network that needs other versions than `release.json` pins has a file of its own,
+`files/node-implementations/cnode/networks/<network>.json`, which only overrides
+entries in `release.json`. Dingo and Amaru have the same for their cardano-cli.
 
 | Network | Magic | cardano-node | cardano-cli | cardano-db-sync |
 | --- | --- | --- | --- | --- |
+| [preview](https://book.world.dev.cardano.org/env-preview.html) | 2 | 12.0.0, a pre-release | 11.9.0.0 | The shared pin |
 | [dijkstra](https://book.world.dev.cardano.org/adv-dijkstra.html) | 6 | 11.2.4, the shared pin | 11.8.0.0, the shared pin | None published |
-| [musashi](https://book.world.dev.cardano.org/adv-musashi.html) | 164 | The newest [Leios release](https://github.com/input-output-hk/ouroboros-leios/releases) | 11.8.0.0, the shared pin | None published |
+| [musashi](https://book.world.dev.cardano.org/adv-musashi.html) | 164 | The newest [Leios release](https://github.com/input-output-hk/ouroboros-leios/releases) | 11.9.0.0 | None published |
+
+Mainnet, preprod and guild install what `release.json` pins.
+
+### Preview and the Dijkstra hard fork {: #preview-dijkstra}
+
+Preview is the first public network that is ready to fork to the Dijkstra era
+(protocol 12): the Cardano book publishes a Dijkstra genesis for it and asks for
+cardano-node 12. That node does not start unless `config.json` names a Dijkstra
+genesis. A new deployment has one. An existing preview deployment gets it with
+`-s u`, together with the new binaries:
+
+```bash
+./guild-deploy.sh -s du -n preview
+```
+
+Without `-s u` or `-s f`, `guild-deploy.sh` stops before it installs the new
+node. After the upgrade the node builds its ledger state from the start of the
+chain once, which takes a while, before it follows the chain again.
+
+Ogmios 7.0.0 can't read Dijkstra-era blocks. It works on preview until the hard
+fork.
+
+### Dijkstra and Musashi testnets
+
+`-n dijkstra` and `-n musashi` are for testing the upcoming Dijkstra hard fork and
+the Ouroboros Leios prototype.
+
+Dijkstra stays on cardano-node 11.2.4, because 12.0.0 can't read that network's
+genesis files, and on cardano-cli 11.8, because node 11.2 doesn't answer the pool
+query of 11.9.
 
 Musashi's Leios builds roll about weekly, so its node is not pinned: `-s d`
 installs the newest Leios release each time, checked against the SHA-256 digest
@@ -319,8 +353,7 @@ release that needs a respin only works once the network has respun and your
 deployment has the new config files, so read the release notes before you
 update.
 
-The overlays pin no cardano-cli: like every other network, both use the
-`release.json` companion. The Leios archive holds only the node and an older
+The Leios archive holds only the node and an older
 CLI, which isn't installed, so on Musashi `bech32` and
 `cardano-submit-api` come from cardano-node 11.2.4. No Koios endpoint is configured
 for either network, so CNTools works from the local node unless you set
@@ -328,9 +361,9 @@ for either network, so CNTools works from the local node unless you set
 
 Both networks are in the Dijkstra era (protocol 12). A block producer there can
 register a BLS key with its pool, which places it in the pool set the Leios
-voting committee is drawn from. CNTools doesn't register BLS keys for now,
-because the cardano-cli release that fixes their key files needs a newer node
-(see [Dijkstra era](../Scripts/cntools-common.md#dijkstra-era)). When
+voting committee is drawn from. **Pool → Register / Modify** in CNTools creates and
+registers it on Musashi, but not on Dijkstra, whose cardano-cli 11.8 writes an older key
+format (see [Dijkstra era](../Scripts/cntools-common.md#dijkstra-era)). When
 `bls.skey` is in the folder of `POOL_NAME`, `cnode.sh` starts the node with
 `--shelley-bls-key`, if the node release has that option.
 

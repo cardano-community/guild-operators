@@ -31,8 +31,8 @@ cntools_pool_retirement_rows() {
     yes) cntools_table_pair 'Pool deposit refund' "${refund} → ${reward} · at retirement" value ;;
     *) cntools_table_pair 'Pool deposit refund' "${refund} → ${reward:-the registered reward account} · at retirement, if still registered" value ;;
   esac
-  jq -e '.pending.spsAccountId.scriptHash // empty' <<< "${CNTOOLS_POOL_REG_STATE}" >/dev/null 2>&1 && kind=script
-  pending="$(jq -r '.pending.spsAccountId.keyHash // .pending.spsAccountId.scriptHash // empty' <<< "${CNTOOLS_POOL_REG_STATE}")"
+  jq -e '.pending.accountId.scriptHash // empty' <<< "${CNTOOLS_POOL_REG_STATE}" >/dev/null 2>&1 && kind=script
+  pending="$(jq -r '.pending.accountId.keyHash // .pending.accountId.scriptHash // empty' <<< "${CNTOOLS_POOL_REG_STATE}")"
   if [[ -n "${pending}" ]]; then
     cntools_pool_retirement_reward_address_into pending "${pending}" "${kind}"
     cntools_table_pair 'Pending reward account' "${pending} · takes effect next epoch" warning

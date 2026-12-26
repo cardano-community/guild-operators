@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Every binary the pre-release networks install, on this machine's architecture:
+# Every binary the networks with pins of their own install, on this machine's architecture:
 # the checksum matches and the binary runs and reports the pinned version. A node
 # the network follows as "latest" (Musashi) is the newest release, checked
 # against GitHub's digest. GITHUB_TOKEN, when set, lifts GitHub's limit for
@@ -88,11 +88,12 @@ for overlay in "${ROOT_DIR}"/files/node-implementations/cnode/networks/*.json; d
       "$(jq -er --arg arch "${ARCHITECTURE}" '.artifacts[$arch].url' "${node_release}")" \
       "$(jq -er --arg arch "${ARCHITECTURE}" '.artifacts[$arch].sha256' "${node_release}")"
   fi
-  # Every network installs the shared cardano-cli pin; no overlay has its own.
+  cli_release="${overlay}"
+  jq -e '.companions | has("cardano-cli")' "${overlay}" >/dev/null || cli_release="${SHARED_RELEASE}"
   check_component cardano-cli \
-    "$(jq -er '.companions["cardano-cli"].version' "${SHARED_RELEASE}")" \
-    "$(jq -er --arg arch "${ARCHITECTURE}" '.companions["cardano-cli"].artifacts[$arch].url' "${SHARED_RELEASE}")" \
-    "$(jq -er --arg arch "${ARCHITECTURE}" '.companions["cardano-cli"].artifacts[$arch].sha256' "${SHARED_RELEASE}")"
+    "$(jq -er '.companions["cardano-cli"].version' "${cli_release}")" \
+    "$(jq -er --arg arch "${ARCHITECTURE}" '.companions["cardano-cli"].artifacts[$arch].url' "${cli_release}")" \
+    "$(jq -er --arg arch "${ARCHITECTURE}" '.companions["cardano-cli"].artifacts[$arch].sha256' "${cli_release}")"
   if [[ "$(jq -r '.companions["cardano-db-sync"].version // empty' "${overlay}")" != "" ]]; then
     check_component cardano-db-sync \
       "$(jq -er '.companions["cardano-db-sync"].version' "${overlay}")" \

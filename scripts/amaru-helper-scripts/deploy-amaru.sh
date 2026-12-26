@@ -258,12 +258,14 @@ amaru_deploy_preflight_snapshot() {
     amaru_deploy_fail "Amaru collector configuration failed preflight validation"
     return 1
   }
-  release_path="$(dispatcher_source_path 'files/node-implementations/amaru/release.json')" ||
-    return 1
-  amaru_deploy_validate_release_metadata "${release_path}" || {
+  release_path="$(mktemp "${TMPDIR:-/tmp}/amaru-release.XXXXXX")" || return 1
+  if ! dispatcher_render_release_metadata amaru "${release_path}" ||
+     ! amaru_deploy_validate_release_metadata "${release_path}"; then
+    rm -f -- "${release_path}"
     amaru_deploy_fail "Amaru release metadata failed preflight validation"
     return 1
-  }
+  fi
+  rm -f -- "${release_path}"
 }
 
 amaru_deploy_prepare_layout() {
@@ -690,8 +692,7 @@ amaru_deploy_install_payloads() {
   local manifest_tmp
   manifest_tmp="$(mktemp "${NODE_HOME}/files/.amaru-release.json.tmp.XXXXXX")" ||
     return 1
-  if ! amaru_deploy_fetch \
-    "files/node-implementations/amaru/release.json" "${manifest_tmp}"; then
+  if ! dispatcher_render_release_metadata amaru "${manifest_tmp}"; then
     rm -f -- "${manifest_tmp}"
     return 1
   fi

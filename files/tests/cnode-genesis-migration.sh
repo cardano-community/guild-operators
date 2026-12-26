@@ -101,7 +101,7 @@ cmp -s "${topology}" "${TEST_ROOT}/kept-topology.json" || fail "a plain refresh 
   fail "the pending files were not recorded: '${PROFILE_PENDING_CONFIG_FILES}'"
 [[ "${PROFILE_PENDING_CONFIG_REASON}" == "GenesisMode: the public bootstrap peers are being shut down" ]] ||
   fail "the pending reason was not recorded: '${PROFILE_PENDING_CONFIG_REASON}'"
-grep -qF "config.json and topology.json still need this release's GenesisMode changes" "${WARNINGS}" ||
+grep -qF "config.json and topology.json still need these changes" "${WARNINGS}" ||
   fail "a plain refresh did not warn about the pending changes"
 grep -qF -- "-s u" "${WARNINGS}" || fail "the warning does not name -s u"
 cmp -s "${FILES}/peer-snapshot.json" "${ROOT_DIR}/files/configs/cnode/mainnet/peer-snapshot.json" ||
@@ -143,6 +143,8 @@ cmp -s "${FILES}/checkpoints.json" "${ROOT_DIR}/files/configs/cnode/mainnet/chec
 jq -e '.operatorMark' "${FILES}/shelley-genesis.json" >/dev/null || fail "an existing genesis file was replaced without -s f"
 [[ "$(backups)" == "2" ]] || fail "expected a backup of config.json and topology.json, found $(backups)"
 [[ "$(jq -r '.ConsensusMode' "$(find "${FILES}" -name 'config.json_bkp*')")" == "PraosMode" ]] || fail "the backup is not the old config"
+
+jq -e 'has("DijkstraGenesisFile") | not' "${config}" >/dev/null || fail "mainnet got a Dijkstra genesis, which it does not have yet"
 
 # A second refresh changes nothing, makes no new backups and has nothing pending.
 before="$(cat "${config}" "${topology}" | sha256sum)"
@@ -226,6 +228,49 @@ refresh u
 [[ "$(jq -r '.ConsensusMode' "${FILES}/config.json")" == "PraosMode" ]] || fail "a config in another layout was changed"
 grep -qF "another layout" "${WARNINGS}" || fail "a config in another layout was not reported"
 
+# --- the Dijkstra genesis cardano-node 12 needs ---------------------------------------
+# A config from before that release names none. A plain refresh installs the file,
+# leaves the config alone and says why it has to change; -s u adds the key.
+old_deployment preview
+jq 'del(.DijkstraGenesisFile)' "${FILES}/config.json" > "${FILES}/config.next" && mv "${FILES}/config.next" "${FILES}/config.json"
+rm -f "${FILES}/dijkstra-genesis.json"
+cp "${FILES}/config.json" "${TEST_ROOT}/no-dijkstra.json"
+refresh
+cmp -s "${FILES}/config.json" "${TEST_ROOT}/no-dijkstra.json" || fail "a plain refresh added the Dijkstra genesis to config.json"
+cmp -s "${FILES}/dijkstra-genesis.json" "${ROOT_DIR}/files/configs/cnode/preview/dijkstra-genesis.json" || fail "the Dijkstra genesis was not installed"
+[[ "${PROFILE_PENDING_CONFIG_REASON}" == "cardano-node 12 does not start unless config.json names a Dijkstra genesis. GenesisMode: the public bootstrap peers are being shut down" ]] ||
+  fail "the reason leaves out the Dijkstra genesis: '${PROFILE_PENDING_CONFIG_REASON}'"
+grep -qF "config.json names no Dijkstra genesis" "${WARNINGS}" || fail "the missing Dijkstra genesis was not reported"
+stage preview
+refresh u
+[[ "$(jq -r '.DijkstraGenesisFile' "${FILES}/config.json")" == "${FILES}/dijkstra-genesis.json" ]] || fail "-s u did not add the Dijkstra genesis"
+[[ "$(jq -r '.ConsensusMode' "${FILES}/config.json")" == "GenesisMode" ]] || fail "-s u added only the Dijkstra genesis"
+[[ "$(backups)" == "2" ]] || fail "expected one backup of each file, found $(backups)"
+cmp -s "$(find "${FILES}" -name 'config.json_bkp*')" "${TEST_ROOT}/no-dijkstra.json" || fail "the backup is not the operator's config"
+
+# Only the genesis is missing: GenesisMode is no reason, and one that is named
+# already stays, wherever it is.
+jq 'del(.DijkstraGenesisFile)' "${FILES}/config.json" > "${FILES}/config.next" && mv "${FILES}/config.next" "${FILES}/config.json"
+stage preview
+refresh
+[[ "${PROFILE_PENDING_CONFIG_FILES}|${PROFILE_PENDING_CONFIG_REASON}" == \
+   "files/config.json|cardano-node 12 does not start unless config.json names a Dijkstra genesis" ]] ||
+  fail "pending for the Dijkstra genesis alone: '${PROFILE_PENDING_CONFIG_FILES}|${PROFILE_PENDING_CONFIG_REASON}'"
+jq '.DijkstraGenesisFile = "/operator/dijkstra.json"' "${FILES}/config.json" > "${FILES}/config.next" && mv "${FILES}/config.next" "${FILES}/config.json"
+stage preview
+refresh u
+[[ "$(jq -r '.DijkstraGenesisFile' "${FILES}/config.json")" == "/operator/dijkstra.json" ]] || fail "-s u replaced the operator's Dijkstra genesis"
+
+# The nested format has the key under Testing, and under Protocol from version 5.
+for spec in 2:Testing 5:Protocol; do
+  old_deployment dijkstra
+  jq --argjson version "${spec%%:*}" '.Version = $version | del(.Configuration.Testing.DijkstraGenesisFile, .Configuration.Testing.DijkstraGenesisHash)' \
+    "${FILES}/config.json" > "${FILES}/config.next" && mv "${FILES}/config.next" "${FILES}/config.json"
+  refresh u
+  [[ "$(jq -c '[paths(scalars) | select(.[-1] == "DijkstraGenesisFile")]' "${FILES}/config.json")" == \
+     "[[\"Configuration\",\"${spec#*:}\",\"DijkstraGenesisFile\"]]" ]] || fail "format version ${spec%%:*}: the Dijkstra genesis is in the wrong place"
+done
+
 # --- guild stays in PraosMode --------------------------------------------------------
 old_deployment guild
 cp "${FILES}/config.json" "${TEST_ROOT}/guild-config.json"
@@ -260,8 +305,8 @@ mkdir -p "${FILES}"
 NETWORK=preview
 stage preview
 refresh
-for name in alonzo-genesis.json byron-genesis.json conway-genesis.json shelley-genesis.json topology.json config.json \
-            dbsync.json peer-snapshot.json checkpoints.json; do
+for name in alonzo-genesis.json byron-genesis.json conway-genesis.json dijkstra-genesis.json shelley-genesis.json \
+            topology.json config.json dbsync.json peer-snapshot.json checkpoints.json; do
   [[ -f "${FILES}/${name}" ]] || fail "a new deployment has no ${name}"
 done
 [[ "$(backups)" == "0" ]] || fail "a new deployment made backups"
@@ -302,6 +347,31 @@ jq '.useLedgerAfterSlot = -1 | .localRoots[].trustable = false' "${TOPOLOGY}" > 
 cp "${TOPOLOGY}" "${TEST_ROOT}/praos-topology.json"
 [[ -z "$(check_genesis_topology)" ]] || fail "cnode.sh spoke about a PraosMode node"
 cmp -s "${TOPOLOGY}" "${TEST_ROOT}/praos-topology.json" || fail "cnode.sh changed a PraosMode topology"
+
+# The genesis hashes are written before every start, the Dijkstra one next to the
+# file it belongs to in each config format. dbsync.sh has the same function.
+CCLI="${TEST_ROOT}/fake-cli"
+printf '#!/usr/bin/env bash\ncase "$*" in *dijkstra*) echo d1;; *byron*) echo b1;; *) echo c1;; esac\n' > "${CCLI}"
+chmod 0755 "${CCLI}"
+BYRON_GENESIS_JSON="${FILES}/byron-genesis.json" GENESIS_JSON="${FILES}/shelley-genesis.json"
+ALONZO_GENESIS_JSON="${FILES}/alonzo-genesis.json" CONWAY_GENESIS_JSON="${FILES}/conway-genesis.json"
+DIJKSTRA_GENESIS_JSON="${FILES}/dijkstra-genesis.json"
+printf '{}\n' > "${DIJKSTRA_GENESIS_JSON}"
+for script in cnode.sh dbsync.sh; do
+  eval "$(sed -n '/^check_config_sanity() {/,/^}/p' "${ROOT_DIR}/scripts/cnode-helper-scripts/${script}")"
+  for spec in flat Testing Protocol; do
+    if [[ "${spec}" == "flat" ]]; then
+      cp "${ROOT_DIR}/files/configs/cnode/preview/config.json" "${CONFIG}"
+      jq '. + {ByronGenesisHash: "b1", ShelleyGenesisHash: "c1", AlonzoGenesisHash: "c1", ConwayGenesisHash: "c1", DijkstraGenesisHash: "d1"}' "${CONFIG}" > "${TEST_ROOT}/expected.json"
+    else
+      jq -n --arg s "${spec}" '{Configuration: ({Protocol: {ConwayGenesisFile: "c"}, Testing: {}} | .[$s].DijkstraGenesisFile = "d")}' > "${CONFIG}"
+      jq --arg s "${spec}" '.Configuration.Protocol += {ByronGenesisHash: "b1", ShelleyGenesisHash: "c1", AlonzoGenesisHash: "c1", ConwayGenesisHash: "c1"} |
+        .Configuration[$s].DijkstraGenesisHash = "d1"' "${CONFIG}" > "${TEST_ROOT}/expected.json"
+    fi
+    check_config_sanity
+    [[ "$(jq -cS . "${CONFIG}")" == "$(jq -cS . "${TEST_ROOT}/expected.json")" ]] || fail "${script}: genesis hashes in a ${spec} config: $(jq -c . "${CONFIG}")"
+  done
+done
 
 # The pending update the last refresh recorded.
 CNODE_HOME="${NODE_HOME}"

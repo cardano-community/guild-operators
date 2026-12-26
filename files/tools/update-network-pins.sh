@@ -20,10 +20,10 @@
 # tree is left for a person, or the pins workflow, to review. Running it twice
 # in a row changes nothing.
 #
-# cardano-cli is not pinned per network: every network uses the shared pin in
-# files/node-implementations/cnode/release.json, which this tool never changes.
+# This tool never changes a cardano-cli pin: neither the shared one in
+# files/node-implementations/cnode/release.json, nor the one in an overlay.
 # What stays manual, and is listed in the summary: pinning a db-sync build once
-# one is published, and whether the shared CLI still works with the new node.
+# one is published, and whether the CLI still works with the new node.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
@@ -316,7 +316,8 @@ stage_if_changed "${STAGE}/topology.json" "topology.json"
 
 # ---- binaries -------------------------------------------------------------------
 PIN_CHANGED="N"
-SHARED_CLI="$(jq -r '.companions["cardano-cli"].version // "unknown"' "${SHARED_RELEASE}")"
+CLI_PIN="$(jq -r '.companions["cardano-cli"].version // "unknown"' "${SHARED_RELEASE}")"
+[[ ! -f "${OVERLAY}" ]] || CLI_PIN="$(jq -r --arg shared "${CLI_PIN}" '.companions["cardano-cli"].version // $shared' "${OVERLAY}")"
 if [[ "${KIND}" == "prerelease" && "${FOLLOWS_LATEST}" == "N" ]]; then
   # An overlay without a node of its own runs the shared one.
   OLD_VERSION="$(jq -r --arg shared "${SHARED_NODE:-unknown}" '.version // $shared' "${OVERLAY}")"
@@ -436,8 +437,8 @@ fi
   fi
   if [[ "${KIND}" == "prerelease" ]]; then
     printf '### Needs a person\n\n'
-    printf -- '- cardano-cli stays at the shared pin %s, which every network uses. Check that CNTools still works with it against this node.\n' \
-      "${SHARED_CLI}"
+    printf -- '- cardano-cli stays at %s. Check that CNTools still works with it against this node.\n' \
+      "${CLI_PIN}"
     if [[ "${NETWORK}" == "dijkstra" ]]; then
       printf -- '- No db-sync build is pinned, as none that supports Dijkstra is published. Pin one in the overlay when there is.\n'
     else

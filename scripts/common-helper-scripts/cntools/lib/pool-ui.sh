@@ -70,16 +70,18 @@ cntools_pool_settings_rows() {
   records="$(jq -r --arg format "${format}" '
     def row($caption; $value; $kind):
       if ($value | type == "string" or type == "number") then [$caption, ($value|tostring), $kind] | join("\u001f") else empty end;
+    # Networks from protocol 12 on. The whole key has 384 characters.
+    def bls($key): if ($key | type == "string") and $key != "" then row("BLS key"; $key[0:16] + "…"; "identifier") else empty end;
     # A fraction as a percent with at most six decimals (no float artefacts).
     def pct: (. * 100000000 | round) as $u |
       ($u / 1000000 | floor | tostring) + (($u % 1000000) as $f | if $f == 0 then "" else "." + ((1000000 + $f) | tostring | .[1:] | sub("0+$"; "")) end);
     if $format == "local" then
-      row("Pledge"; .spsPledge; "lovelace"), row("Fixed cost"; .spsCost; "lovelace"),
-      row("Margin"; (.spsMargin | pct); "percent"),
-      (if .spsAccountId.keyHash then row("Reward account"; .spsAccountId.keyHash; "stakekey")
-       else row("Reward account"; .spsAccountId.scriptHash; "stakescript") end),
-      row("VRF hash"; .spsVrf; "identifier"), row("Pool deposit"; .spsDeposit; "lovelace"),
-      row("Metadata URL"; .spsMetadata.url; "identifier"), row("Metadata hash"; .spsMetadata.hash; "identifier")
+      row("Pledge"; .pledge; "lovelace"), row("Fixed cost"; .cost; "lovelace"),
+      row("Margin"; (.margin | pct); "percent"),
+      (if .accountId.keyHash then row("Reward account"; .accountId.keyHash; "stakekey")
+       else row("Reward account"; .accountId.scriptHash; "stakescript") end),
+      row("VRF hash"; .vrf; "identifier"), bls(.blsKey), row("Pool deposit"; .deposit; "lovelace"),
+      row("Metadata URL"; .metadata.url; "identifier"), row("Metadata hash"; .metadata.hash; "identifier")
     elif $format == "koios" then
       row("Pledge"; .pledge; "lovelace"), row("Fixed cost"; .fixed_cost; "lovelace"), row("Margin"; (.margin | pct); "percent"),
       row("Effective epoch"; .active_epoch_no; "number"), row("Reward account"; .reward_addr; "stakeaddress"),
@@ -94,7 +96,7 @@ cntools_pool_settings_rows() {
           elif . == null then "No if the pool does not vote"
           else "No if the pool does not vote · the DRep does not vote for the pool" end); "value")
        else empty end),
-      row("VRF hash"; .vrf_key_hash; "identifier"),
+      row("VRF hash"; .vrf_key_hash; "identifier"), bls(.bls_key),
       row("Pool deposit"; .deposit; "lovelace"), row("Metadata URL"; .meta_url; "identifier"), row("Metadata hash"; .meta_hash; "identifier"),
       row("Active stake"; .active_stake; "lovelace"), row("Live stake"; .live_stake; "lovelace"), row("Live pledge"; .live_pledge; "lovelace"),
       row("Delegators"; .live_delegators; "number"), row("Saturation"; .live_saturation; "percent"), row("Blocks produced"; .block_count; "number")
@@ -164,7 +166,7 @@ cntools_pool_members_rows() {
   local json="$1" format="$2" records="" label="" value="" role=""
   records="$(jq -r --arg format "${format}" '
     def row($caption; $value; $role): [$caption, $value, $role] | map(tostring | gsub("[[:cntrl:]]"; " ")) | join("\u001f");
-    (if $format == "local" then .spsOwners else .owners end | if type == "array" then . else [] end) | to_entries[] |
+    (.owners | if type == "array" then . else [] end) | to_entries[] |
       (if $format == "config" then .value | if type == "object" then (.label // .wallet_name) else null end else .value end) as $owner |
       select($owner | type == "string") | row("Owner " + ((.key+1)|tostring); $owner; (if $format == "config" then "identifier" else "account" end))
   ' <<< "${json}" 2>/dev/null)" || return 1
@@ -179,7 +181,7 @@ cntools_pool_members_rows() {
 cntools_pool_relays_rows() {
   local json="$1" format="$2" records="" label="" value="" role=""
   records="$(jq -r --arg format "${format}" '
-    (if $format == "local" then .spsRelays else .relays end | if type == "array" then . else [] end) | to_entries[] |
+    (.relays | if type == "array" then . else [] end) | to_entries[] |
     .key as $index | .value | select(type == "object") |
     (if $format == "local" then (."single host address" // ."single host name" // ."multi host name") else . end) |
     select(type == "object") |
@@ -253,8 +255,8 @@ cntools_pool_chain_compare_into() {
   pcc_result="$(jq -c --arg format "${pcc_format}" --argjson reward "${pcc_reward}" --argjson owners "${pcc_owners}" '
     def units: if type == "number" then . * 100000000 | round else null end;
     if $format == "local" then
-      {pledge:(.spsPledge|tostring), cost:(.spsCost|tostring), margin:(.spsMargin|units), metadata:(.spsMetadata.url // ""),
-       reward:(.spsAccountId.keyHash // .spsAccountId.scriptHash), owners:(.spsOwners // [] | sort)}
+      {pledge:(.pledge|tostring), cost:(.cost|tostring), margin:(.margin|units), metadata:(.metadata.url // ""),
+       reward:(.accountId.keyHash // .accountId.scriptHash), owners:(.owners // [] | sort)}
     else
       {pledge:(.pledge|tostring), cost:(.fixed_cost|tostring), margin:(.margin|units), metadata:(.meta_url // ""),
        reward:$reward, owners:(if $owners == null then null else $owners | sort end)}
@@ -389,8 +391,8 @@ cntools_pool_action_show() {
     cntools_pool_render_metadata 'Indexed metadata · Koios API · descriptive only' "${CNTOOLS_POOL_CHAIN_METADATA[selected]}" || return 1
     shown_fields="$(cntools_pool_metadata_fields "${CNTOOLS_POOL_CHAIN_METADATA[selected]}")" || shown_fields=''
   else
-    anchor_url="$(jq -r '.spsMetadata.url // .meta_url // ""' <<< "${CNTOOLS_POOL_CURRENT[selected]}")"
-    anchor_hash="$(jq -r '.spsMetadata.hash // .meta_hash // ""' <<< "${CNTOOLS_POOL_CURRENT[selected]}")"
+    anchor_url="$(jq -r '.metadata.url // .meta_url // ""' <<< "${CNTOOLS_POOL_CURRENT[selected]}")"
+    anchor_hash="$(jq -r '.metadata.hash // .meta_hash // ""' <<< "${CNTOOLS_POOL_CURRENT[selected]}")"
     CNTOOLS_PUBLIC_METADATA_FILE=''
     cntools_public_metadata_offer "${anchor_url}" "${anchor_hash}" 1024 || return 1
     if [[ -n "${CNTOOLS_PUBLIC_METADATA_FILE}" && -z "${CNTOOLS_PUBLIC_METADATA_ERROR}" ]]; then

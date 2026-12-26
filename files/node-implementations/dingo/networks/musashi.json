@@ -1,0 +1,17 @@
+{
+  "companions": {
+    "cardano-cli": {
+      "version": "11.9.0.0",
+      "artifacts": {
+        "linux-x86_64": {
+          "url": "https://github.com/IntersectMBO/cardano-cli/releases/download/cardano-cli-11.9.0.0/cardano-cli-11.9.0.0-x86_64-linux.tar.gz",
+          "sha256": "992b1752fbad407bbd66a9f8f8409a68da9a03cfb9399fcb174a4d087267c1ce"
+        },
+        "linux-aarch64": {
+          "url": "https://github.com/IntersectMBO/cardano-cli/releases/download/cardano-cli-11.9.0.0/cardano-cli-11.9.0.0-aarch64-linux.tar.gz",
+          "sha256": "fd03d4342c02c9238cb0502a074890f1fdbf62678c8cc1c10e1b97abfd0a327e"
+        }
+      }
+    }
+  }
+}
