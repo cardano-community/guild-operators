@@ -809,6 +809,28 @@ dispatcher_privileged() {
   fi
 }
 
+# Make the folders above a deployment that aren't there yet, and let only their
+# owner write to them: Dingo refuses to bootstrap below a folder that group or
+# other users can write to. A umask can't see to that: a default ACL on the folder
+# above overrides it, as on GitHub's runners, and sudo may set its own. A folder
+# that is already there keeps its mode, since other users may share it.
+dispatcher_make_parent_folders() { # $1 = deployment folder
+  local folder
+  local -a missing=()
+
+  folder="$(dirname -- "$1")"
+  while [[ ! -e "${folder}" && ! -L "${folder}" ]]; do
+    missing=("${folder}" "${missing[@]}")
+    folder="$(dirname -- "${folder}")"
+  done
+  for folder in "${missing[@]}"; do
+    # Made in the meantime, or the same folder by another name, as in a/../b.
+    [[ ! -d "${folder}" ]] || continue
+    dispatcher_privileged mkdir -- "${folder}" || return 1
+    dispatcher_privileged chmod go-w "${folder}" || return 1
+  done
+}
+
 dispatcher_install_hardware_wallet_rules() (
   local manifest="${1:-}"
   local release_data=""

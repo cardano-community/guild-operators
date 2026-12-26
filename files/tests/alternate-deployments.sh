@@ -2358,11 +2358,81 @@ run_alternate_profile_test() (
   ) || exit 1
 )
 
+# Dingo's bootstrap refuses a database below a folder that group or other users
+# can write to, and a deployment of any node may be the one that makes that folder.
+# The caller's umask doesn't settle it: sudo may set its own, and a default ACL
+# overrides both, as on /opt of GitHub's runners.
+assert_parent_folders() ( # $1 = implementation, $2 = umask or acl
+  local implementation="$1" cause="$2"
+  local test_root shared folder
+
+  test_root="$(mktemp -d "${TMPDIR:-/tmp}/guild-${implementation}-parents.XXXXXX")"
+  trap 'rm -rf -- "${test_root}"' EXIT
+  test_root="$(cd "${test_root}" && pwd -P)"
+  shared="${test_root}/shared"
+  # shellcheck source=/dev/null
+  . "${REPO_ROOT}/scripts/cnode-helper-scripts/guild-deploy.sh"
+  # shellcheck source=/dev/null
+  . "${REPO_ROOT}/scripts/${implementation}-helper-scripts/deploy-${implementation}.sh"
+  err_exit() { fail "$*"; }
+  open_sudo() { ( umask 0000; "$@" ); }
+  folder_mode() { stat -c '%a' "$1" 2>/dev/null || stat -f '%Lp' "$1"; }
+  make_layout() { # $1 = deployment folder
+    NODE_HOME="$1"
+    MITHRIL_HOME="${NODE_HOME}/mithril"
+    case "${implementation}" in
+      cnode) setup_folder ;;
+      *) "${implementation}_deploy_prepare_layout" ;;
+    esac >/dev/null || fail "${implementation} could not make its layout"
+    [[ -d "${NODE_HOME}/scripts" ]] || fail "${implementation} made no layout"
+  }
+
+  umask 0022
+  HOME="${test_root}/home"
+  U_ID="$(id -u)"
+  G_ID="$(id -g)"
+  CNODE_DEPLOY_ENV_PREFIX="CNODE"
+  mkdir "${HOME}" "${shared}"
+  : > "${HOME}/.bashrc"
+  # The folder that is already there is shared, and stays that way.
+  chmod 0775 "${shared}"
+  if [[ "${cause}" == "acl" ]]; then
+    SUDO="N"
+    sudo=""
+    # Not every host has setfacl, or a file system with ACLs.
+    setfacl -d -m u::rwx,g::rwx,o::rwx "${shared}" 2>/dev/null && mkdir "${shared}/probe" &&
+      [[ "$(folder_mode "${shared}/probe")" == "777" ]] || return 0
+  else
+    SUDO="Y"
+    sudo="open_sudo"
+  fi
+
+  make_layout "${shared}/one/two/node"
+  for folder in "${shared}/one" "${shared}/one/two"; do
+    [[ "$(folder_mode "${folder}")" == "755" ]] ||
+      fail "${implementation} (${cause}) left ${folder#"${test_root}/"} with mode $(folder_mode "${folder}")"
+  done
+  [[ "$(folder_mode "${shared}")" == "775" ]] ||
+    fail "${implementation} changed the mode of a parent folder it did not make"
+
+  # The next deployment beside it finds that folder, and doesn't change it either.
+  chmod 0775 "${shared}/one/two"
+  make_layout "${shared}/one/two/other"
+  [[ "$(folder_mode "${shared}/one/two")" == "775" ]] ||
+    fail "${implementation} changed the mode of an existing parent folder"
+
+  # What stands in the way is reported, not replaced.
+  : > "${test_root}/file"
+  if dispatcher_make_parent_folders "${test_root}/file/below/node" 2>/dev/null; then
+    fail "made a folder below a file"
+  fi
+)
+
 # With arguments, run only those cases, such as openssl or dingo:musashi. Each
 # case has its own temporary folder, so several can run side by side.
 cases=("$@")
 (( ${#cases[@]} > 0 )) || cases=(
-  openssl
+  openssl parents
   dingo:preview dingo:mainnet dingo:musashi dingo:dijkstra
   amaru:preprod amaru:mainnet
 )
@@ -2372,6 +2442,12 @@ for test_case in "${cases[@]}"; do
       assert_openssl3_deployment_contract cnode
       assert_openssl3_deployment_contract dingo
       assert_openssl3_deployment_contract amaru
+      ;;
+    parents)
+      for implementation in cnode dingo amaru; do
+        assert_parent_folders "${implementation}" umask
+        assert_parent_folders "${implementation}" acl
+      done
       ;;
     dingo:*) run_alternate_profile_test dingo "${test_case#*:}" 3001 ;;
     amaru:*) run_alternate_profile_test amaru "${test_case#*:}" 3000 ;;
