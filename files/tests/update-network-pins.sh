@@ -69,7 +69,7 @@ reset_fixtures() {
     done
   done
   # Mainnet, preprod and preview: the book's config is its own, and only the
-  # network data in it matters to the tool.
+  # network data and the genesis files it names matter to the tool.
   for network in mainnet preprod preview; do
     cp -R "${ROOT_DIR}/files/configs/cnode/${network}" "${REPO}/files/configs/cnode/${network}"
     mkdir -p "${PUBLIC_BOOK}/${network}"
@@ -78,9 +78,8 @@ reset_fixtures() {
       "${REPO}/files/configs/cnode/${network}/config.json" > "${PUBLIC_BOOK}/${network}/config.json"
     jq '.localRoots = [] | .bootstrapPeers = [{address: "bootstrap.example", port: 3001}]' \
       "${REPO}/files/configs/cnode/${network}/topology.json" > "${PUBLIC_BOOK}/${network}/topology.json"
-    for name in peer-snapshot.json checkpoints.json; do
-      path="${REPO}/files/configs/cnode/${network}/${name}"
-      [[ -f "${path}" ]] && cp "${path}" "${PUBLIC_BOOK}/${network}/${name}"
+    for path in "${REPO}/files/configs/cnode/${network}"/{*-genesis,peer-snapshot,checkpoints}.json; do
+      [[ ! -f "${path}" ]] || cp "${path}" "${PUBLIC_BOOK}/${network}/"
     done
   done
 }
@@ -257,6 +256,76 @@ bash "${TOOL}" preview || fail "preview update failed"
 [[ ! -e "${REPO}/files/configs/cnode/preview/checkpoints.json" ]] || fail "preview still ships checkpoints"
 jq -e 'has("CheckpointsFile") | not' "${REPO}/files/configs/cnode/preview/config.json" >/dev/null ||
   fail "preview's config still points at checkpoints"
+
+# The book corrects a genesis: the update has its exact bytes and says so. It is
+# still the same chain, so an older snapshot is not followed, as ever.
+reset_fixtures
+preview="${REPO}/files/configs/cnode/preview"
+corrected="${PUBLIC_BOOK}/preview/dijkstra-genesis.json"
+sed 's/"minPoolMargin": [0-9.]*/"minPoolMargin": 0.99/' "${preview}/dijkstra-genesis.json" > "${corrected}"
+cmp -s "${corrected}" "${preview}/dijkstra-genesis.json" && fail "the fixture did not correct the genesis"
+jq_edit "${PUBLIC_BOOK}/preview/config.json" --arg hash "$(b2sum -l 256 < "${corrected}" | cut -d' ' -f1)" '.DijkstraGenesisHash = $hash'
+jq_edit "${PUBLIC_BOOK}/preview/peer-snapshot.json" '.Point.blockPointSlot -= 1000'
+jq_edit "${PUBLIC_BOOK}/preview/topology.json" '.useLedgerAfterSlot -= 2000'
+cp -R "${preview}" "${TEST_ROOT}/expected"
+cp "${corrected}" "${TEST_ROOT}/expected/dijkstra-genesis.json"
+notice="${TEST_ROOT}/notice.md"
+bash "${TOOL}" preview --summary "${summary}" --notice "${notice}" || fail "preview genesis update failed"
+diff -r "${TEST_ROOT}/expected" "${preview}" || fail "the corrected genesis was not copied as it is, or something else changed"
+grep -qF "The genesis changed (\`dijkstra-genesis.json\`)" "${summary}" || fail "the corrected genesis was not flagged"
+grep -qF "Respin" "${summary}" && fail "a corrected genesis is not a respin"
+[[ ! -e "${notice}" ]] || fail "a genesis the repository has needs no notice"
+before="$(checkout_hash)"
+bash "${TOOL}" preview | grep -qF "is up to date" || fail "second preview run should be up to date"
+[[ "$(checkout_hash)" == "${before}" ]] || fail "second preview run changed the checkout"
+
+# A missing final newline is another file to the node and to Dingo's database.
+reset_fixtures
+conway="${REPO}/files/configs/cnode/mainnet/conway-genesis.json"
+printf '%s' "$(cat "${conway}")" > "${conway}.next"
+cmp -s "${conway}.next" "${conway}" && fail "the fixture did not reformat the genesis"
+mv -f "${conway}.next" "${conway}"
+bash "${TOOL}" mainnet --summary "${summary}" || fail "mainnet genesis update failed"
+cmp -s "${conway}" "${PUBLIC_BOOK}/mainnet/conway-genesis.json" || fail "a reformatted genesis was not replaced"
+
+# A file that isn't the one the book's config gives the hash of.
+reset_fixtures
+jq_edit "${PUBLIC_BOOK}/preview/dijkstra-genesis.json" '.minPoolMargin = 0.99'
+jq_edit "${PUBLIC_BOOK}/preview/config.json" '.DijkstraGenesisHash = ("0" * 64)'
+expect_refusal preview "does not match the hash"
+
+# Another Shelley genesis is another chain, on a public network too.
+reset_fixtures
+jq_edit "${PUBLIC_BOOK}/preprod/shelley-genesis.json" '.systemStart = "2030-01-01T00:00:00Z"'
+jq_edit "${PUBLIC_BOOK}/preprod/topology.json" '.useLedgerAfterSlot = 0'
+jq_edit "${PUBLIC_BOOK}/preprod/peer-snapshot.json" '.Point.blockPointSlot = 5000'
+bash "${TOOL}" preprod --summary "${summary}" || fail "preprod respin failed"
+grep -qF "Respin" "${summary}" || fail "preprod's respin was not flagged"
+cmp -s "${REPO}/files/configs/cnode/preprod/shelley-genesis.json" "${PUBLIC_BOOK}/preprod/shelley-genesis.json" ||
+  fail "preprod's new genesis was not copied as it is"
+[[ "$(jq -r '.Point.blockPointSlot' "${REPO}/files/configs/cnode/preprod/peer-snapshot.json")" == "5000" ]] ||
+  fail "preprod's respin kept the old chain's snapshot"
+
+# The book's config names a Dijkstra genesis that Guild's doesn't: a person has to
+# add it, so nothing changes, and every run says so.
+reset_fixtures
+preprod="${REPO}/files/configs/cnode/preprod"
+rm -f "${preprod}/dijkstra-genesis.json"
+jq_edit "${preprod}/config.json" 'del(.DijkstraGenesisFile)'
+jq_edit "${PUBLIC_BOOK}/preprod/config.json" '.DijkstraGenesisFile = "dijkstra-genesis.json" | .MinNodeVersion = "99.1.0"'
+before="$(checkout_hash)"
+for _ in 1 2; do
+  rm -f "${notice}"
+  bash "${TOOL}" preprod --notice "${notice}" | grep -qF "is up to date" || fail "a new genesis was not left to a person"
+  [[ "$(head -n 1 "${notice}")" == "Network pins: the book adds dijkstra-genesis.json to preprod" ]] || fail "the notice has no title"
+  grep -qF "cardano-node \`99.1.0\`" "${notice}" || fail "the notice does not name the node the book asks for"
+  [[ "$(checkout_hash)" == "${before}" ]] || fail "a new genesis changed the checkout"
+done
+bash "${TOOL}" preprod | grep -qF "names \`dijkstra-genesis.json\`" || fail "a run by hand does not show the new genesis"
+grow_snapshot "${PUBLIC_BOOK}/preprod/peer-snapshot.json" 1 999999999
+bash "${TOOL}" preprod --summary "${summary}" || fail "a new genesis stopped the snapshot update"
+grep -qF "names \`dijkstra-genesis.json\`" "${summary}" || fail "the summary hides the new genesis"
+[[ ! -e "${preprod}/dijkstra-genesis.json" ]] || fail "a genesis was added that the config does not name"
 
 # Snapshots the node would refuse.
 reset_fixtures

@@ -1,8 +1,10 @@
 name: Network pins
 
-# Proposes pin updates for the pre-release networks, and peer snapshot, ledger and
-# checkpoint updates for every network that runs GenesisMode, copied from the book
-# into this repository. A person merges them, and operators then redeploy. GitHub
+# Proposes pin updates for the pre-release networks, and peer snapshot, ledger,
+# checkpoint and genesis updates for every network, copied from the book into this
+# repository. A person merges them, and operators then redeploy. The title of a
+# proposal says when a genesis file changed. A genesis file that the book adds to
+# mainnet, preprod or preview needs more than a copy, so it gets an issue. GitHub
 # runs schedules only from the default branch, so this file has to be there even
 # while PINS_BRANCH points elsewhere.
 #
@@ -53,7 +55,8 @@ jobs:
       - name: Update pins from what the network publishes
         id: update
         run: |
-          bash files/tools/update-network-pins.sh "${NETWORK}" --summary "${RUNNER_TEMP}/summary.md"
+          bash files/tools/update-network-pins.sh "${NETWORK}" \
+            --summary "${RUNNER_TEMP}/summary.md" --notice "${RUNNER_TEMP}/notice.md"
           paths=("files/configs/cnode/${NETWORK}")
           overlay="files/node-implementations/cnode/networks/${NETWORK}.json"
           [[ -f "${overlay}" ]] && paths+=("${overlay}")
@@ -61,6 +64,10 @@ jobs:
           git add -A -- "${paths[@]}"
           changed=false
           git diff --cached --quiet HEAD -- "${paths[@]}" || changed=true
+          title="pins(${NETWORK}): update to what the network requires"
+          git diff --cached --quiet HEAD -- "files/configs/cnode/${NETWORK}/*-genesis.json" ||
+            title="pins(${NETWORK}): genesis changed, check before merging"
+          printf 'title=%s\n' "${title}" >> "${GITHUB_OUTPUT}"
           printf 'changed=%s\n' "${changed}" >> "${GITHUB_OUTPUT}"
           printf 'paths=%s\n' "${paths[*]}" >> "${GITHUB_OUTPUT}"
       - name: Compare with the proposal branch
@@ -99,11 +106,13 @@ jobs:
       - name: Push the update to the candidate branch
         id: candidate
         if: steps.compare.outputs.propose == 'true'
+        env:
+          TITLE: ${{ steps.update.outputs.title }}
         run: |
           git config user.name "${{ secrets.REPO_SCOPED_USER }}"
           git config user.email "${{ secrets.REPO_SCOPED_EMAIL }}"
           git switch -C "${PROPOSAL}"
-          git commit -m "pins(${NETWORK}): update to what the network requires"
+          git commit -m "${TITLE}"
           git push --force origin "HEAD:refs/heads/${CANDIDATE}"
           printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
       - name: Deploy it and follow the chain with a real node
@@ -115,6 +124,7 @@ jobs:
         if: steps.compare.outputs.propose == 'true'
         env:
           TESTED: ${{ steps.candidate.outputs.sha }}
+          TITLE: ${{ steps.update.outputs.title }}
         run: |
           git push --force origin "${TESTED}:refs/heads/${PROPOSAL}"
           body="${RUNNER_TEMP}/summary.md"
@@ -123,10 +133,10 @@ jobs:
           number="$(gh pr list --head "${PROPOSAL}" --base "${PINS_BRANCH}" --state open \
             --json number --jq '.[0].number // empty')"
           if [[ -n "${number}" ]]; then
-            gh pr edit "${number}" --body-file "${body}"
+            gh pr edit "${number}" --title "${TITLE}" --body-file "${body}"
           else
             gh pr create --base "${PINS_BRANCH}" --head "${PROPOSAL}" \
-              --title "pins(${NETWORK}): update to what the network requires" --body-file "${body}"
+              --title "${TITLE}" --body-file "${body}"
           fi
       - name: Delete the candidate branch
         id: cleanup
@@ -135,6 +145,21 @@ jobs:
           # Also removes one a cancelled run left behind.
           if git ls-remote --exit-code --heads origin "refs/heads/${CANDIDATE}" >/dev/null; then
             git push --quiet origin --delete "${CANDIDATE}"
+          fi
+      - name: Report a genesis file a person has to add
+        if: "!cancelled() && steps.update.outcome == 'success'"
+        run: |
+          notice="${RUNNER_TEMP}/notice.md"
+          [[ -s "${notice}" ]] || exit 0
+          # Its first line is the title. One issue is enough, also after a person closed it.
+          title="$(head -n 1 "${notice}")"
+          issues="$(gh issue list --state all --search "in:title \"${title}\"" --json title,url)"
+          known="$(jq -r --arg title "${title}" '[.[] | select(.title == $title)][0].url // empty' <<< "${issues}")"
+          if [[ -n "${known}" ]]; then
+            printf 'Already reported: %s\n' "${known}"
+          else
+            tail -n +3 "${notice}" > "${RUNNER_TEMP}/notice-body.md"
+            gh issue create --title "${title}" --body-file "${RUNNER_TEMP}/notice-body.md"
           fi
       - name: Report a failure
         if: failure()
