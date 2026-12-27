@@ -401,6 +401,31 @@ cmp -s "${DIJKSTRA_OVERLAY}" "${ROOT_DIR}/files/node-implementations/cnode/netwo
   fail "dijkstra kept its own node pin after the shared one caught up"
 grep -qF "| cardano-node | 99.10.0 | 99.10.1 |" "${summary}" || fail "summary does not show the return to the shared node"
 
+# The token goes to GitHub's API and nowhere else: not to the book, and not with
+# the download of a release. This curl notes each URL that is sent the token.
+mkdir "${TEST_ROOT}/bin"
+cat > "${TEST_ROOT}/bin/curl" <<CURL
+#!/usr/bin/env bash
+for url; do :; done
+printf '%s\n' "\${url}" >> "${TEST_ROOT}/requests"
+[[ "\$*" != *test-token* ]] || printf '%s\n' "\${url}" >> "${TEST_ROOT}/requests-with-token"
+exec "$(command -v curl)" "\$@"
+CURL
+chmod 0755 "${TEST_ROOT}/bin/curl"
+reset_fixtures
+book_requires dijkstra "99.10.0"
+fake_release IntersectMBO/cardano-node 99.10.0 99.10.0 99.0.0.0 \
+  cardano-node-99.10.0-linux-amd64.tar.gz cardano-node-99.10.0-linux-arm64.tar.gz
+for network in mainnet dijkstra; do
+  PATH="${TEST_ROOT}/bin:${PATH}" GH_TOKEN="test-token" bash "${TOOL}" "${network}" --summary "${summary}" >/dev/null ||
+    fail "${network} update with a token failed"
+done
+for url in "${PINS_PUBLIC_BOOK_BASE}/mainnet/config.json" "${PINS_BOOK_BASE}/dijkstra/config.json" "${PINS_API_BASE}/assets/99.10.0.tar.gz"; do
+  grep -qxF -- "${url}" "${TEST_ROOT}/requests" || fail "${url} was not requested, so the token check proves nothing"
+done
+[[ "$(cat "${TEST_ROOT}/requests-with-token")" == "${PINS_API_BASE}/repos/IntersectMBO/cardano-node/releases/tags/99.10.0" ]] ||
+  fail "the GitHub token was sent to: $(cat "${TEST_ROOT}/requests-with-token")"
+
 # Refusals, each leaving the checkout as it was.
 reset_fixtures
 pin_musashi
