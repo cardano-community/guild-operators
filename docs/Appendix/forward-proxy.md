@@ -276,7 +276,7 @@ upgrade.
 | Telegram alerts (`TG_BOT_TOKEN` set) | `api.telegram.org` |
 | `setup-grest.sh` | `raw.githubusercontent.com`, `api.github.com`, `github.com` (PostgREST), `www.haproxy.org` over plain HTTP (HAProxy source), `share.koios.rest` (pg_cardano, pool metadata fetcher), `api.koios.rest` (API specification) |
 | gRest cron jobs and `grest-poll.sh` | `github.com` (Token Registry), `raw.githubusercontent.com` (pool groups), `api.koios.rest` (API specification) |
-| `setup_mon.sh` (legacy monitoring) | `github.com` (Prometheus, node_exporter), `dl.grafana.com`, `raw.githubusercontent.com` (dashboards) |
+| `setup_mon.sh` (legacy monitoring) | `github.com` (Prometheus, Dashglass releases), `raw.githubusercontent.com` (Cardano node dashboard) |
 | Docker image build | Debian package mirrors, plus the `guild-deploy.sh` hosts above |
 
 ## Tools that don't use curl {: #non-curl}

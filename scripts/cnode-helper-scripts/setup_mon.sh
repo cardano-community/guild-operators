@@ -6,25 +6,22 @@
 ######################################################################
 CNODE_IP=127.0.0.1
 CNODE_PORT=12798
-GRAFANA_HOST=0.0.0.0
-GRAFANA_PORT=5000
+DASHGLASS_HOST=0.0.0.0
+DASHGLASS_PORT=5000
 PROJ_PATH=/opt/cardano/monitoring
 PROM_HOST=127.0.0.1
 PROM_PORT=9090
-NEXP_PORT=$(( PROM_PORT + 1 ))
 
 ######################################################################
 #### Static Variables
 ######################################################################
-ARCHS=("darwin-amd64" "linux-amd64"  "linux-armv6" "linux-arm64" "linux-aarch64")
+ARCHS=("darwin-amd64" "linux-amd64" "linux-armv6" "linux-arm64" "darwin-arm64")
 TMP_DIR=$(mktemp -d "/tmp/cnode_monitoring.XXXXXXXX")
-PROM_VER=2.35.0
-GRAF_VER=8.5.1
-NEXP_VER=1.3.1
-NEXP="node_exporter"
-SKY_DB_URL="https://raw.githubusercontent.com/Oqulent/SkyLight-Pool/master/Haskel_Node_SKY_Relay1_Dash.json"
-IOHK_DB="cardano-application-dashboard-v2.json"
-IOHK_DB_URL="https://raw.githubusercontent.com/input-output-hk/cardano-ops/master/modules/grafana/cardano/$IOHK_DB"
+PROM_REPO="prometheus/prometheus"
+DASHGLASS_REPO="bleemeo/dashglass"
+BIN_DIR="/usr/local/bin"
+DASHBOARD_NAME="cardano-application-dashboard-v2.yaml"
+DASHBOARD_URL="https://raw.githubusercontent.com/cardano-community/guild-operators/master/files/monitoring/$DASHBOARD_NAME"
 export CNODE_IP CNODE_PORT PROJ_PATH TMP_DIR
 DEBUG="N"
 
@@ -50,7 +47,11 @@ message() {
 get_idx () {
     case $OSTYPE in
         "darwin"*)
-            IDX=0
+            if [[ $HOSTTYPE == *"arm64"* || $HOSTTYPE == *"aarch64"* ]]; then
+                IDX=4
+            else
+                IDX=0
+            fi
         ;;
         "linux-gnu"*)
             if [[ $HOSTTYPE == *"x86_64"* ]]; then
@@ -72,6 +73,20 @@ get_idx () {
     echo $IDX
 }
 
+latest_tag() {
+    local repo="$1" url tag
+    url="https://github.com/${repo}/releases/latest"
+    if [[ -n "$CURL" ]]; then
+        tag=$("$CURL" -fsSLI -o /dev/null -w '%{url_effective}' "$url" | sed 's#.*/tag/##')
+    else
+        tag=$("$WGET" --no-check-certificate --server-response --spider --max-redirect=0 "$url" 2>&1 | awk '/^[[:space:]]*Location:/{print $2}' | tail -n 1 | sed 's#.*/tag/##')
+    fi
+    if [[ -z "$tag" || "$tag" == "$url" ]]; then
+        return 1
+    fi
+    printf '%s\n' "$tag"
+}
+
 dl() {
     DL_URL="${1}"
     OUTPUT="${TMP_DIR}/$(basename "$DL_URL")"
@@ -85,11 +100,20 @@ dl() {
     esac
 }
 
+install_bin() {
+    local src="$1" name="$2"
+    if [[ -w "$BIN_DIR" ]]; then
+        install -m 0755 "$src" "$BIN_DIR/$name"
+    else
+        sudo install -m 0755 "$src" "$BIN_DIR/$name"
+    fi
+}
+
 usage() {
   cat <<EOF >&2
 Usage: $(basename "$0") [-d directory] [-h hostname] [-p port]
-Setup monitoring using Prometheus and Grafana for Cardano Node
--d directory      Directory where you'd like to deploy the packages for prometheus , node exporter and grafana
+Setup monitoring using Prometheus and Dashglass for Cardano Node
+-d directory      Directory where you'd like to deploy the configuration and data for prometheus and dashglass
 -i IP/hostname    IPv4 address or a FQDN/DNS name where your cardano-node (relay) is running (check for hasPrometheus in config.json; eg: 127.0.0.1 if same machine as cardano-node)
 -p port           Port at which your cardano-node is exporting stats (check for hasPrometheus in config.json; eg: 12798)
 EOF
@@ -109,7 +133,7 @@ fi
 CURL=$(command -v curl)
 WGET=$(command -v wget)
 
-DL=${CURL:=$WGET}
+DL=${CURL:-$WGET}
 
 if  [ -z "$DL" ]; then
     message 'You need to have "wget" or "curl" to be installed\nand accessable by PATH environment to continue...\nExiting.'
@@ -141,43 +165,61 @@ while getopts :d:i:p: opt; do
 done
 shift "$((OPTIND -1))"
 
-if [ -e "$PROJ_PATH" ]; then
-    message "The \"$PROJ_PATH\" directory exist pls move or delete it.\nExiting."
+if [[ -e "$PROJ_PATH" && ! -d "$PROJ_PATH" ]]; then
+    message "The \"$PROJ_PATH\" path exists and is not a directory.\nExiting."
 fi
 
 IDX=$(get_idx)
 
+case ${ARCHS[IDX]} in
+    linux-amd64|linux-arm64|darwin-arm64)
+        DASHGLASS_ASSET="dashglass-${ARCHS[IDX]}"
+        ;;
+    *)
+        message "Dashglass does not provide a binary for ${ARCHS[IDX]}"
+        ;;
+esac
+
 trap clean_up  SIGHUP SIGINT SIGQUIT SIGTRAP SIGABRT SIGTERM
 
-PROM_URL="https://github.com/prometheus/prometheus/releases/download/v$PROM_VER/prometheus-$PROM_VER.${ARCHS[IDX]}.tar.gz"
-GRAF_URL="https://dl.grafana.com/oss/release/grafana-$GRAF_VER.${ARCHS[IDX]}.tar.gz"
-NEXP_URL="https://github.com/prometheus/$NEXP/releases/download/v$NEXP_VER/$NEXP-$NEXP_VER.${ARCHS[IDX]}.tar.gz"
+if [[ ! -f "$PROJ_PATH/auth.yaml" ]]; then
+    if [[ -z "${DASHGLASS_PWD:-}" ]]; then
+        printf 'Enter a password for the Dashglass admin user: ' >&2
+        if ! read -rs DASHGLASS_PWD; then
+            echo >&2
+            message "DASHGLASS_PWD is not set and no password could be read.\nExiting."
+        fi
+        echo >&2
+    fi
+    if [[ ${#DASHGLASS_PWD} -lt 8 ]]; then
+        message "DASHGLASS_PWD must be at least 8 characters.\nExiting."
+    fi
+fi
+
+PROM_TAG=$(latest_tag "$PROM_REPO") || message "Could not determine the latest Prometheus release"
+PROM_VER="${PROM_TAG#v}"
+DASHGLASS_TAG=$(latest_tag "$DASHGLASS_REPO") || message "Could not determine the latest Dashglass release"
+
+PROM_URL="https://github.com/${PROM_REPO}/releases/download/v$PROM_VER/prometheus-$PROM_VER.${ARCHS[IDX]}.tar.gz"
+DASHGLASS_URL="https://github.com/${DASHGLASS_REPO}/releases/download/${DASHGLASS_TAG}/${DASHGLASS_ASSET}"
+
+PROM_DIR="$PROJ_PATH/prometheus"
+DASH_DIR="$PROJ_PATH/dashboards"
+SYSD_DIR="$PROJ_PATH/systemd"
 
 echo ""
 echo -e "Downloading prometheus v$PROM_VER..." >&2
 $DBG dl "$PROM_URL"
 
-echo -e "Downloading grafana v$GRAF_VER..." >&2
-$DBG dl "$GRAF_URL"
+echo -e "Downloading dashglass $DASHGLASS_TAG..." >&2
+$DBG dl "$DASHGLASS_URL"
 
-echo -e "Downloading exporter v$NEXP_VER..." >&2
-$DBG dl "$NEXP_URL"
-
-echo -e "Downloading grafana dashboard(s)..." >&2
-
-echo -e "  - SKYLight Monitoring Dashboard" >&2
-$DBG dl "$SKY_DB_URL"
-
-echo -e "  - IOHK Monitoring Dashboard" >&2
-$DBG dl "$IOHK_DB_URL"
+if [[ ! -f "$DASH_DIR/$DASHBOARD_NAME" ]]; then
+    echo -e "Downloading Cardano node dashboard..." >&2
+    $DBG dl "$DASHBOARD_URL"
+fi
 
 echo ""
-
-PROM_DIR="$PROJ_PATH/prometheus"
-GRAF_DIR="$PROJ_PATH/grafana"
-NEXP_DIR="$PROJ_PATH/exporters"
-DASH_DIR="$PROJ_PATH/dashboards"
-SYSD_DIR="$PROJ_PATH/systemd"
 
 mkdir -p "$PROJ_PATH" 2>/dev/null
 rc=$?
@@ -188,88 +230,54 @@ if [[ "$rc" != 0 ]]; then
   chmod 750 "$PROJ_PATH"
   echo "NOTE: No worries, sudo worked !! Moving on .."
 fi
-mkdir -p "$PROM_DIR" "$GRAF_DIR" "$NEXP_DIR" "$DASH_DIR" "$SYSD_DIR"
+mkdir -p "$PROM_DIR" "$PROM_DIR/data" "$DASH_DIR" "$SYSD_DIR"
 
-tar zxC "$PROM_DIR" -f "$TMP_DIR"/*prome*gz --strip-components 1
-tar zxC "$GRAF_DIR" -f "$TMP_DIR"/*graf*gz --strip-components 1
-tar zxC "$TMP_DIR" -f "$TMP_DIR"/*node_exporter*gz --strip-components 1
+echo -e "Installing binaries to $BIN_DIR..." >&2
+tar zxC "$TMP_DIR" -f "$TMP_DIR"/prometheus-*.tar.gz --strip-components 1
+install_bin "$TMP_DIR/prometheus" "prometheus"
+install_bin "$TMP_DIR/$DASHGLASS_ASSET" "dashglass"
+
+if [[ ! -f "$PROJ_PATH/auth.yaml" ]]; then
+    echo -e "Creating Dashglass admin user..." >&2
+    if ! printf '%s\n' "$DASHGLASS_PWD" | "$BIN_DIR/dashglass" user -auth-file "$PROJ_PATH/auth.yaml" add admin admin; then
+        message "Failed to create Dashglass admin user."
+    fi
+else
+    echo -e "Keeping existing Dashglass auth config: $PROJ_PATH/auth.yaml" >&2
+fi
+unset DASHGLASS_PWD
+
+if [[ ! -f "$DASH_DIR/$DASHBOARD_NAME" ]]; then
+    mv "$TMP_DIR/$DASHBOARD_NAME" "$DASH_DIR/$DASHBOARD_NAME"
+    if [[ ! -f "$DASH_DIR/$DASHBOARD_NAME" ]]; then
+        message "Could not install dashboard from $DASHBOARD_URL"
+    fi
+else
+    echo -e "Keeping existing dashboard: $DASH_DIR/$DASHBOARD_NAME" >&2
+fi
 
 echo -e "Configuring components" >&2
 
-mv "$TMP_DIR/node_exporter" "$NEXP_DIR/"
-chmod +x "$NEXP_DIR"/*
+for dir in consoles console_libraries; do
+    if [[ ! -e "$PROM_DIR/$dir" ]]; then
+        mv "$TMP_DIR/$dir" "$PROM_DIR/"
+    fi
+done
 
-# Fix grafana's datasource.
-sed -e "s#Prometheus#prometheus#g" "$TMP_DIR"/*.json -i
-cp -pR "$TMP_DIR"/*.json "$DASH_DIR/"
+if [[ ! -f "$PROM_DIR/prometheus.yml" ]]; then
+    mv "$TMP_DIR/prometheus.yml" "$PROM_DIR/prometheus.yml"
 
-HOSTNAME=$(hostname)
+    HOSTNAME=$(hostname)
 
-sed -e "s/http_addr.*/http_addr = $GRAFANA_HOST/g" -e "s/http_port = 3000/http_port = $GRAFANA_PORT/g" "$GRAF_DIR"/conf/defaults.ini -i
-sed -e "s#\(^scrape_configs:.*\)#\1\n\
+    sed -e "s#\(^scrape_configs:.*\)#\1\n\
   - job_name: '${HOSTNAME}_cardano_node'\n\
     static_configs:\n\
-    - targets: ['$CNODE_IP:$CNODE_PORT']\n\
-  - job_name: '${HOSTNAME}_node_exporter'\n\
-    static_configs:\n\
-    - targets: ['$CNODE_IP:$NEXP_PORT']#g" -e "s#localhost:9090#$PROM_HOST:$PROM_PORT#g" "$PROM_DIR"/prometheus.yml -i
+    - targets: ['$CNODE_IP:$CNODE_PORT']#g" -e "s#localhost:9090#$PROM_HOST:$PROM_PORT#g" "$PROM_DIR"/prometheus.yml -i
+else
+    echo -e "Keeping existing Prometheus config: $PROM_DIR/prometheus.yml" >&2
+fi
 
-echo "Registering Prometheus as datasource in Grafana.."
-
-cat > "$GRAF_DIR"/conf/provisioning/datasources/prometheus.yaml <<EOF
-# # config file version
-apiVersion: 1
-
-deleteDatasources:
-  - name: prometheus
-    orgId: 1
-
-datasources:
-#   # <string, required> name of the datasource. Required
-  - name: prometheus
-    type: prometheus
-    access: proxy
-    orgId: 1
-    url: http://$PROM_HOST:$PROM_PORT
-    password:
-    user:
-    database:
-    basicAuth:
-    basicAuthUser:
-    basicAuthPassword:
-    withCredentials:
-    isDefault: 1
-    jsonData:
-      graphiteVersion: "1.1"
-      tlsAuth: false
-      tlsAuthWithCACert: false
-    #  httpHeaderName1: "Authorization"
-    #secureJsonData:
-    #  tlsCACert: "..."
-    #  tlsClientCert: "..."
-    #  tlsClientKey: "..."
-    #  # <openshift\kubernetes token example>
-    #  httpHeaderValue1: "Bearer xf5yhfkpsnmgo"
-    version: 1
-    # <bool> allow users to edit datasources from the UI.
-    editable: true
-EOF
-
-cat > "$GRAF_DIR"/conf/provisioning/dashboards/cardano.yaml <<EOF
-# # config file version
-apiVersion: 1
-
-providers:
- - name: 'Cardano Node'
-   orgId: 1
-   folder: ''
-   folderUid: ''
-   type: file
-   options:
-     path: $DASH_DIR
-EOF
-
-
+if [[ ! -f "$SYSD_DIR/prometheus.service" ]]; then
 cat > "$SYSD_DIR"/prometheus.service <<EOF
 [Unit]
 Description=Prometheus Server
@@ -278,8 +286,9 @@ After=network-online.target
 
 [Service]
 User=$(whoami)
+Group=$(id -gn)
 Restart=on-failure
-ExecStart=$PROM_DIR/prometheus \
+ExecStart=$BIN_DIR/prometheus \
   --config.file=$PROM_DIR/prometheus.yml \
   --storage.tsdb.path=$PROM_DIR/data --web.listen-address=$PROM_HOST:$PROM_PORT
 WorkingDirectory=$PROM_DIR
@@ -288,47 +297,34 @@ LimitNOFILE=10000
 [Install]
 WantedBy=multi-user.target
 EOF
+fi
 
-cat > "$SYSD_DIR"/node_exporter.service <<EOF
+if [[ ! -f "$SYSD_DIR/dashglass.service" ]]; then
+cat > "$SYSD_DIR"/dashglass.service <<EOF
 [Unit]
-Description=Node Exporter
+Description=Dashglass Prometheus dashboards
+After=network-online.target
 Wants=network-online.target
-After=network-online.target
 
 [Service]
+Type=simple
 User=$(whoami)
+Group=$(id -gn)
+WorkingDirectory=$PROJ_PATH
+ExecStart=$BIN_DIR/dashglass -disable-grafana-com -listen $DASHGLASS_HOST:$DASHGLASS_PORT -prometheus-url http://$PROM_HOST:$PROM_PORT -dashboards-dir $DASH_DIR
 Restart=on-failure
-ExecStart=$NEXP_DIR/node_exporter --collector.systemd --web.listen-address="$CNODE_IP:$NEXP_PORT"
-WorkingDirectory=$NEXP_DIR
-LimitNOFILE=3500
+RestartSec=5
 
 [Install]
-WantedBy=default.target
+WantedBy=multi-user.target
 EOF
-
-cat > "$SYSD_DIR"/grafana-server.service <<EOF
-[Unit]                                                                                          
-Description=Grafana instance                                                                    
-Documentation=http://docs.grafana.org                                                           
-Wants=network-online.target                                                                     
-After=network-online.target
-
-[Service]
-User=$(whoami)
-Restart=on-failure
-ExecStart=$GRAF_DIR/bin/grafana-server web
-WorkingDirectory=$GRAF_DIR
-LimitNOFILE=10000
-
-[Install]
-WantedBy=default.target
-EOF
+fi
 
 echo "Creating service files as root.."
-sudo cp "$SYSD_DIR"/*.service /etc/systemd/system/
+sudo cp -n "$SYSD_DIR"/*.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl start node_exporter prometheus grafana-server
-sudo systemctl enable node_exporter prometheus grafana-server
+sudo systemctl enable prometheus dashglass
+sudo systemctl restart prometheus dashglass
 
 echo -e "
 =====================================================
@@ -337,16 +333,8 @@ Installation is completed
 
 - Prometheus (default): http://$PROM_HOST:$PROM_PORT/metrics
     Node metrics:       http://$CNODE_IP:$CNODE_PORT
-    Node exp metrics:   http://$CNODE_IP:$NEXP_PORT
-- Grafana (default):    http://$GRAFANA_HOST:$GRAFANA_PORT
-
-
-You need to do the following to configure grafana:
-0. The services should already be started, verify if you can login to grafana, and prometheus. If using 127.0.0.1 as IP, you can check via curl
-1. Login to grafana as admin/admin (http://$GRAFANA_HOST:$GRAFANA_PORT)
-2. Add \"prometheus\" (all lowercase) datasource (http://$PROM_HOST:$PROM_PORT)
-3. Create a new dashboard by importing dashboards (left plus sign).
-  - Sometimes, the individual panel's \"prometheus\" datasource needs to be refreshed.
+- Dashglass (default):  http://$DASHGLASS_HOST:$DASHGLASS_PORT
+    Admin user:         admin (password set during setup)
 
 Enjoy...
 " >&2

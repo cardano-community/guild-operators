@@ -1,0 +1,699 @@
+apiVersion: v1
+kind: Dashboard
+metadata:
+  name: cardano-application-metrics-v2
+spec:
+  display:
+    name: 'Cardano: Application metrics v2'
+  panels:
+    current-node-version:
+      kind: Panel
+      spec:
+        display:
+          name: Current Node Version
+        plugin:
+          kind: StatChart
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: min(cardano_node_cli_version_major)
+                seriesNameFormat: 'Node Major Version:'
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: min(cardano_node_cli_version_minor)
+                seriesNameFormat: 'Node Minor Version:'
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: min(cardano_node_cli_version_patch)
+                seriesNameFormat: 'Node Patch Version:'
+    current-protocol-era:
+      kind: Panel
+      spec:
+        display:
+          name: Current Protocol/Era
+        plugin:
+          kind: StatChart
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: min(cardano_node_config_isCardano)
+                seriesNameFormat: isCardanoProtocol
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: min(cardano_node_config_isShelley)
+                seriesNameFormat: isShelleyEra
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: min(cardano_node_config_isByron)
+                seriesNameFormat: isByronEra
+    current-protocol-version:
+      kind: Panel
+      spec:
+        display:
+          name: Current Protocol Version
+        plugin:
+          kind: StatChart
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: min(cardano_node_protocol_protocolVersion_major)
+                seriesNameFormat: Major protocol version
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: min(cardano_node_protocol_protocolVersion_minor)
+                seriesNameFormat: Minor protocol version
+    cardano-last-block-height:
+      kind: Panel
+      spec:
+        display:
+          name: Cardano Last Block Height
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            area: true
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: cardano_node_ChainDB_metrics_blockNum_int
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: cardano_node_metrics_blockNum_int
+    cardano-slot-height:
+      kind: Panel
+      spec:
+        display:
+          name: Cardano Slot Height
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            area: true
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: cardano_node_ChainDB_metrics_slotNum_int
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: cardano_node_metrics_slotNum_int
+    cardano-chain-density:
+      kind: Panel
+      spec:
+        display:
+          name: Cardano Chain Density
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            area: true
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: cardano_node_ChainDB_metrics_density_real / on(instance, job) cardano_node_genesis_activeSlotsCoeff * 100
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: cardano_node_metrics_density_real / on(instance, job) cardano_node_genesis_activeSlotsCoeff * 100
+    cardano-last-block-epoch:
+      kind: Panel
+      spec:
+        display:
+          name: Cardano Last Block Epoch
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            area: true
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: cardano_node_ChainDB_metrics_epoch_int
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: cardano_node_metrics_epoch_int
+    slot-leading-share-of-slots-led:
+      kind: Panel
+      spec:
+        display:
+          name: Slot leading share (% of slots led)
+          description: Calculated at a 1 hr averaging window
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            unit: percentunit
+            area: true
+            legend:
+              position: right
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: (rate(cardano_node_metrics_Forge_node_is_leader_int[1h])/rate(cardano_node_ChainDB_metrics_slotNum_int[1h])) / on(instance, job) cardano_node_genesis_activeSlotsCoeff
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: sum((rate(cardano_node_metrics_Forge_node_is_leader_int[1h])/rate(cardano_node_ChainDB_metrics_slotNum_int[1h])) / on(instance, job) cardano_node_genesis_activeSlotsCoeff)
+                seriesNameFormat: Total led slots
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: (rate(cardano_node_metrics_Forge_node_is_leader_int[1h])/rate(cardano_node_metrics_slotNum_int[1h])) / on(instance, job) cardano_node_genesis_activeSlotsCoeff
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: sum((rate(cardano_node_metrics_Forge_node_is_leader_int[1h])/rate(cardano_node_metrics_slotNum_int[1h])) / on(instance, job) cardano_node_genesis_activeSlotsCoeff)
+                seriesNameFormat: Total led slots
+    rejected-blocks-since-last-restart:
+      kind: Panel
+      spec:
+        display:
+          name: Rejected blocks since last restart
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            unit: short
+            min: 0
+            area: true
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: cardano_node_metrics_Forge_forged_int - cardano_node_metrics_Forge_adopted_int
+    cardano-last-block-slot:
+      kind: Panel
+      spec:
+        display:
+          name: Cardano Last Block Slot
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            area: true
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: cardano_node_ChainDB_metrics_slotInEpoch_int
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: cardano_node_metrics_slotInEpoch_int
+    missed-slots-rate-slots-s:
+      kind: Panel
+      spec:
+        display:
+          name: Missed slots rate (slots/s)
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            unit: short
+            area: true
+            legend:
+              position: right
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: rate(cardano_node_metrics_slotsMissedNum_int[1m])
+                seriesNameFormat: '{{instance}}'
+    block-sync-speed-blocks-min:
+      kind: Panel
+      spec:
+        display:
+          name: Block sync speed (blocks / min)
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            unit: short
+            area: true
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: rate(cardano_node_ChainDB_metrics_blockNum_int[150s])*60
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: rate(cardano_node_metrics_blockNum_int[150s])*60
+    block-utilization:
+      kind: Panel
+      spec:
+        display:
+          name: Block utilization (%)
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            unit: percentunit
+            min: 0
+            max: 1
+            area: true
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: quantile(0.5, cardano_node_metrics_blockfetchclient_blocksize / on(instance, job) (cardano_node_protocol_maxBlockBodySize + cardano_node_protocol_maxBlockHeaderSize))
+                seriesNameFormat: last
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: avg(avg_over_time(cardano_node_metrics_blockfetchclient_blocksize[15m]) / on(instance, job) (cardano_node_protocol_maxBlockBodySize + cardano_node_protocol_maxBlockHeaderSize))
+                seriesNameFormat: 15 min average
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: avg(avg_over_time(cardano_node_metrics_blockfetchclient_blocksize[4h]) / on(instance, job) (cardano_node_protocol_maxBlockBodySize + cardano_node_protocol_maxBlockHeaderSize))
+                seriesNameFormat: 4h average
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: avg(avg_over_time(cardano_node_metrics_blockfetchclient_blocksize[24h]) / on(instance, job) (cardano_node_protocol_maxBlockBodySize + cardano_node_protocol_maxBlockHeaderSize))
+                seriesNameFormat: 24h average
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: avg(avg_over_time(cardano_node_metrics_blockfetchclient_blocksize[7d]) / on(instance, job) (cardano_node_protocol_maxBlockBodySize + cardano_node_protocol_maxBlockHeaderSize))
+                seriesNameFormat: 7 days average
+    mempool-txs:
+      kind: Panel
+      spec:
+        display:
+          name: Mempool Txs
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            unit: short
+            area: true
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: avg(avg_over_time(cardano_node_metrics_txsInMempool_int[30m]))
+                seriesNameFormat: 30 min average
+    kes-periods-remaining:
+      kind: Panel
+      spec:
+        display:
+          name: KES Periods Remaining
+          description: KES periods remaining
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            unit: short
+            area: true
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: cardano_node_Forge_metrics_remainingKESPeriods_int
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: cardano_node_metrics_remainingKESPeriods_int
+    current-kes-period:
+      kind: Panel
+      spec:
+        display:
+          name: Current KES Period
+        plugin:
+          kind: StatChart
+          spec:
+            unit: short
+            decimals: 0
+            sparkline: true
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: avg(cardano_node_Forge_metrics_currentKESPeriod_int)
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: avg(cardano_node_metrics_currentKESPeriod_int)
+    kes-time-remaining-alternate-method:
+      kind: Panel
+      spec:
+        display:
+          name: KES Time Remaining (Alternate Method)
+          description: Secondary method of calculating the KES time remaining until expiration
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            unit: seconds
+            area: true
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: (cardano_node_genesis_slotLength * (cardano_node_genesis_slotsPerKESPeriod * ((cardano_node_decode_kesCreatedPeriod > -1) + cardano_node_genesis_maxKESEvolutions)) - on(instance, job) (cardano_node_genesis_slotLength * on(instance, job) cardano_node_ChainDB_metrics_slotNum_int))
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: (cardano_node_genesis_slotLength * (cardano_node_genesis_slotsPerKESPeriod * ((cardano_node_decode_kesCreatedPeriod > -1) + cardano_node_genesis_maxKESEvolutions)) - on(instance, job) (cardano_node_genesis_slotLength * on(instance, job) cardano_node_metrics_slotNum_int))
+    slot-length:
+      kind: Panel
+      spec:
+        display:
+          name: Slot length
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            unit: seconds
+            area: true
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: 1/rate(cardano_node_ChainDB_metrics_slotNum_int[600s])
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: 1/rate(cardano_node_metrics_slotNum_int[600s])
+    kes-time-remaining-until-expiration:
+      kind: Panel
+      spec:
+        display:
+          name: KES Time Remaining Until Expiration
+          description: KES time remaining
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            unit: seconds
+            area: true
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: cardano_node_Forge_metrics_remainingKESPeriods_int * on(instance, job) cardano_node_genesis_slotsPerKESPeriod * on(instance, job) cardano_node_genesis_slotLength
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: cardano_node_metrics_remainingKESPeriods_int * on(instance, job) cardano_node_genesis_slotsPerKESPeriod * on(instance, job) cardano_node_genesis_slotLength
+    decentralization-parameter-d:
+      kind: Panel
+      spec:
+        display:
+          name: Decentralization Parameter (d)
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            unit: short
+            area: true
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: cardano_node_protocol_decentralisationParam >= 0
+                seriesNameFormat: '{{instance}}'
+    node-current-residency-amount-of-live-data-mbytes:
+      kind: Panel
+      spec:
+        display:
+          name: Node current "residency" (amount of live data, MBytes)
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            unit: short
+            area: true
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: cardano_node_metrics_RTS_gcLiveBytes_int/(1024*1024)
+                seriesNameFormat: '{{instance}}'
+    node-resident-memory-os-rss-mbytes:
+      kind: Panel
+      spec:
+        display:
+          name: Node resident memory (OS RSS, MBytes)
+          description: Counts only memory that is physically free
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            area: true
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: cardano_node_metrics_Mem_resident_int/(1024*1024)
+                seriesNameFormat: '{{instance}}'
+    node-max-residency-amount-of-live-data-mbytes:
+      kind: Panel
+      spec:
+        display:
+          name: Node max "residency" (amount of live data, MBytes)
+        plugin:
+          kind: TimeSeriesChart
+          spec:
+            unit: short
+            area: true
+        queries:
+        - kind: TimeSeriesQuery
+          spec:
+            plugin:
+              kind: PrometheusTimeSeriesQuery
+              spec:
+                query: max_over_time(cardano_node_metrics_RTS_gcLiveBytes_int[24h])/(1024*1024)
+                seriesNameFormat: '{{instance}}'
+  layouts:
+  - kind: Grid
+    spec:
+      items:
+      - x: 0
+        y: 0
+        width: 8
+        height: 6
+        content:
+          $ref: '#/spec/panels/current-node-version'
+      - x: 8
+        y: 0
+        width: 8
+        height: 6
+        content:
+          $ref: '#/spec/panels/current-protocol-era'
+      - x: 16
+        y: 0
+        width: 8
+        height: 6
+        content:
+          $ref: '#/spec/panels/current-protocol-version'
+      - x: 0
+        y: 6
+        width: 8
+        height: 8
+        content:
+          $ref: '#/spec/panels/cardano-last-block-height'
+      - x: 8
+        y: 6
+        width: 8
+        height: 8
+        content:
+          $ref: '#/spec/panels/cardano-slot-height'
+      - x: 16
+        y: 6
+        width: 8
+        height: 8
+        content:
+          $ref: '#/spec/panels/cardano-chain-density'
+      - x: 0
+        y: 14
+        width: 8
+        height: 8
+        content:
+          $ref: '#/spec/panels/cardano-last-block-epoch'
+      - x: 8
+        y: 14
+        width: 8
+        height: 8
+        content:
+          $ref: '#/spec/panels/slot-leading-share-of-slots-led'
+      - x: 16
+        y: 14
+        width: 8
+        height: 8
+        content:
+          $ref: '#/spec/panels/rejected-blocks-since-last-restart'
+      - x: 0
+        y: 22
+        width: 8
+        height: 8
+        content:
+          $ref: '#/spec/panels/cardano-last-block-slot'
+      - x: 8
+        y: 22
+        width: 8
+        height: 8
+        content:
+          $ref: '#/spec/panels/missed-slots-rate-slots-s'
+      - x: 16
+        y: 22
+        width: 8
+        height: 8
+        content:
+          $ref: '#/spec/panels/block-sync-speed-blocks-min'
+      - x: 0
+        y: 30
+        width: 8
+        height: 8
+        content:
+          $ref: '#/spec/panels/block-utilization'
+      - x: 8
+        y: 30
+        width: 8
+        height: 8
+        content:
+          $ref: '#/spec/panels/mempool-txs'
+      - x: 16
+        y: 30
+        width: 8
+        height: 8
+        content:
+          $ref: '#/spec/panels/kes-periods-remaining'
+      - x: 0
+        y: 38
+        width: 8
+        height: 8
+        content:
+          $ref: '#/spec/panels/current-kes-period'
+      - x: 8
+        y: 38
+        width: 8
+        height: 8
+        content:
+          $ref: '#/spec/panels/kes-time-remaining-alternate-method'
+      - x: 16
+        y: 38
+        width: 8
+        height: 8
+        content:
+          $ref: '#/spec/panels/slot-length'
+      - x: 0
+        y: 46
+        width: 8
+        height: 8
+        content:
+          $ref: '#/spec/panels/kes-time-remaining-until-expiration'
+      - x: 8
+        y: 46
+        width: 8
+        height: 8
+        content:
+          $ref: '#/spec/panels/decentralization-parameter-d'
+      - x: 16
+        y: 46
+        width: 8
+        height: 8
+        content:
+          $ref: '#/spec/panels/node-current-residency-amount-of-live-data-mbytes'
+      - x: 0
+        y: 54
+        width: 8
+        height: 8
+        content:
+          $ref: '#/spec/panels/node-resident-memory-os-rss-mbytes'
+      - x: 8
+        y: 54
+        width: 8
+        height: 8
+        content:
+          $ref: '#/spec/panels/node-max-residency-amount-of-live-data-mbytes'
+  duration: 6h
