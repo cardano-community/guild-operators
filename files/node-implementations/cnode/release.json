@@ -44,11 +44,11 @@
       "artifacts": {
         "linux-x86_64": {
           "url": "https://share.koios.rest/api/public/dl/xFdZDfM4/bin/cardano-db-sync-13.9.0.1-x86_64.tar.gz",
-          "sha256": "64ccd11137add9e126e1bbe432813704eac258be69d991bf5e29bef3f34411e2"
+          "sha256": "99934c0034dd162d0e8b41bcbdd2e4284cd24d7eae7af8efd5e6d476ddff5b6e"
         },
         "linux-aarch64": {
           "url": "https://share.koios.rest/api/public/dl/xFdZDfM4/bin/cardano-db-sync-13.9.0.1-aarch64.tar.gz",
-          "sha256": "45656a3de63f940423e03dad8ac0d903b326d45546b7c2a53c59f99985502937"
+          "sha256": "b16989ad5ca0b92b98c01707b9563b5edda6a9d824608eb4a49e263870e3c714"
         }
       }
     }
