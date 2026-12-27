@@ -809,6 +809,28 @@ dispatcher_privileged() {
   fi
 }
 
+# Make the folders above a deployment that aren't there yet, and let only their
+# owner write to them: Dingo refuses to bootstrap below a folder that group or
+# other users can write to. A umask can't see to that: a default ACL on the folder
+# above overrides it, as on GitHub's runners, and sudo may set its own. A folder
+# that is already there keeps its mode, since other users may share it.
+dispatcher_make_parent_folders() { # $1 = deployment folder
+  local folder
+  local -a missing=()
+
+  folder="$(dirname -- "$1")"
+  while [[ ! -e "${folder}" && ! -L "${folder}" ]]; do
+    missing=("${folder}" "${missing[@]}")
+    folder="$(dirname -- "${folder}")"
+  done
+  for folder in "${missing[@]}"; do
+    # Made in the meantime, or the same folder by another name, as in a/../b.
+    [[ ! -d "${folder}" ]] || continue
+    dispatcher_privileged mkdir -- "${folder}" || return 1
+    dispatcher_privileged chmod go-w "${folder}" || return 1
+  done
+}
+
 dispatcher_install_hardware_wallet_rules() (
   local manifest="${1:-}"
   local release_data=""
@@ -2369,6 +2391,14 @@ dispatcher_install_cntools_launcher() (
   return 0
 )
 
+# The networks each implementation can be deployed on.
+dispatcher_network_supported() { # $1 = implementation, $2 = network
+  case "$1:$2" in
+    cnode:mainnet|cnode:preprod|cnode:preview|cnode:dijkstra|cnode:musashi|dingo:mainnet|dingo:preprod|dingo:preview|dingo:dijkstra|dingo:musashi|amaru:mainnet|amaru:preprod|amaru:preview) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 detect_legacy_network() {
   local genesis="${NODE_HOME}/files/shelley-genesis.json"
   local magic=""
@@ -2377,7 +2407,6 @@ detect_legacy_network() {
   fi
   case "${magic}" in
     764824073) printf 'mainnet' ;;
-    141) printf 'guild' ;;
     1) printf 'preprod' ;;
     2) printf 'preview' ;;
     6) printf 'dijkstra' ;;
@@ -2639,10 +2668,8 @@ dispatcher_set_defaults() {
     [[ -n "${stored_network}" && -n "${stored_branch}" && -n "${stored_repository}" ]] ||
       err_exit "Deployment manifest is missing authoritative target metadata: ${DEPLOYMENT_FILE}"
     [[ "${stored_implementation}" = "${NODE_IMPLEMENTATION}" ]] || err_exit "Target ${NODE_HOME} belongs to '${stored_implementation}', not '${NODE_IMPLEMENTATION}'. Choose another -t value."
-    case "${stored_implementation}:${stored_network}" in
-      cnode:mainnet|cnode:guild|cnode:preprod|cnode:preview|cnode:dijkstra|cnode:musashi|dingo:mainnet|dingo:preprod|dingo:preview|dingo:dijkstra|dingo:musashi|amaru:mainnet|amaru:preprod|amaru:preview) ;;
-      *) err_exit "Unsupported network '${stored_network}' for '${stored_implementation}' in ${DEPLOYMENT_FILE}." ;;
-    esac
+    dispatcher_network_supported "${stored_implementation}" "${stored_network}" ||
+      err_exit "Unsupported network '${stored_network}' for '${stored_implementation}' in ${DEPLOYMENT_FILE}."
     [[ -n "${stored_service}" && "${stored_service}" = "${NODE_SERVICE}" ]] ||
       err_exit "Deployment manifest serviceName '${stored_service:-missing}' does not match target service '${NODE_SERVICE}'."
 
@@ -3756,7 +3783,10 @@ guild_deploy_main() {
   [[ "${GUILD_SOURCE_REVISION}" = "${expected_source_revision}" ]] ||
     err_exit "The prepared source snapshot revision changed before deployment."
 
-  # Nothing on the target has changed up to this point.
+  # Nothing on the target has changed up to this point. The branch that is
+  # deployed decides which networks there are, so the running copy doesn't check.
+  dispatcher_network_supported "${NODE_IMPLEMENTATION}" "${NETWORK}" ||
+    err_exit "Unknown network '${NETWORK}' for ${NODE_IMPLEMENTATION}. Check the name given with -n: mainnet, preprod or preview, and for cnode and dingo also dijkstra or musashi."
   dispatcher_binary_layout_preflight
   if [[ "${DEPLOY_CHECK_ONLY}" = "Y" ]]; then
     if [[ -n "$(dispatcher_layout_private_items)" ]]; then

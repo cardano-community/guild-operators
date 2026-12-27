@@ -87,7 +87,7 @@ cntools_asset_cache_write() {
 cntools_asset_cache_forget() {
   local identity="${1:-}" directory="" file=""
   [[ "${identity}" =~ ^[0-9a-f]{56}\.([0-9a-f]{2}){0,32}$ &&
-     "${CNTOOLS_NETWORK:-}" =~ ^(mainnet|preprod|preview|guild)$ ]] || return 0
+     "${CNTOOLS_NETWORK:-}" =~ ^(mainnet|preprod|preview)$ ]] || return 0
   directory="$(cntools_asset_cache_directory)" || return 0
   file="${directory}/${CNTOOLS_NETWORK}-${identity}.json"
   [[ -f "${file}" && ! -L "${file}" && -O "${file}" ]] || return 0
@@ -104,7 +104,7 @@ cntools_asset_details_fetch() {
   local payload="" requested="" fresh="" record="" now=""
   local -a missing=() cached_records=()
   shift
-  [[ "${CNTOOLS_NETWORK:-}" =~ ^(mainnet|preprod|preview|guild)$ ]] || return 1
+  [[ "${CNTOOLS_NETWORK:-}" =~ ^(mainnet|preprod|preview)$ ]] || return 1
   printf -v now '%(%s)T' -1
   directory="$(cntools_asset_cache_directory)" || directory=""
   for identity in "$@"; do
@@ -149,7 +149,7 @@ cntools_asset_cache_clear() {
   directory="$(cntools_asset_cache_directory)" || return 1
   for file in "${directory}/"*.json; do
     name="${file##*/}"
-    [[ "${name}" =~ ^(mainnet|preprod|preview|guild)-[0-9a-f]{56}\.([0-9a-f]{2}){0,32}\.json$ ]] || continue
+    [[ "${name}" =~ ^(mainnet|preprod|preview)-[0-9a-f]{56}\.([0-9a-f]{2}){0,32}\.json$ ]] || continue
     [[ -f "${file}" && ! -L "${file}" && -O "${file}" ]] || continue
     rm -f -- "${file}" || return 1
     count=$((count+1))

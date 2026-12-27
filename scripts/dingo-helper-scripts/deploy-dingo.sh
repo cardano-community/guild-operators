@@ -310,8 +310,10 @@ dingo_deploy_preflight_snapshot() {
 
 dingo_deploy_prepare_layout() {
   dingo_deploy_progress "Creating Dingo node layout" "${NODE_HOME}"
-  # A parent folder made here is as safe as Dingo wants it, see
-  # dingo_deploy_protect_folders.
+  dispatcher_make_parent_folders "${NODE_HOME}" || {
+    dingo_deploy_fail "Could not create the folders above ${NODE_HOME}"
+    return 1
+  }
   ( umask 0022; dingo_deploy_privileged mkdir -p \
     "${NODE_HOME}" \
     "${NODE_HOME}/bin" \
@@ -348,9 +350,8 @@ dingo_deploy_prepare_layout() {
 
 # Dingo refuses folders that group or other users can write to, unless they have
 # the sticky bit: since 0.94 the one its socket is in, and for a bootstrap the
-# database folder and every folder above it. mkdir leaves a folder as the umask
-# makes it: group-writable under 0002, the default for Ubuntu users, when sudo
-# keeps that umask or there is no sudo, as on GitHub's runners. Take that write
+# database folder and every folder above it. mkdir can make such a folder in spite
+# of the umask set above, see dispatcher_make_parent_folders. Take that write
 # access away, which also repairs a folder an earlier deployment made. A sticky
 # folder stays as it is: someone set it on purpose.
 dingo_deploy_protect_folders() {

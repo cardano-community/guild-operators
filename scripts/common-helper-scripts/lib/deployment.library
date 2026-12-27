@@ -342,7 +342,6 @@ deployment_set_branch() (
     (.implementation == "cnode" or .implementation == "dingo" or .implementation == "amaru") and
     (
       .network == "mainnet" or .network == "preprod" or .network == "preview" or
-      (.implementation == "cnode" and .network == "guild") or
       ((.implementation == "cnode" or .implementation == "dingo") and
         (.network == "dijkstra" or .network == "musashi"))
     ) and

@@ -5,7 +5,7 @@
 #
 # Every network gets its peer snapshot, useLedgerAfterSlot and checkpoints from
 # the book, copied into this repository, and always runs GenesisMode without
-# bootstrap peers. The guild network is not handled here: it stays in PraosMode.
+# bootstrap peers.
 #
 # The pre-release networks (dijkstra, musashi) also take their config and
 # genesis files from the book. Dijkstra runs the shared cardano-node pin in
