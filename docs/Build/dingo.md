@@ -204,13 +204,7 @@ with `-s d` and restart Dingo. The node continues from the block where it stoppe
 with the same database.
 
 Dingo's database keeps the hash of every genesis file and only opens with the same
-files. Preview's Dijkstra genesis was corrected on 2026-12-26, two days before the
-fork. If a refresh warns that preview has new genesis files, the database was made
-with the old one: stop the node, delete the contents of `db/`, refresh with `-s f`
-and [bootstrap](#bootstrap-and-service) again. `-s f` also replaces `dingo.yaml` and
-archives the old one.
-
-Preprod and mainnet have no fork date yet, so they stay on the configuration
+files. Preprod and mainnet have no fork date yet, so they stay on the configuration
 inside Dingo until their Dijkstra genesis is final.
 
 ### Dijkstra and Musashi
