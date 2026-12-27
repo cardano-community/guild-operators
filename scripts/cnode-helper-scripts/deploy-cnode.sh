@@ -1413,7 +1413,7 @@ cnode_deploy_migrate_config() {
 }
 
 # Bring a kept Dijkstra genesis up to this release. A network can still correct it
-# until it forks to that era, and a node with the old one can leave the chain then.
+# until it forks to that era, and a node with the old one can leave the chain later.
 # Only for the chain this deployment runs: when a testnet was restarted, the Byron
 # and Shelley genesis differ too, and all its files stay until -s f. $1 = installed
 # genesis, $2 = shipped genesis, $3 = output.

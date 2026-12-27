@@ -334,9 +334,14 @@ node. After the upgrade the node builds its ledger state from the start of the
 chain once, which takes a while, before it follows the chain again.
 
 cardano-node 12.0.1 corrected the Dijkstra genesis: the minimum pool margin is 0 and
-not 1.5 %. A node with the old file can leave the chain after the hard fork on
-2026-12-28 at 00:00 UTC. On a deployment made before that, the same command replaces
-the file and keeps a backup. Restart the node afterwards, before the fork.
+not 1.5 %. Pool rewards depend on it, so a node with the old file calculates other
+rewards after the hard fork on 2026-12-28 at 00:00 UTC, and stops at the first block
+that withdraws such rewards. On a deployment that has the old file, the same command
+replaces it and keeps a backup. Restart the node afterwards.
+
+If the node ran with the old file after the fork, stop it and delete `db/ledger`
+before you start it again. It then rebuilds its ledger state from the blocks it has,
+which takes a while.
 
 Ogmios 7.0.0 can't read Dijkstra-era blocks. It works on preview until the hard
 fork.
