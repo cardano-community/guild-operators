@@ -1,13 +1,13 @@
 {
-  "version": "12.0.0",
+  "version": "12.0.1",
   "artifacts": {
     "linux-x86_64": {
-      "url": "https://github.com/IntersectMBO/cardano-node/releases/download/12.0.0/cardano-node-12.0.0-linux-amd64.tar.gz",
-      "sha256": "09d1824f97604147b648f9d5f846e66c3b6bb063fd5d12c9dd3e26ef8ed28830"
+      "url": "https://github.com/IntersectMBO/cardano-node/releases/download/12.0.1/cardano-node-12.0.1-linux-amd64.tar.gz",
+      "sha256": "8002969e54f19a620c94f31ae55d3d8d11a2de7c708500fdbb5dbd8d0ba2cce6"
     },
     "linux-aarch64": {
-      "url": "https://github.com/IntersectMBO/cardano-node/releases/download/12.0.0/cardano-node-12.0.0-linux-arm64.tar.gz",
-      "sha256": "bce1ec55a4acf8e562a29babea4d8251493bffa317a31fd0c052185a5cc0efaa"
+      "url": "https://github.com/IntersectMBO/cardano-node/releases/download/12.0.1/cardano-node-12.0.1-linux-arm64.tar.gz",
+      "sha256": "1fb8e3501746ede557d1aeaf228f5f7202b0d3eaee503872c152a97f86af0640"
     }
   },
   "companions": {

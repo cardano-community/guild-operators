@@ -294,7 +294,7 @@ The current manifest was verified against the official
 and
 [cardano-cli 11.8.0.0 release](https://github.com/IntersectMBO/cardano-cli/releases/tag/cardano-cli-11.8.0.0),
 using their published GitHub release-asset digests. So were the
-[cardano-node 12.0.0 pre-release](https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0)
+[cardano-node 12.0.1 pre-release](https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.1)
 and the
 [cardano-cli 11.9.0.0 release](https://github.com/IntersectMBO/cardano-cli/releases/tag/cardano-cli-11.9.0.0),
 which only some networks install.
@@ -311,7 +311,7 @@ entries in `release.json`. Dingo and Amaru have the same for their cardano-cli.
 
 | Network | Magic | cardano-node | cardano-cli | cardano-db-sync |
 | --- | --- | --- | --- | --- |
-| [preview](https://book.world.dev.cardano.org/env-preview.html) | 2 | 12.0.0, a pre-release | 11.9.0.0 | The shared pin |
+| [preview](https://book.world.dev.cardano.org/env-preview.html) | 2 | 12.0.1, a pre-release | 11.9.0.0 | The shared pin |
 | [dijkstra](https://book.world.dev.cardano.org/adv-dijkstra.html) | 6 | 11.2.4, the shared pin | 11.8.0.0, the shared pin | None published |
 | [musashi](https://book.world.dev.cardano.org/adv-musashi.html) | 164 | The newest [Leios release](https://github.com/input-output-hk/ouroboros-leios/releases) | 11.9.0.0 | None published |
 
@@ -333,6 +333,11 @@ Without `-s u` or `-s f`, `guild-deploy.sh` stops before it installs the new
 node. After the upgrade the node builds its ledger state from the start of the
 chain once, which takes a while, before it follows the chain again.
 
+cardano-node 12.0.1 corrected the Dijkstra genesis: the minimum pool margin is 0 and
+not 1.5 %. A node with the old file can leave the chain after the hard fork on
+2026-12-28 at 00:00 UTC. On a deployment made before that, the same command replaces
+the file and keeps a backup. Restart the node afterwards, before the fork.
+
 Ogmios 7.0.0 can't read Dijkstra-era blocks. It works on preview until the hard
 fork.
 
@@ -341,7 +346,7 @@ fork.
 `-n dijkstra` and `-n musashi` are for testing the upcoming Dijkstra hard fork and
 the Ouroboros Leios prototype.
 
-Dijkstra stays on cardano-node 11.2.4, because 12.0.0 can't read that network's
+Dijkstra stays on cardano-node 11.2.4, because node 12 can't read that network's
 genesis files, and on cardano-cli 11.8, because node 11.2 doesn't answer the pool
 query of 11.9.
 

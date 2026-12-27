@@ -53,9 +53,9 @@ assert_eq "$(jq -er '.companions | has("cardano-db-sync")' "${RELEASE}")" "false
 
 # Preview is ready to fork to the Dijkstra era, which takes cardano-node 12.
 render_release preview
-assert_eq "$(jq -er '.version' "${RELEASE}")" "12.0.0" "preview node"
-[[ "$(jq -er '.artifacts["linux-x86_64"].url' "${RELEASE}")" == */cardano-node/releases/download/12.0.0/* ]] ||
-  fail "the preview node comes from the 12.0.0 release"
+assert_eq "$(jq -er '.version' "${RELEASE}")" "12.0.1" "preview node"
+[[ "$(jq -er '.artifacts["linux-x86_64"].url' "${RELEASE}")" == */cardano-node/releases/download/12.0.1/* ]] ||
+  fail "the preview node comes from the 12.0.1 release"
 assert_eq "$(jq -er '.companions["cardano-cli"].version' "${RELEASE}")" "11.9.0.0" "preview cli"
 for kept in '.companions["cardano-db-sync"]' .tools; do
   assert_eq "$(jq -c "${kept}" "${RELEASE}")" "$(jq -c "${kept}" "${BASE_RELEASE}")" "preview keeps ${kept} of release.json"
@@ -373,8 +373,8 @@ reports bech32 "${shared_node}"
 assert_eq "${LEIOS_DOWNLOADS}" "1" "the Leios archive is downloaded once, for the node; its own CLI is not installed"
 
 install_network preview
-reports cardano-node 12.0.0
-reports cardano-submit-api 12.0.0
+reports cardano-node 12.0.1
+reports cardano-submit-api 12.0.1
 reports cardano-cli 11.9.0.0
 reports cardano-db-sync "$(jq -er '.companions["cardano-db-sync"].version' "${BASE_RELEASE}")"
 

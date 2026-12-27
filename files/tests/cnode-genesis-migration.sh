@@ -4,7 +4,8 @@
 # operator's config and topology as they are and records what this release
 # would change; -s u moves them from PraosMode to GenesisMode in place,
 # keeping everything else they set and a backup; -s f replaces them. The peer
-# snapshot and checkpoints are installed every time. cnode.sh only warns.
+# snapshot and checkpoints are installed every time. cnode.sh only warns. A
+# Dijkstra genesis the network corrected before its fork is updated the same way.
 # Amaru's environment file follows the same rule, tested in
 # amaru-config-update.sh.
 set -euo pipefail
@@ -269,6 +270,50 @@ for spec in 2:Testing 5:Protocol; do
   refresh u
   [[ "$(jq -c '[paths(scalars) | select(.[-1] == "DijkstraGenesisFile")]' "${FILES}/config.json")" == \
      "[[\"Configuration\",\"${spec#*:}\",\"DijkstraGenesisFile\"]]" ]] || fail "format version ${spec%%:*}: the Dijkstra genesis is in the wrong place"
+done
+
+# --- a corrected Dijkstra genesis -------------------------------------------------------
+# cardano-node 12.0.1 corrected minPoolMargin before preview forked. A plain refresh
+# keeps the installed file and says so; -s u installs the shipped one, byte for byte,
+# because the node checks its hash.
+shipped_genesis="${ROOT_DIR}/files/configs/cnode/preview/dijkstra-genesis.json"
+[[ "$(jq -c '.minPoolMargin' "${shipped_genesis}")" == "0" ]] || fail "preview ships the old minimum pool margin"
+old_deployment preview
+refresh u
+rm -f "${FILES}"/*_bkp* "${WARNINGS}"
+sed 's/"minPoolMargin": 0,/"minPoolMargin": 0.015,/' "${shipped_genesis}" > "${FILES}/dijkstra-genesis.json"
+cp "${FILES}/dijkstra-genesis.json" "${TEST_ROOT}/old-genesis.json"
+! cmp -s "${TEST_ROOT}/old-genesis.json" "${shipped_genesis}" || fail "the old genesis is the shipped one"
+stage preview
+refresh
+cmp -s "${FILES}/dijkstra-genesis.json" "${TEST_ROOT}/old-genesis.json" || fail "a plain refresh replaced the Dijkstra genesis"
+[[ "${PROFILE_PENDING_CONFIG_FILES}|${PROFILE_PENDING_CONFIG_REASON}" == \
+   "files/dijkstra-genesis.json|preview corrected its Dijkstra genesis, and a node with the old one can leave the chain after the hard fork" ]] ||
+  fail "pending for a corrected genesis: '${PROFILE_PENDING_CONFIG_FILES}|${PROFILE_PENDING_CONFIG_REASON}'"
+grep -qF "preview corrected its Dijkstra genesis" "${WARNINGS}" || fail "the corrected genesis was not reported"
+stage preview
+refresh u
+cmp -s "${FILES}/dijkstra-genesis.json" "${shipped_genesis}" || fail "-s u did not install the corrected genesis"
+[[ -z "${PROFILE_PENDING_CONFIG_FILES}" ]] || fail "-s u left the corrected genesis pending"
+[[ "$(backups)" == "1" ]] || fail "expected one backup, of the genesis, found $(backups)"
+cmp -s "$(find "${FILES}" -name 'dijkstra-genesis.json_bkp*')" "${TEST_ROOT}/old-genesis.json" || fail "the backup is not the old genesis"
+stage preview
+refresh
+[[ -z "${PROFILE_PENDING_CONFIG_FILES}" ]] || fail "the corrected genesis is still pending"
+
+# A restarted testnet is another chain: its Shelley genesis differs too, and the
+# deployment keeps every genesis file until -s f.
+old_deployment musashi
+refresh u
+rm -f "${WARNINGS}"
+for name in shelley-genesis.json dijkstra-genesis.json; do
+  jq '.oldChain = true' "${FILES}/${name}" > "${FILES}/genesis.next" && mv "${FILES}/genesis.next" "${FILES}/${name}"
+done
+for mode in "" u; do
+  stage musashi
+  refresh ${mode}
+  jq -e '.oldChain' "${FILES}/dijkstra-genesis.json" >/dev/null || fail "a restarted network replaced the Dijkstra genesis alone"
+  [[ -z "${PROFILE_PENDING_CONFIG_FILES}" ]] || fail "a restarted network's genesis is pending: ${PROFILE_PENDING_CONFIG_FILES}"
 done
 
 # --- only the missing file is installed --------------------------------------------

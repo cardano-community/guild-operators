@@ -180,7 +180,7 @@ default, matching Dingo's upstream configuration precedence.
 ### Preview and the Dijkstra era {: #preview-dijkstra}
 
 Preview forks to the Dijkstra era on 2026-12-28 at 00:00 UTC. The configuration
-inside Dingo, up to v0.103.1, has no Dijkstra genesis. A node without it still
+inside Dingo, up to v0.103.2, has no Dijkstra genesis. A node without it still
 crosses the fork, but works with wrong protocol parameters, and its rewards, treasury
 and stake differ from the network's two epochs later.
 
@@ -199,12 +199,18 @@ database: stop the node, delete the contents of `db/`, and
 [bootstrap](#bootstrap-and-service) again.
 
 Dingo up to v0.103.1 also stops at the first block that carries a Leios certificate,
-with `leios vote manager is unavailable` in its log. The next release has the fix.
-Once it is out, refresh with `-s d` and restart Dingo: the node continues from the
-block where it stopped, with the same database.
+with `leios vote manager is unavailable` in its log. v0.103.2 has the fix: refresh
+with `-s d` and restart Dingo. The node continues from the block where it stopped,
+with the same database.
 
 Dingo's database keeps the hash of every genesis file and only opens with the same
-files. Preprod and mainnet have no fork date yet, so they stay on the configuration
+files. Preview's Dijkstra genesis was corrected on 2026-12-26, two days before the
+fork. If a refresh warns that preview has new genesis files, the database was made
+with the old one: stop the node, delete the contents of `db/`, refresh with `-s f`
+and [bootstrap](#bootstrap-and-service) again. `-s f` also replaces `dingo.yaml` and
+archives the old one.
+
+Preprod and mainnet have no fork date yet, so they stay on the configuration
 inside Dingo until their Dijkstra genesis is final.
 
 ### Dijkstra and Musashi
