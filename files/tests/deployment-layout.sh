@@ -85,15 +85,15 @@ jq -e '
   .schemaVersion == 1 and
   .scope == "guild-tools" and
   .tools["cardano-hw-cli"] == {
-    version: "1.19.1",
+    version: "1.21.0-beta.1",
     artifacts: {
       "linux-x86_64": {
-        url: "https://github.com/vacuumlabs/cardano-hw-cli/releases/download/v1.19.1/cardano-hw-cli-1.19.1_linux-x64.tar.gz",
-        sha256: "089349ebcfe2a465e301faaf077fa094f6db859e92aab56f256f325295b76474"
+        url: "https://github.com/vacuumlabs/cardano-hw-cli/releases/download/v1.21.0-beta.1/cardano-hw-cli-1.21.0-beta.1_linux-x64.tar.gz",
+        sha256: "c815cfbd14687db276818fc58bec13c8d41eefaae2690383826d82bab0eb59f5"
       },
       "linux-aarch64": {
-        url: "https://github.com/vacuumlabs/cardano-hw-cli/releases/download/v1.19.1/cardano-hw-cli-1.19.1_linux-arm64.tar.gz",
-        sha256: "b980200f7c96c2c950ea6f0a79ed81280afd1c037ee3d71c4b8855a4ffad686b"
+        url: "https://github.com/vacuumlabs/cardano-hw-cli/releases/download/v1.21.0-beta.1/cardano-hw-cli-1.21.0-beta.1_linux-arm64.tar.gz",
+        sha256: "746845b963e184f8549e98a341b2ca55de4ce4bf81696a2510ca0d88a6a77a62"
       }
     }
   } and
@@ -105,6 +105,15 @@ jq -e '
     (.sha256 | test("^[0-9a-f]{64}$")))
 ' "${COMMON_RELEASE}" >/dev/null ||
   fail "Cardano Hardware CLI is not pinned to its reviewed release artifacts"
+# CNTools accepts only the release that Guild Deploy installs.
+hwcli_pin="$(jq -er '.tools["cardano-hw-cli"].version' "${COMMON_RELEASE}")"
+for hwcli_requirement in \
+  'wallet-hardware.sh:CNTOOLS_WALLET_HARDWARE_REQUIRED_VERSION' \
+  'transaction-sign.sh:CNTOOLS_TRANSACTION_HWCLI_REQUIRED_VERSION'; do
+  grep -Fxq "${hwcli_requirement#*:}=\"${hwcli_pin}\"" \
+    "${ROOT_DIR}/scripts/common-helper-scripts/cntools/lib/${hwcli_requirement%%:*}" ||
+    fail "CNTools ${hwcli_requirement%%:*} does not require the pinned cardano-hw-cli ${hwcli_pin}"
+done
 # CNTools needs Cardano Signer 1.24.0 or newer on every implementation.
 jq -e '
   (.tools["cardano-signer"] |

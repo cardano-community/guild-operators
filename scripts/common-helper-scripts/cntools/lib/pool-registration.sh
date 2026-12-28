@@ -148,6 +148,8 @@ cntools_pool_registration_prepare_funding() {
   # registration operator mode additionally rejects
   # owner stake witnesses in that call. A hardware payer cannot fund a CLI cold
   # pool, even if the intended workflow is an unsigned package for later signing.
+  # hw-cli 1.21 lifts this with its payer mode, but only on Ledger app 8.1 or
+  # later; CNTools doesn't use that mode.
   if [[ "${CNTOOLS_PAYMENT_TYPE}" == Hardware ]]; then
     cntools_transaction_source_kind_into cold_kind "${CNTOOLS_POOL_REG_COLD_SOURCE}" && [[ "${cold_kind}" == hardware ]] || {
       cntools_wallet_register_set_error 'Hardware funding requires the pool cold key on the same Ledger device. Choose a CLI/mnemonic funding wallet for a CLI or public-only cold key.'; return 1;

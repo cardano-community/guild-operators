@@ -4,12 +4,13 @@
 # wallet (no payment key or payment script), or one that cannot cover them.
 # Loaded after the wallet, payment and stake libraries. Functions only.
 #
-# What cardano-hw-cli 1.19.1 can sign decides the wallet types that combine:
+# What cardano-hw-cli 1.21.0 can sign decides the wallet types that combine:
 # in ordinary mode a Ledger must hold the stake key of every certificate and
-# withdrawal it signs (MissingSigningFileForCertificateError otherwise), its
-# multisig mode refuses payment and stake signing files, and it checks every
-# signature against its signing file. So a hardware wallet pays only for a
-# hardware stake wallet on the same Ledger, in one device session.
+# withdrawal it signs (otherwise it asks for --allow-unrestricted-mode, which
+# CNTools doesn't use), its multisig mode refuses payment and stake signing
+# files, and it checks every signature against its signing file. So a hardware
+# wallet pays only for a hardware stake wallet on the same Ledger, in one device
+# session.
 # shellcheck disable=SC2034
 
 CNTOOLS_STAKE_FUNDING_EXTERNAL=N
