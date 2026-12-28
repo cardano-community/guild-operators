@@ -40,15 +40,15 @@
       }
     },
     "cardano-db-sync": {
-      "version": "13.9.0.1",
+      "version": "13.8.0.0",
       "artifacts": {
         "linux-x86_64": {
-          "url": "https://share.koios.rest/api/public/dl/xFdZDfM4/bin/cardano-db-sync-13.9.0.1-linux-amd64.tar.gz",
-          "sha256": "f11bc89374bd8d8215b61549cb55fa7e4f377a4b628ccf1673b82cbdaee026c5"
+          "url": "https://github.com/IntersectMBO/cardano-db-sync/releases/download/13.8.0.0/cardano-db-sync-13.8.0.0-linux-amd64.tar.gz",
+          "sha256": "e05754514730bfa626763f9c1e58dff2f9b3e6b2e6a131d238bba69947d65045"
         },
         "linux-aarch64": {
-          "url": "https://share.koios.rest/api/public/dl/xFdZDfM4/bin/cardano-db-sync-13.9.0.1-linux-arm64.tar.gz",
-          "sha256": "a894b93d5f56c6f14b15699a306c65f79c2814a56bc72772aec7be4b8da80bce"
+          "url": "https://github.com/IntersectMBO/cardano-db-sync/releases/download/13.8.0.0/cardano-db-sync-13.8.0.0-linux-arm64.tar.gz",
+          "sha256": "0c6d69ff477c78c74fd2ad7d8c55b200276e71ca41681bc5927e84061053d7fa"
         }
       }
     }

@@ -309,7 +309,7 @@ entries in `release.json`. Dingo and Amaru have the same for their cardano-cli.
 
 | Network | Magic | cardano-node | cardano-cli | cardano-db-sync |
 | --- | --- | --- | --- | --- |
-| [preview](https://book.world.dev.cardano.org/env-preview.html) | 2 | A node 12 pre-release | 11.9.0.0 | The shared pin |
+| [preview](https://book.world.dev.cardano.org/env-preview.html) | 2 | A node 12 pre-release | 11.9.0.0 | A pre-release for the Dijkstra era |
 | [dijkstra](https://book.world.dev.cardano.org/adv-dijkstra.html) | 6 | 11.2.4, the shared pin | 11.8.0.0, the shared pin | None published |
 | [musashi](https://book.world.dev.cardano.org/adv-musashi.html) | 164 | The newest [Leios release](https://github.com/input-output-hk/ouroboros-leios/releases) | 11.9.0.0 | None published |
 

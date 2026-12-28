@@ -42,18 +42,17 @@ DBSYNC_VERSION="$(
   jq -er '.companions["cardano-db-sync"].version' \
     "$CNODE_HOME/files/cnode-release.json"
 )"
-# The pinned 13.9.0.1 is upstream's preview-12 pre-release
+# Preview's 13.9.0.1 is upstream's preview-12 pre-release
 [[ "$DBSYNC_VERSION" != "13.9.0.1" ]] || DBSYNC_VERSION="preview-12"
 git checkout --detach "$DBSYNC_VERSION"
 "$CNODE_HOME/scripts/cabal-build-all.sh"
 ```
 
-The pinned build is upstream's
+Preview needs a build that can follow it into the Dijkstra era, so it gets upstream's
 [`preview-12` pre-release](https://github.com/IntersectMBO/cardano-db-sync/releases/tag/preview-12),
-which reports version 13.9.0.1. It can follow preview into the Dijkstra era.
-Upstream doesn't recommend it for mainnet yet, and what it adds to the schema for
-Dijkstra may still change, so a later version may need a resync. Use the schema
-files from the `preview-12` tag, or from the archive's `schema` folder.
+which reports version 13.9.0.1. Its schema may still change, so a later version may
+need a resync. Use the schema files from the `preview-12` tag, or from the archive's
+`schema` folder.
 
 Pass `-l` to the helper only when the build is intentionally configured to use
 the system libsodium instead of the Guild-installed Intersect fork.
@@ -166,7 +165,7 @@ Updating dbsync can have different tasks depending on the versions involved. We 
   via [guild-deploy.sh](../basics.md#pre-requisites) or use the build
   instructions above).
 - Fetch the repository and check out the version selected in the
-  installed cnode release manifest. For the pinned 13.9.0.1 that is the
+  installed cnode release manifest. For preview's 13.9.0.1 that is the
   `preview-12` tag:
 
     ``` bash
