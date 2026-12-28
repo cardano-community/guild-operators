@@ -334,6 +334,23 @@ chain once, which takes a while, before it follows the chain again.
 Ogmios 7.0.0 can't read Dijkstra-era blocks. It works on preview until the hard
 fork.
 
+### Network files from the Cardano book {: #network-files}
+
+A scheduled job, `pins.yml`, compares Guild's files for mainnet, preprod and preview
+with the [Cardano book](https://book.world.dev.cardano.org/environments.html) every
+six hours, and proposes a pull request for a person to merge when they differ:
+
+- The peer snapshot, `useLedgerAfterSlot` and the checkpoints. A deployment gets the
+  snapshot and checkpoints with its next refresh.
+- The genesis files, compared and copied byte for byte, because nodes and Dingo's
+  database check their hash. The title of the pull request then says that the genesis
+  changed. Nodes with different genesis files can end up on different chains, and a
+  plain refresh keeps the genesis files a deployment has, so operators have to be told.
+
+When the book's config names a genesis file that Guild's doesn't have yet, such as the
+first Dijkstra genesis for preprod or mainnet, the job opens an issue instead: it also
+needs an entry in `config.json` and a cardano-node that reads it.
+
 ### Dijkstra and Musashi testnets
 
 `-n dijkstra` and `-n musashi` are for testing the upcoming Dijkstra hard fork and

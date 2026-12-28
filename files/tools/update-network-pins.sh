@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Update a network's pins and network data from what its operators publish.
 #
-#   files/tools/update-network-pins.sh <mainnet|preprod|preview|dijkstra|musashi> [--summary FILE]
+#   files/tools/update-network-pins.sh <mainnet|preprod|preview|dijkstra|musashi>
+#     [--summary FILE] [--notice FILE]
 #
 # Every network gets its peer snapshot, useLedgerAfterSlot and checkpoints from
 # the book, copied into this repository, and always runs GenesisMode without
@@ -13,8 +14,12 @@
 # release: then its overlay pins that one, until the shared pin has caught up.
 # Musashi's overlay says "latest" instead, because its Leios builds roll weekly:
 # deployments install the newest release, and this tool leaves the node alone.
-# On mainnet, preprod and preview only the network data changes: the config and
-# the node pins there are Guild's own.
+# On mainnet, preprod and preview only the network data and the genesis files
+# change: the config and the node pins there are Guild's own. Their genesis files
+# are compared and copied byte for byte. A genesis the book's config names and
+# Guild's doesn't is not added, as it needs a config entry and a node that reads
+# it: the summary and the notice say so. The notice is also written when nothing
+# else changed; its first line is a title.
 #
 # Nothing in the repository changes unless every step succeeds. The working
 # tree is left for a person, or the pins workflow, to review. Running it twice
@@ -39,16 +44,24 @@ die() {
   exit 1
 }
 
+USAGE="usage: update-network-pins.sh <mainnet|preprod|preview|dijkstra|musashi> [--summary FILE] [--notice FILE]"
 NETWORK="${1:-}"
 SUMMARY=""
-if [[ "${2:-}" == "--summary" ]]; then
-  SUMMARY="${3:?--summary needs a file}"
-fi
+NOTICE=""
+(( $# == 0 )) || shift
+while (( $# > 0 )); do
+  case "$1" in
+    --summary) SUMMARY="${2:?--summary needs a file}" ;;
+    --notice) NOTICE="${2:?--notice needs a file}" ;;
+    *) die "${USAGE}" ;;
+  esac
+  shift 2
+done
 case "${NETWORK}" in
   mainnet|preprod|preview) KIND="public"; BOOK_URL="${PUBLIC_BOOK_BASE}/${NETWORK}" ;;
   dijkstra) KIND="prerelease"; BOOK_URL="${BOOK_BASE}/dijkstra"; REPOSITORY="IntersectMBO/cardano-node" ;;
   musashi) KIND="prerelease"; BOOK_URL="${BOOK_BASE}/leios"; REPOSITORY="input-output-hk/ouroboros-leios" ;;
-  *) die "usage: update-network-pins.sh <mainnet|preprod|preview|dijkstra|musashi> [--summary FILE]" ;;
+  *) die "${USAGE}" ;;
 esac
 
 CONFIG_DIR="${ROOT}/files/configs/cnode/${NETWORK}"
@@ -88,6 +101,7 @@ same_json() {
 CONFIG_CHANGED=()
 CONFIG_REMOVED=()
 GENESIS_CHANGED=()
+GENESIS_NEW=()
 
 # Stage $1 (a file in ${STAGE}) as the new copy of $2 (its name in CONFIG_DIR)
 # when it differs from what the repository has.
@@ -147,30 +161,66 @@ elif [[ "${KIND}" == "prerelease" ]]; then
   [[ "${TAG}" =~ ^[A-Za-z0-9._-]+$ ]] || die "unexpected release tag '${TAG}'"
 fi
 
-if [[ "${KIND}" == "prerelease" ]]; then
+# ---- genesis files ----------------------------------------------------------------
+genesis_files() {
+  jq -r '[.. | objects | to_entries[] | select(.key | endswith("GenesisFile")) | .value | split("/") | last] | .[]' "$1"
+}
 
-  # ---- genesis files, and anything else the config points at -------------------
-  genesis_files() {
-    jq -r '[.. | objects | to_entries[] | select(.key | endswith("GenesisFile")) | .value] | .[]' "$1"
-  }
-  while IFS= read -r referenced; do
-    referenced="${referenced##*/}"
-    [[ -f "${CONFIG_DIR}/${referenced}" ]] ||
-      die "the book's config now uses ${referenced}, which this repository doesn't deploy. Add it to populate_cnode, then run this again."
-  done < <(genesis_files "${STAGE}/book/config.json")
+# A public network's genesis files must be the published bytes: nodes and Dingo's
+# database check the hash of the file as it is.
+same_genesis() {
+  if [[ "${KIND}" == "public" ]]; then
+    cmp -s "$1" "$2"
+  else
+    same_json "$1" "$2"
+  fi
+}
 
-  for path in "${CONFIG_DIR}"/*-genesis.json; do
-    [[ -f "${path}" ]] || continue
-    name="${path##*/}"
-    fetch "${BOOK_URL}/${name}" "${STAGE}/book/${name}" ||
-      die "could not read ${name} for ${NETWORK} from the book"
-    jq -e . "${STAGE}/book/${name}" >/dev/null || die "the book's ${name} is not valid JSON"
-    if ! same_json "${STAGE}/book/${name}" "${path}"; then
-      stage_if_changed "${STAGE}/book/${name}" "${name}"
-      GENESIS_CHANGED+=("${name}")
-    fi
-  done
-fi
+# The hash the book's config gives for a genesis file, if it gives one. The Byron
+# hash is not taken from the bytes of the file, so there is none to compare.
+published_hash() { # $1 = file name
+  [[ "$1" != "byron-genesis.json" ]] || return 0
+  jq -r --arg key "${1%%-*}genesishash" '
+    [.. | objects | to_entries[] | select((.key | ascii_downcase) == $key) | .value | strings][0] // empty
+  ' "${STAGE}/book/config.json"
+}
+
+GUILD_GENESIS_FILES="$(genesis_files "${CONFIG_DIR}/config.json")" || die "could not read ${NETWORK}'s config"
+BOOK_GENESIS_FILES="$(genesis_files "${STAGE}/book/config.json")" ||
+  die "could not read the genesis files in the book's ${NETWORK} config"
+while IFS= read -r name; do
+  [[ -n "${name}" ]] || continue
+  if [[ "${KIND}" == "public" ]]; then
+    grep -qxF -- "${name}" <<< "${GUILD_GENESIS_FILES}" || GENESIS_NEW+=("${name}")
+  elif [[ ! -f "${CONFIG_DIR}/${name}" ]]; then
+    die "the book's config now uses ${name}, which this repository doesn't deploy. Add it to populate_cnode, then run this again."
+  fi
+done <<< "${BOOK_GENESIS_FILES}"
+
+for path in "${CONFIG_DIR}"/*-genesis.json; do
+  [[ -f "${path}" ]] || continue
+  name="${path##*/}"
+  fetch "${BOOK_URL}/${name}" "${STAGE}/book/${name}" ||
+    die "could not read ${name} for ${NETWORK} from the book"
+  jq -e . "${STAGE}/book/${name}" >/dev/null || die "the book's ${name} is not valid JSON"
+  same_genesis "${STAGE}/book/${name}" "${path}" && continue
+  if [[ "${KIND}" == "public" ]]; then
+    hash="$(published_hash "${name}")" || die "could not read the hash of ${name} in the book's config"
+    [[ -z "${hash}" || "$(b2sum -l 256 < "${STAGE}/book/${name}" | cut -d' ' -f1)" == "${hash}" ]] ||
+      die "the book's ${NETWORK} ${name} does not match the hash in the book's config"
+  fi
+  cp "${STAGE}/book/${name}" "${STAGE}/new/${name}"
+  CONFIG_CHANGED+=("${name}")
+  GENESIS_CHANGED+=("${name}")
+done
+
+# A changed genesis on a pre-release network is a respin. A public network can
+# correct the genesis of a later era before it gets there; only another Byron or
+# Shelley genesis means a new chain.
+RESPIN="N"
+for name in ${GENESIS_CHANGED[@]+"${GENESIS_CHANGED[@]}"}; do
+  [[ "${KIND}" == "public" && ! "${name}" =~ ^(byron|shelley)- ]] || RESPIN="Y"
+done
 
 # ---- peer snapshot ----------------------------------------------------------------
 # The network magic comes from the genesis this change deploys.
@@ -212,7 +262,7 @@ ULAS="${BOOK_ULAS}"
 SNAPSHOT_NOTE=""
 # A book that went back to an older snapshot is not followed. After a respin the
 # slots start again, so the old chain's snapshot is no use, whatever its slot.
-if [[ ${#GENESIS_CHANGED[@]} -gt 0 ]]; then
+if [[ "${RESPIN}" == "Y" ]]; then
   [[ "${OLD_SLOT}" =~ ^[0-9]+$ ]] && (( OLD_SLOT > $(snapshot_slot "${SNAPSHOT}") )) &&
     SNAPSHOT_NOTE="The genesis changed, so the book's snapshot of the new chain replaces the old chain's, although its slot is lower."
 elif [[ "${OLD_SLOT}" =~ ^[0-9]+$ && "${OLD_ULAS}" =~ ^[0-9]+$ ]] &&
@@ -390,6 +440,27 @@ for name in ${CONFIG_REMOVED[@]+"${CONFIG_REMOVED[@]}"}; do
   rm -f -- "${CONFIG_DIR:?}/${name}"
 done
 
+if [[ ${#GENESIS_NEW[@]} -gt 0 ]]; then
+  book_node="$(jq -r '.MinNodeVersion // empty' "${STAGE}/book/config.json")"
+  {
+    printf 'The config of %s in the [book](%s/config.json) names `%s`, and the one here does not yet. ' \
+      "${NETWORK}" "${BOOK_URL}" "${GENESIS_NEW[*]}"
+    [[ -z "${book_node}" ]] || printf 'The book asks for cardano-node `%s` or later. ' "${book_node}"
+    printf 'This config and its node pin are kept by hand, so a person has to add it:\n\n'
+    for name in "${GENESIS_NEW[@]}"; do
+      printf -- '- Copy %s/%s to `files/configs/cnode/%s`, byte for byte.\n' "${BOOK_URL}" "${name}" "${NETWORK}"
+    done
+    printf -- '- Name it in `config.json` there, and pin a cardano-node that reads it.\n'
+    printf -- '- `files/tests/dingo-config-update.sh` then names what Dingo needs.\n'
+  } > "${STAGE}/notice.md"
+  if [[ -n "${NOTICE}" ]]; then
+    {
+      printf 'Network pins: the book adds %s to %s\n\n' "${GENESIS_NEW[*]}" "${NETWORK}"
+      cat "${STAGE}/notice.md"
+    } > "${NOTICE}"
+  fi
+fi
+
 if [[ "${PIN_CHANGED}" == "N" && ${#CONFIG_CHANGED[@]} -eq 0 && ${#CONFIG_REMOVED[@]} -eq 0 ]]; then
   if [[ "${FOLLOWS_LATEST}" == "Y" ]]; then
     printf '%s is up to date: it follows the newest %s release, peer snapshot at slot %s.\n' "${NETWORK}" "${REPOSITORY}" "${NEW_SLOT}"
@@ -397,6 +468,10 @@ if [[ "${PIN_CHANGED}" == "N" && ${#CONFIG_CHANGED[@]} -eq 0 && ${#CONFIG_REMOVE
     printf '%s is up to date: release %s, cardano-node %s, peer snapshot at slot %s.\n' "${NETWORK}" "${TAG}" "${VERSION}" "${NEW_SLOT}"
   else
     printf '%s is up to date: peer snapshot at slot %s.\n' "${NETWORK}" "${NEW_SLOT}"
+  fi
+  if [[ -z "${NOTICE}" && -f "${STAGE}/notice.md" ]]; then
+    printf '\n'
+    cat "${STAGE}/notice.md"
   fi
   exit 0
 fi
@@ -421,6 +496,18 @@ fi
     printf '## %s network data\n\n' "${NETWORK}"
     printf 'Copied from %s.\n\n' "${BOOK_URL}"
   fi
+  if [[ ${#GENESIS_CHANGED[@]} -gt 0 && "${RESPIN}" == "N" ]]; then
+    printf '**The genesis changed (`%s`).** ' "${GENESIS_CHANGED[*]}"
+    printf 'Nodes with different genesis files can end up on different chains, so check before you merge:\n\n'
+    printf -- '- Does the change match what the network or the node release announced?\n'
+    printf -- '- A plain `guild-deploy.sh` refresh keeps the genesis files a deployment has; only `-s f` replaces them all. Operators have to be told.\n'
+    printf -- '- A Dingo database only opens with the genesis files it was made with.\n\n'
+  fi
+  if [[ ${#GENESIS_NEW[@]} -gt 0 ]]; then
+    printf '**Not in this update: a new genesis file.** '
+    cat "${STAGE}/notice.md"
+    printf '\n'
+  fi
   printf '| Peer snapshot | Now | Proposed |\n| --- | --- | --- |\n'
   printf '| Slot | %s | %s |\n' "${OLD_SLOT}" "${NEW_SLOT}"
   printf '| useLedgerAfterSlot | %s | %s |\n' "${OLD_ULAS}" "${ULAS}"
@@ -434,7 +521,7 @@ fi
   if [[ ${#CONFIG_REMOVED[@]} -gt 0 ]]; then
     printf 'Config files removed: `%s`\n\n' "${CONFIG_REMOVED[*]}"
   fi
-  if [[ ${#GENESIS_CHANGED[@]} -gt 0 ]]; then
+  if [[ "${RESPIN}" == "Y" ]]; then
     printf '**Respin: the genesis changed (`%s`).** ' "${GENESIS_CHANGED[*]}"
     printf 'Operators need new config files and a new chain database, not just a redeploy:\n\n'
     printf '```bash\n./guild-deploy.sh -s df -n %s -t %s\n```\n\n' "${NETWORK}" "${NETWORK}"
@@ -450,7 +537,7 @@ fi
       printf -- '- `bech32` and `cardano-submit-api` come from the pinned cardano-node archive, which this tool does not change.\n'
     fi
   else
-    printf 'Existing deployments pick these files up on their next `guild-deploy.sh` refresh.\n'
+    printf 'Existing deployments pick up the peer snapshot and checkpoints on their next `guild-deploy.sh` refresh.\n'
   fi
 } > "${STAGE}/summary.md"
 if [[ -n "${SUMMARY}" ]]; then
