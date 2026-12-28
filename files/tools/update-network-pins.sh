@@ -61,10 +61,15 @@ STAGE="$(mktemp -d "${TMPDIR:-/tmp}/guild-network-pins.XXXXXX")"
 trap 'rm -rf -- "${STAGE}"' EXIT
 mkdir "${STAGE}/book" "${STAGE}/new" "${STAGE}/binaries"
 
-fetch() { # $1 = URL, $2 = destination
+fetch() { # $1 = URL, $2 = destination, the rest = more curl options
   curl --fail --silent --show-error --location --retry 2 --max-time 600 \
-    ${GH_TOKEN:+--header "Authorization: Bearer ${GH_TOKEN}"} \
-    --output "$2" "$1"
+    "${@:3}" --output "$2" "$1"
+}
+
+# Only GitHub's API gets the token, which lifts its request limit. The book and
+# the release downloads are public. curl drops it on a redirect to another host.
+fetch_github_api() { # $1 = URL, $2 = destination
+  fetch "$1" "$2" ${GH_TOKEN:+--header "Authorization: Bearer ${GH_TOKEN}"}
 }
 
 version_at_least() { # $1 = minimum, $2 = version
@@ -328,7 +333,7 @@ if [[ "${KIND}" == "prerelease" && "${FOLLOWS_LATEST}" == "N" ]]; then
   if [[ "${USES_SHARED_NODE}" == "Y" ]]; then
     jq 'del(.releaseTag, .version, .artifacts)' "${OVERLAY}" > "${STAGE}/overlay.json"
   elif [[ "${TAG}" != "${OLD_TAG}" ]]; then
-    fetch "${API_BASE}/repos/${REPOSITORY}/releases/tags/${TAG}" "${STAGE}/release.json" ||
+    fetch_github_api "${API_BASE}/repos/${REPOSITORY}/releases/tags/${TAG}" "${STAGE}/release.json" ||
       die "the network requires ${MIN_NODE_VERSION}, but ${REPOSITORY} has no release ${TAG}"
     asset_field() { # $1 = asset name, $2 = field
       jq -er --arg name "$1" --arg field "$2" \
