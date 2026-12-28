@@ -1412,6 +1412,25 @@ cnode_deploy_migrate_config() {
   rm -f -- "${named}"
 }
 
+# Bring a kept Dijkstra genesis up to this release. A network can still correct it
+# until it forks to that era, and a node with the old one can leave the chain later.
+# Only for the chain this deployment runs: when a testnet was restarted, the Byron
+# and Shelley genesis differ too, and all its files stay until -s f. $1 = installed
+# genesis, $2 = shipped genesis, $3 = output.
+cnode_deploy_migrate_dijkstra_genesis() {
+  local current="$1" shipped="$2" output="$3" name
+
+  jq -e 'type == "object"' "${current}" >/dev/null 2>&1 || return 1
+  for name in byron-genesis.json shelley-genesis.json; do
+    if [[ -f "${name}" && -f "${name}.tmp" ]] && ! cnode_deploy_same_json "${name}" "${name}.tmp"; then
+      cp -f -- "${current}" "${output}"
+      return 0
+    fi
+  done
+  cnode_deploy_same_json "${current}" "${shipped}" || CNODE_DEPLOY_OLD_DIJKSTRA="Y"
+  cp -f -- "${shipped}" "${output}"
+}
+
 cnode_deploy_same_json() {
   [[ "$(jq -cS . "$1" 2>/dev/null)" == "$(jq -cS . "$2" 2>/dev/null)" ]]
 }
@@ -2103,6 +2122,7 @@ cnode_deploy_install_network_files() {
   CNODE_DEPLOY_PENDING_FILES=()
   CNODE_DEPLOY_UPDATED_FILES=()
   CNODE_DEPLOY_NEEDS_DIJKSTRA="N"
+  CNODE_DEPLOY_OLD_DIJKSTRA="N"
   CNODE_DEPLOY_NEEDS_GENESIS_MODE="N"
   PROFILE_PENDING_CONFIG_FILES=''
   PROFILE_PENDING_CONFIG_REASON=''
@@ -2115,6 +2135,7 @@ cnode_deploy_install_network_files() {
   else
     cnode_deploy_update_kept_file config.json cnode_deploy_migrate_config
     cnode_deploy_update_kept_file topology.json cnode_deploy_migrate_genesis_topology
+    cnode_deploy_update_kept_file dijkstra-genesis.json cnode_deploy_migrate_dijkstra_genesis
   fi
   if (( ${#CNODE_DEPLOY_PENDING_FILES[@]} > 0 )); then
     PROFILE_PENDING_CONFIG_FILES="${CNODE_DEPLOY_PENDING_FILES[*]}"
@@ -2123,11 +2144,16 @@ cnode_deploy_install_network_files() {
       reasons+=("cardano-node 12 does not start unless config.json names a Dijkstra genesis")
       log_warn "config.json names no Dijkstra genesis, and cardano-node 12 does not start without one."
     fi
+    if [[ "${CNODE_DEPLOY_OLD_DIJKSTRA}" == "Y" ]]; then
+      reasons+=("${NETWORK} corrected its Dijkstra genesis, and a node with the old one can leave the chain after the hard fork")
+      log_warn "${NETWORK} corrected its Dijkstra genesis. A node with the old one can leave the chain after the hard fork to that era."
+    fi
     if [[ "${CNODE_DEPLOY_NEEDS_GENESIS_MODE}" == "Y" ]]; then
       reasons+=("GenesisMode: the public bootstrap peers are being shut down")
       log_warn "The public bootstrap peers are being shut down, so a node left on them may not sync again after it falls behind. This release's GenesisMode does without them."
     fi
-    PROFILE_PENDING_CONFIG_REASON="${reasons[0]}${reasons[1]:+. ${reasons[1]}}"
+    PROFILE_PENDING_CONFIG_REASON="$(printf '. %s' "${reasons[@]}")"
+    PROFILE_PENDING_CONFIG_REASON="${PROFILE_PENDING_CONFIG_REASON:2}"
     network_file="${CNODE_DEPLOY_PENDING_FILES[*]#files/}"
     if (( ${#CNODE_DEPLOY_PENDING_FILES[@]} > 1 )); then
       log_warn "${network_file// / and } still need these changes. Refresh with -s u to update them in place, or with -s f to replace them; a backup is kept either way."
@@ -2136,7 +2162,7 @@ cnode_deploy_install_network_files() {
     fi
   elif [[ ${CNODE_DEPLOY_UPDATE_CONFIG} == 'Y' && ${CNODE_DEPLOY_FORCE_CONFIG} != 'Y' &&
           ${#CNODE_DEPLOY_UPDATED_FILES[@]} -eq 0 ]]; then
-    log_info "config.json and topology.json already match this release; -s u had nothing to update."
+    log_info "The kept network files already match this release; -s u had nothing to update."
   fi
   # Genesis files and the operator's files: installed when missing or forced.
   for network_file in byron-genesis.json shelley-genesis.json alonzo-genesis.json conway-genesis.json \
@@ -2221,7 +2247,8 @@ populate_cnode() {
     [[ -f topology.json ]] && cp -f topology.json "topology.json_bkp$(date +%s)"
     [[ -f config.json ]] && cp -f config.json "config.json_bkp$(date +%s)"
     [[ -f dbsync.json ]] && cp -f dbsync.json "dbsync.json_bkp$(date +%s)"
-    log_info "Backed up existing topology/config/dbsync files before overwrite."
+    [[ -f dijkstra-genesis.json ]] && cp -f dijkstra-genesis.json "dijkstra-genesis.json_bkp$(date +%s)"
+    log_info "Backed up existing topology/config/dbsync/Dijkstra genesis files before overwrite."
   fi
   log_progress "Applying network configuration" "${NETWORK}"
   cnode_deploy_install_network_files

@@ -25,7 +25,7 @@ own `-n`, `-t` and `-p` values and your own folder in the paths.
   installed 11.0.1 and 11.0.0.0, so the first run installs the new versions
   with `-s d`. The new node may replay the ledger when it restarts, which can
   take several hours.
-- A preview deployment gets cardano-node 12.0.0 and cardano-cli 11.9.0.0
+- A preview deployment gets a cardano-node 12 pre-release and cardano-cli 11.9.0.0
   instead, and needs `-s u` with the first run: see
   [Preview and the Dijkstra hard fork](Build/cnode.md#preview-dijkstra).
 - Run the commands as the OS user that owns the deployment, not as root. That

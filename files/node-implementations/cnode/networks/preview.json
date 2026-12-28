@@ -1,13 +1,13 @@
 {
-  "version": "12.0.0",
+  "version": "12.0.1",
   "artifacts": {
     "linux-x86_64": {
-      "url": "https://github.com/IntersectMBO/cardano-node/releases/download/12.0.0/cardano-node-12.0.0-linux-amd64.tar.gz",
-      "sha256": "09d1824f97604147b648f9d5f846e66c3b6bb063fd5d12c9dd3e26ef8ed28830"
+      "url": "https://github.com/IntersectMBO/cardano-node/releases/download/12.0.1/cardano-node-12.0.1-linux-amd64.tar.gz",
+      "sha256": "8002969e54f19a620c94f31ae55d3d8d11a2de7c708500fdbb5dbd8d0ba2cce6"
     },
     "linux-aarch64": {
-      "url": "https://github.com/IntersectMBO/cardano-node/releases/download/12.0.0/cardano-node-12.0.0-linux-arm64.tar.gz",
-      "sha256": "bce1ec55a4acf8e562a29babea4d8251493bffa317a31fd0c052185a5cc0efaa"
+      "url": "https://github.com/IntersectMBO/cardano-node/releases/download/12.0.1/cardano-node-12.0.1-linux-arm64.tar.gz",
+      "sha256": "1fb8e3501746ede557d1aeaf228f5f7202b0d3eaee503872c152a97f86af0640"
     }
   },
   "companions": {
@@ -21,6 +21,19 @@
         "linux-aarch64": {
           "url": "https://github.com/IntersectMBO/cardano-cli/releases/download/cardano-cli-11.9.0.0/cardano-cli-11.9.0.0-aarch64-linux.tar.gz",
           "sha256": "fd03d4342c02c9238cb0502a074890f1fdbf62678c8cc1c10e1b97abfd0a327e"
+        }
+      }
+    },
+    "cardano-db-sync": {
+      "version": "13.9.0.1",
+      "artifacts": {
+        "linux-x86_64": {
+          "url": "https://share.koios.rest/api/public/dl/xFdZDfM4/bin/cardano-db-sync-13.9.0.1-linux-amd64.tar.gz",
+          "sha256": "f11bc89374bd8d8215b61549cb55fa7e4f377a4b628ccf1673b82cbdaee026c5"
+        },
+        "linux-aarch64": {
+          "url": "https://share.koios.rest/api/public/dl/xFdZDfM4/bin/cardano-db-sync-13.9.0.1-linux-arm64.tar.gz",
+          "sha256": "a894b93d5f56c6f14b15699a306c65f79c2814a56bc72772aec7be4b8da80bce"
         }
       }
     }

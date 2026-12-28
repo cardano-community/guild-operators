@@ -294,10 +294,8 @@ The current manifest was verified against the official
 and
 [cardano-cli 11.8.0.0 release](https://github.com/IntersectMBO/cardano-cli/releases/tag/cardano-cli-11.8.0.0),
 using their published GitHub release-asset digests. So were the
-[cardano-node 12.0.0 pre-release](https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0)
-and the
-[cardano-cli 11.9.0.0 release](https://github.com/IntersectMBO/cardano-cli/releases/tag/cardano-cli-11.9.0.0),
-which only some networks install.
+[cardano-cli 11.9.0.0 release](https://github.com/IntersectMBO/cardano-cli/releases/tag/cardano-cli-11.9.0.0)
+and preview's cardano-node 12 pre-release, which only some networks install.
 The companion Koios bundles, pinned Catalyst Toolbox and GHCup binaries,
 openBlockPerf installer, and hardware-wallet support files were fully
 downloaded and hashed. Every latest direct-tool installation requires the
@@ -311,7 +309,7 @@ entries in `release.json`. Dingo and Amaru have the same for their cardano-cli.
 
 | Network | Magic | cardano-node | cardano-cli | cardano-db-sync |
 | --- | --- | --- | --- | --- |
-| [preview](https://book.world.dev.cardano.org/env-preview.html) | 2 | 12.0.0, a pre-release | 11.9.0.0 | The shared pin |
+| [preview](https://book.world.dev.cardano.org/env-preview.html) | 2 | A node 12 pre-release | 11.9.0.0 | A pre-release for the Dijkstra era |
 | [dijkstra](https://book.world.dev.cardano.org/adv-dijkstra.html) | 6 | 11.2.4, the shared pin | 11.8.0.0, the shared pin | None published |
 | [musashi](https://book.world.dev.cardano.org/adv-musashi.html) | 164 | The newest [Leios release](https://github.com/input-output-hk/ouroboros-leios/releases) | 11.9.0.0 | None published |
 
@@ -341,7 +339,7 @@ fork.
 `-n dijkstra` and `-n musashi` are for testing the upcoming Dijkstra hard fork and
 the Ouroboros Leios prototype.
 
-Dijkstra stays on cardano-node 11.2.4, because 12.0.0 can't read that network's
+Dijkstra stays on cardano-node 11.2.4, because node 12 can't read that network's
 genesis files, and on cardano-cli 11.8, because node 11.2 doesn't answer the pool
 query of 11.9.
 
