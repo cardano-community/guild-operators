@@ -6,6 +6,10 @@ All notable CNTools release changes are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [14.3.2] - Unreleased
+#### Changed
+- Hardware wallets need cardano-hw-cli 1.21.0-beta.1, which supports version 8 of the Ledger Cardano app. Install it with `guild-deploy.sh -s w`.
+
 ## [14.3.1] - Unreleased
 #### Removed
 - The guild network, which is no longer maintained. A transaction package made for it is refused.
