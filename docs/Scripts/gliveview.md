@@ -424,8 +424,8 @@ elsewhere.
 | Label | Meaning |
 | --- | --- |
 | Status | `online` while the metrics answer; `not answering` keeps the last figures and the title says when they are from; `metrics off` when `mithril.env` does not set `ENABLE_METRICS_SERVER=true`. |
-| Registered | The epoch in which the signer last registered with the aggregator since it started, with ✓ for this epoch. A signer that misses an epoch's registration cannot sign two epochs later. |
-| Signed | The epoch of the signer's last signature since it started, with ✓ for this epoch. A signer that registered for the first time signs from the second epoch after. |
+| Registered | The epoch in which the signer last registered with the aggregator since it started, with ✓ for this epoch. A signer that misses an epoch's registration cannot sign in the next two epochs. |
+| Signed | The epoch of the signer's last signature since it started, with ✓ for this epoch. Signing takes the registrations of both epochs before, so a signer that is new or missed a registration signs from the second epoch after it registers. |
 | Cycles, Registrations, Signatures | Successful ones against all since the signer started. A few failures, such as an aggregator that did not answer, are tried again on the next cycle. |
 
 The overview strip shows Status, Registered and Signed, and Signatures where
@@ -714,7 +714,7 @@ gLiveView checks:
 | The node binary replaced while the node runs: restart to run it | Warning for a new version, info for the same version installed again |
 | A release pin the binary on disk does not meet: `guild-deploy.sh -s d` installs it | Info |
 | No Mithril metrics: with `MITHRIL_SIGNER_ENABLED=Y`, two reads of the signer's metrics in a row failed, with the reason; or `mithril.env` does not turn its metrics server on | Warning |
-| Mithril not registered, or not signing: an hour into the epoch, the signer has not registered in it, or has signed nothing in it although it has tried to sign since it started. Checked once the signer has run ten cycles | Warning |
+| Mithril not registered, or not signing: an hour into the epoch, the signer has not registered in it, or has signed nothing in it although it has tried to sign since it started. For a signer that has just come back, the notice and its event say by which epoch it should sign. Checked once the signer has run ten cycles | Warning |
 
 When a notice comes up or clears, that is an event too, in the notice's
 colour, or green when it clears. The node's own changes are events as well: its
