@@ -5,7 +5,7 @@
 # Loaded after wallet-create.sh.
 # shellcheck disable=SC2034
 
-CNTOOLS_WALLET_HARDWARE_REQUIRED_VERSION="1.19.1"
+CNTOOLS_WALLET_HARDWARE_REQUIRED_VERSION="1.21.0-beta.1"
 CNTOOLS_WALLET_HARDWARE_TIMEOUT="${CNTOOLS_WALLET_HARDWARE_TIMEOUT:-300}"
 [[ "${CNTOOLS_WALLET_HARDWARE_TIMEOUT}" =~ ^[1-9][0-9]*$ ]] ||
   CNTOOLS_WALLET_HARDWARE_TIMEOUT="300"
@@ -172,7 +172,7 @@ cntools_wallet_hardware_require() {
   fi
   if [[ "${version}" != "${CNTOOLS_WALLET_HARDWARE_REQUIRED_VERSION}" ]]; then
     cntools_wallet_hardware_set_error \
-      "cardano-hw-cli ${version:-unknown} is unsupported; exactly ${CNTOOLS_WALLET_HARDWARE_REQUIRED_VERSION} is required."
+      "cardano-hw-cli ${version:-unknown} is unsupported; exactly ${CNTOOLS_WALLET_HARDWARE_REQUIRED_VERSION} is required. Guild Deploy can install it with the hardware-wallet option (-s w)."
     return 1
   fi
   CNTOOLS_WALLET_HARDWARE_BIN="${resolved}"

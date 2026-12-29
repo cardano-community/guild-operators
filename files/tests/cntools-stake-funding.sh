@@ -4,7 +4,7 @@
 # de-register, delegate, vote-delegate and withdraw; a funding wallet pays the
 # fee and any deposit and receives the change, rewards and refunds; a funding
 # wallet that cannot cover them is named and another one used; the hardware
-# and MultiSig combinations cardano-hw-cli 1.19.1 cannot sign are refused.
+# and MultiSig combinations cardano-hw-cli cannot sign are refused.
 # Functions are loaded from the libraries; no CLI, node or device is needed.
 set -o pipefail
 
@@ -158,7 +158,7 @@ assert_eq "${why}" "No wallet has a stake key or stake script." "without stake k
 cntools_wallet_selection_empty_reason_into why stake-funding-software
 assert_contains "${why}" "CLI or mnemonic wallet" "the funding picker's empty reason"
 
-# ── which wallet types combine (cardano-hw-cli 1.19.1) ───────────────────────
+# ── which wallet types combine (what cardano-hw-cli can sign) ────────────────
 for case in "CLI|CLI|" "Mnemonic|CLI|" "Hardware|CLI|" "MultiSig|CLI|" "Hardware|Mnemonic|" "Hardware|Hardware|" \
             "CLI|Hardware|same Ledger" "Mnemonic|Hardware|same Ledger" "MultiSig|Hardware|script credentials" \
             "CLI|MultiSig|MultiSig wallet cannot pay" "Hardware|MultiSig|MultiSig wallet cannot pay"; do

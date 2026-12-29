@@ -2,7 +2,7 @@
 # Mixed CLI/hardware and incremental offline transaction signing. Functions only.
 # shellcheck disable=SC2034
 
-CNTOOLS_TRANSACTION_HWCLI_REQUIRED_VERSION="1.19.1"
+CNTOOLS_TRANSACTION_HWCLI_REQUIRED_VERSION="1.21.0-beta.1"
 CNTOOLS_TRANSACTION_HARDWARE_TIMEOUT="${CNTOOLS_TRANSACTION_HARDWARE_TIMEOUT:-300}"
 [[ "${CNTOOLS_TRANSACTION_HARDWARE_TIMEOUT}" =~ ^[1-9][0-9]*$ ]] ||
   CNTOOLS_TRANSACTION_HARDWARE_TIMEOUT=300
@@ -40,7 +40,7 @@ cntools_transaction_require_hwcli() {
   resolved="$(cntools_startup_resolve_command "${candidate}" 2>/dev/null || true)"
   if [[ -z "${resolved}" ]]; then
     cntools_transaction_set_error \
-      "cardano-hw-cli ${CNTOOLS_TRANSACTION_HWCLI_REQUIRED_VERSION} is required for hardware signing."
+      "cardano-hw-cli ${CNTOOLS_TRANSACTION_HWCLI_REQUIRED_VERSION} is required for hardware signing. Guild Deploy can install it with the hardware-wallet option (-s w)."
     return 1
   fi
   cntools_transaction_temp_file output_file hw-version-output || return 1
@@ -63,7 +63,7 @@ cntools_transaction_require_hwcli() {
   fi
   if [[ "${version}" != "${CNTOOLS_TRANSACTION_HWCLI_REQUIRED_VERSION}" ]]; then
     cntools_transaction_set_error \
-      "cardano-hw-cli ${version:-unknown} is unsupported; exactly ${CNTOOLS_TRANSACTION_HWCLI_REQUIRED_VERSION} is required."
+      "cardano-hw-cli ${version:-unknown} is unsupported; exactly ${CNTOOLS_TRANSACTION_HWCLI_REQUIRED_VERSION} is required. Guild Deploy can install it with the hardware-wallet option (-s w)."
     return 1
   fi
   CNTOOLS_TRANSACTION_HWCLI="${resolved}"
@@ -161,7 +161,7 @@ cntools_transaction_prepare_hardware_body_into() {
   _cntools_envelope_type="$(jq -er '.type' "${_cntools_body_file}")" || return 1
   if [[ "${_cntools_kind}" == "body" &&
         "${_cntools_envelope_type}" == TxBody\ * ]]; then
-    # The pinned cardano-hw-cli 1.19.1 accepts full transaction envelopes.
+    # The pinned cardano-hw-cli accepts full transaction envelopes.
     # Normalize an older/external TxBody envelope without adding witnesses;
     # the body hash and any detached witnesses remain unchanged.
     cntools_transaction_id_into \

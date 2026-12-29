@@ -148,7 +148,7 @@ The currently tracked tools are:
 | Tool | Channel | Architectures | Audited version/floor |
 | --- | --- | --- | --- |
 | CNCLI | Stable | x86_64 | 6.5.1 |
-| Cardano Hardware CLI | Pinned | x86_64, aarch64 | 1.19.1 (exact) |
+| Cardano Hardware CLI | Pinned | x86_64, aarch64 | 1.21.0-beta.1 (exact) |
 | Ogmios | Any | x86_64, aarch64 | — |
 | Cardano Signer | Stable | x86_64, aarch64 | 1.24.0 |
 | Mithril | Stable | x86_64, aarch64 | — |

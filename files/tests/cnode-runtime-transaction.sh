@@ -707,7 +707,7 @@ run_common_hardware_wallet_install_test() (
   local node_root="${TEST_ROOT}/common-hardware-wallet"
   local message_log="${node_root}/messages.log"
   local common_manifest="${REPO_ROOT}/files/node-implementations/common/release.json"
-  local expected_sha=""
+  local expected_sha="" pinned_version=""
 
   HOME="${node_root}/home"
   NODE_HOME="${node_root}/node"
@@ -718,6 +718,7 @@ run_common_hardware_wallet_install_test() (
     jq -er '.tools["cardano-hw-cli"].artifacts["linux-x86_64"].sha256' \
       "${common_manifest}"
   )"
+  pinned_version="$(jq -er '.tools["cardano-hw-cli"].version' "${common_manifest}")"
   dispatcher_common_tools_manifest() { printf '%s\n' "${common_manifest}"; }
   dispatcher_common_architecture() { printf 'linux-x86_64\n'; }
   curl() {
@@ -744,7 +745,7 @@ run_common_hardware_wallet_install_test() (
     mkdir -p "${extract_dir}/cardano-hw-cli"
     printf '%s\n' \
       '#!/usr/bin/env bash' \
-      'printf "Cardano HW CLI Tool version 1.19.1\n"' \
+      "printf 'Cardano HW CLI Tool version ${pinned_version}\n'" \
       > "${extract_dir}/cardano-hw-cli/cardano-hw-cli"
     printf 'fixture hidraw\n' > "${extract_dir}/cardano-hw-cli/HID_hidraw.node"
     printf 'fixture hid\n' > "${extract_dir}/cardano-hw-cli/HID.node"

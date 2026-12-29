@@ -3,15 +3,15 @@
   "scope": "guild-tools",
   "tools": {
     "cardano-hw-cli": {
-      "version": "1.19.1",
+      "version": "1.21.0-beta.1",
       "artifacts": {
         "linux-x86_64": {
-          "url": "https://github.com/vacuumlabs/cardano-hw-cli/releases/download/v1.19.1/cardano-hw-cli-1.19.1_linux-x64.tar.gz",
-          "sha256": "089349ebcfe2a465e301faaf077fa094f6db859e92aab56f256f325295b76474"
+          "url": "https://github.com/vacuumlabs/cardano-hw-cli/releases/download/v1.21.0-beta.1/cardano-hw-cli-1.21.0-beta.1_linux-x64.tar.gz",
+          "sha256": "c815cfbd14687db276818fc58bec13c8d41eefaae2690383826d82bab0eb59f5"
         },
         "linux-aarch64": {
-          "url": "https://github.com/vacuumlabs/cardano-hw-cli/releases/download/v1.19.1/cardano-hw-cli-1.19.1_linux-arm64.tar.gz",
-          "sha256": "b980200f7c96c2c950ea6f0a79ed81280afd1c037ee3d71c4b8855a4ffad686b"
+          "url": "https://github.com/vacuumlabs/cardano-hw-cli/releases/download/v1.21.0-beta.1/cardano-hw-cli-1.21.0-beta.1_linux-arm64.tar.gz",
+          "sha256": "746845b963e184f8549e98a341b2ca55de4ce4bf81696a2510ca0d88a6a77a62"
         }
       }
     },

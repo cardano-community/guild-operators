@@ -158,13 +158,28 @@ done
 COMMON_TOOLS_MANIFEST="${REPO_ROOT}/files/node-implementations/common/release.json"
 dispatcher_validate_common_tools_manifest "${COMMON_TOOLS_MANIFEST}" ||
   fail "dispatcher rejected the common Guild tool manifest"
-for common_manifest_corruption in version checksum mutable_ledger extra_tool \
+# The hardware CLI pin may be a final release or a pre-release.
+for pinned_version in 1.21.0 1.21.0-beta.1; do
+  pinned_manifest="${TMPDIR:-/tmp}/guild-common-tools-pinned.$$.json"
+  jq --arg version "${pinned_version}" '.tools["cardano-hw-cli"].version = $version' \
+    "${COMMON_TOOLS_MANIFEST}" > "${pinned_manifest}"
+  dispatcher_validate_common_tools_manifest "${pinned_manifest}" || {
+    rm -f -- "${pinned_manifest}"
+    fail "dispatcher rejected cardano-hw-cli ${pinned_version}"
+  }
+  rm -f -- "${pinned_manifest}"
+done
+for common_manifest_corruption in version version_suffix checksum mutable_ledger extra_tool \
   signer_pinned signer_repository signer_minimum signer_no_minimum \
   signer_unanchored signer_control signer_architecture signer_channel; do
   invalid_manifest="${TMPDIR:-/tmp}/guild-common-tools-invalid.$$.json"
   case "${common_manifest_corruption}" in
     version)
       jq '.tools["cardano-hw-cli"].version = "latest"' \
+        "${COMMON_TOOLS_MANIFEST}" > "${invalid_manifest}"
+      ;;
+    version_suffix)
+      jq '.tools["cardano-hw-cli"].version = "1.21.0-beta 1"' \
         "${COMMON_TOOLS_MANIFEST}" > "${invalid_manifest}"
       ;;
     signer_pinned)

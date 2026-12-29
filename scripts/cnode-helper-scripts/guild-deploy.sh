@@ -746,6 +746,9 @@ dispatcher_validate_common_tools_manifest() {
       type == "string" and test("\\Ahttps://[^[:space:]]+\\z");
     def concrete_version:
       type == "string" and test("\\A[0-9]+([.][0-9]+){1,3}\\z");
+    # A pinned release may be a pre-release, such as 1.21.0-beta.1.
+    def pinned_version:
+      type == "string" and test("\\A[0-9]+([.][0-9]+){1,3}(-[A-Za-z0-9.-]+)?\\z");
     def sha256:
       type == "string" and test("\\A[0-9a-f]{64}\\z");
     def artifact:
@@ -783,7 +786,7 @@ dispatcher_validate_common_tools_manifest() {
     (.tools | keys == ["cardano-hw-cli", "cardano-signer"]) and
     (.tools["cardano-hw-cli"] |
       keys == ["artifacts", "version"] and
-      (.version | concrete_version) and
+      (.version | pinned_version) and
       (.artifacts | artifact_map)) and
     (.tools["cardano-signer"] | latest_signer) and
     (.supportArtifacts | keys == ["hardwareWalletRules"]) and
