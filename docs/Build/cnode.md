@@ -111,7 +111,9 @@ metadata are not duplicated because deployment does not consume them.
 A rolling direct-binary tool instead declares `version: "latest"`, its
 `github` owner/repository, and architecture-specific `assets` regular
 expressions. Its optional `channel` defaults to `stable`; `channel: "any"`
-also permits prereleases. An optional `minimumVersion` prevents resolution
+takes the first release GitHub lists, prereleases included; `channel: "numbered"`
+takes the highest version number, prereleases included, and skips rolling builds
+whose tag isn't a version. An optional `minimumVersion` prevents resolution
 below the audited floor. When requested, deployment must select exactly one
 matching release asset and verify the SHA-256 digest published by GitHub.
 Failure at any step stops installation.

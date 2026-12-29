@@ -957,7 +957,7 @@ cnode_deploy_validate_release_metadata() {
         type == "string" and
         test("\\A[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\\z")) and
       ((.channel // "stable") == "stable" or
-        (.channel // "stable") == "any") and
+        .channel == "any" or .channel == "numbered") and
       (.assets | type == "object" and length > 0) and
       ((.assets | keys) - ["linux-aarch64", "linux-x86_64"] | length == 0) and
       all(.assets[]; anchored_selector);
@@ -1171,7 +1171,11 @@ cnode_deploy_version_at_least() {
 }
 
 # Resolve the newest release of a component the manifest follows with "latest":
-# the node itself ($1 = primary) or a tool ($1 = tools).
+# the node itself ($1 = primary) or a tool ($1 = tools). Its channel is "stable"
+# (GitHub's latest release), "any" (the first one listed, pre-releases included)
+# or "numbered" (the highest version number, pre-releases included; tags that
+# aren't a version, such as Mithril's rolling "unstable", are skipped).
+# mithril.library picks its release the same way.
 cnode_deploy_resolve_latest() {
   local section="$1"
   local component="$2"
@@ -1202,7 +1206,7 @@ cnode_deploy_resolve_latest() {
     stable)
       api_url="https://api.github.com/repos/${repository}/releases/latest"
       ;;
-    any)
+    any | numbered)
       api_url="https://api.github.com/repos/${repository}/releases?per_page=20"
       ;;
     *)
@@ -1228,8 +1232,15 @@ cnode_deploy_resolve_latest() {
 
   if ! resolved_line="$(
     jq -er --arg channel "${channel}" --arg selector "${selector}" '
+      def version_tag:
+        type == "string" and test("\\Av?[0-9]+([.][0-9]+)+([+-][A-Za-z0-9.+-]+)?\\z");
+      def version_numbers:
+        ltrimstr("v") | split("[+-]"; null)[0] | split(".") | map(tonumber);
       def selected_release:
         if $channel == "stable" then .
+        elif $channel == "numbered" then
+          [.[] | select(.draft == false and (.tag_name | version_tag))] |
+          sort_by([(.tag_name | version_numbers), .published_at]) | last
         else ([.[] | select(.draft == false)][0] // null)
         end;
       selected_release as $release |
