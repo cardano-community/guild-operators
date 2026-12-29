@@ -487,6 +487,13 @@ with the reason. A pool without a local cold key reads "Public only · offline
 signing". With a local node, List asks before fetching chain data; light mode
 fetches it directly. Unavailable data is identified rather than treated as zero.
 
+**Pool → Validate** reads one pool folder and prints what is present, missing,
+invalid or mismatched. It does not rewrite files. On a hot node, a missing
+`cold.skey` is expected when that signing key stays on the air-gapped system;
+`cold.vkey` still has to be here. If `cold.skey` or `cold.skey.gpg` is in the
+folder, Validate marks it as a security-critical signing key that should never
+sit on a hot node.
+
 Key rows say where a signing key stands: **Open** is an unencrypted key file in
 the pool folder, **Encrypted** is protected by Pool → Encrypt, and **Public
 only** means only the public key is here. **Calidus registration** compares the

@@ -111,6 +111,8 @@ jobs:
       run: bash files/tests/cntools-pool-settings.sh
     - name: Test CNTools pool import names missing or invalid files
       run: bash files/tests/cntools-pool-import.sh
+    - name: Test CNTools pool validate reports files and cold-key layout
+      run: bash files/tests/cntools-pool-validate.sh
     - name: Test CNTools Go to and shortcuts
       run: bash files/tests/cntools-shortcuts.sh
     - name: Test CNTools pickers state their purpose

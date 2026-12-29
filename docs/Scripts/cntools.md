@@ -132,7 +132,7 @@ unknown**. NFTs are whole and show no decimals.
 | --- | --- |
 | Wallet | Create CLI/mnemonic wallets, import mnemonic/hardware wallets, inspect balances and history, register or de-register stake addresses, protect keys and remove wallets. |
 | Funds | Send ADA/assets, delegate stake, withdraw rewards and collect UTxOs. |
-| Pool | Create/import pools, inspect state, register/modify/retire, rotate KES keys, protect keys and manage Calidus credentials. |
+| Pool | Create/import pools, inspect and validate local files, register/modify/retire, rotate KES keys, protect keys and manage Calidus credentials. |
 | Vote | Manage DRep keys, registration and delegation, browse proposals, cast DRep votes and manage Catalyst registration/QR/snapshot checks. |
 | Transaction | Review and sign portable packages, or submit completed packages and supported external signed transactions. |
 | Restore & Backup | Create full or public-only backups and restore without overwriting existing folders. |

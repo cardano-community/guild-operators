@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [14.3.1] - Unreleased
+#### Added
+- **Pool → Validate** checks one pool folder without changing it. It lists each known file as present, missing, invalid or mismatched, and checks key, counter, certificate and pool ID contents. A missing `cold.skey` is reported as normal on a hot node when the signing key stays on the air-gapped system. If `cold.skey` or its encrypted copy is in the folder, Validate marks it as security-critical and says it should never sit on a hot node.
+
 #### Fixed
 - Pool → Import stopped with "Pool identity/certificate artifacts are invalid or inconsistent" when a required file was missing or unusable, and did not name the file. A hot-node folder without `cold.vkey` hit that message. Import now names the file and the reason, for example that `cold.vkey` is missing and can be copied from the air-gapped system, that `hot.vkey` is missing while `op.cert` is present, or that `cold.counter` does not match the cold public key. The same names are used when a key pair does not match.
 

@@ -1,0 +1,26 @@
+{
+  "kind": "action",
+  "label": "Validate",
+  "description": "Check pool files and key contents",
+  "order": 75,
+  "modes": [
+    "local",
+    "light",
+    "offline"
+  ],
+  "libs": [
+    "number.sh",
+    "filesystem.sh",
+    "bech32.sh",
+    "presentation.sh",
+    "wallet.sh",
+    "wallet-key.sh",
+    "wallet-query-transport.sh",
+    "transaction.sh",
+    "pool-id.sh",
+    "table.sh",
+    "pool.sh",
+    "pool-key.sh",
+    "pool-validate.sh"
+  ]
+}
