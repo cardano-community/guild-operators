@@ -40,7 +40,10 @@ cntools_blocklog_cleanup() {
 cntools_blocklog_prepare() {
   local schema='' results='' problem=''
   CNTOOLS_BLOCKLOG_ERROR=''; CNTOOLS_BLOCKLOG_DATA='[]'
-  command -v sqlite3 >/dev/null 2>&1 || { cntools_blocklog_error 'Install sqlite3 to read the block log.'; return 1; }
+  command -v sqlite3 >/dev/null 2>&1 || {
+    cntools_blocklog_error 'sqlite3 is not installed. Re-run guild-deploy.sh -s p, or install the OS package sqlite3 on Debian/Ubuntu or sqlite on Rocky/RHEL, to read the block log.'
+    return 1
+  }
   [[ "${CNTOOLS_BLOCKLOG_DB:-}" == /* && -f "${CNTOOLS_BLOCKLOG_DB}" &&
      ! -L "${CNTOOLS_BLOCKLOG_DB}" && -r "${CNTOOLS_BLOCKLOG_DB}" ]] || {
     cntools_blocklog_error "No readable block log at ${CNTOOLS_BLOCKLOG_DB:-unset}. Configure BLOCKLOG_DIR, or start the leader schedule first: CNCLI on cardano-node, amaru-leaderlog.sh on Amaru."

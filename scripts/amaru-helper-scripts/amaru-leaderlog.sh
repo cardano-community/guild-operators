@@ -254,15 +254,35 @@ createBlocklogDB() {
   blocklogCreateDB
 }
 
-leaderlogInit() {
+# $1 = missing command, $2 = what needs it
+leaderlogMissingCommand() {
+  local required_command="$1" purpose="$2"
+  local package="${required_command}"
+
+  case "${required_command}" in
+    sqlite3) package="sqlite3 on Debian/Ubuntu, sqlite on Rocky/RHEL" ;;
+    b2sum) package="coreutils" ;;
+    xxd) package="xxd on Debian/Ubuntu, vim-common on Rocky/RHEL" ;;
+    journalctl) package="systemd" ;;
+  esac
+  echo "ERROR: ${required_command} is not installed. ${purpose} needs it." >&2
+  echo "Install the Guild runtime packages with ${NODE_HOME}/scripts/guild-deploy.sh -s p" >&2
+  echo "or install the OS package ${package}." >&2
+}
+
+# $1 = space-separated commands, $2 = what needs them
+leaderlogRequireCommands() {
   local required_command
-  renice -n 19 $$ >/dev/null # the calculation must not compete with the node
-  for required_command in b2sum bc jq sqlite3 xxd; do
-    if ! command -v "${required_command}" >/dev/null; then
-      echo "ERROR: ${required_command} not found, please install before activating the leaderlog" >&2
-      return 1
-    fi
+  for required_command in $1; do
+    command -v "${required_command}" >/dev/null && continue
+    leaderlogMissingCommand "${required_command}" "$2"
+    return 1
   done
+}
+
+leaderlogInit() {
+  renice -n 19 $$ >/dev/null # the calculation must not compete with the node
+  leaderlogRequireCommands "b2sum bc jq sqlite3 xxd" "The Amaru leader schedule" || return 1
   loadAmaruSettings || return 1
   if [[ ! -x "${LEADERLOG_AMARU_BIN}" ]]; then
     echo "ERROR: failed to locate the amaru executable: ${LEADERLOG_AMARU_BIN}" >&2
@@ -1006,14 +1026,8 @@ amaruValidateSlot() {
 }
 
 amaruValidateInit() {
-  local required_command
   renice -n 19 $$ >/dev/null
-  for required_command in curl jq journalctl sqlite3; do
-    if ! command -v "${required_command}" >/dev/null; then
-      echo "ERROR: ${required_command} not found, please install before activating block validation" >&2
-      return 1
-    fi
-  done
+  leaderlogRequireCommands "curl jq journalctl sqlite3" "Amaru block validation" || return 1
   loadAmaruSettings || return 1
   if [[ ! -x "${LEADERLOG_AMARU_BIN}" ]]; then
     echo "ERROR: failed to locate the amaru executable: ${LEADERLOG_AMARU_BIN}" >&2

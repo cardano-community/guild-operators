@@ -948,8 +948,9 @@ manual recovery; it is never activated automatically.
 ## Block production history
 
 **Blocks → Summary / Epoch** reads the configured blocklog database. It
-shows available production results and epoch details without altering the
-database or controlling the node. Quick opens the last 10 epochs (Summary) or
+needs `sqlite3` (package `sqlite` on Rocky/RHEL). Guild installs that with
+`-s p`. It shows available production results and epoch details without
+altering the database or controlling the node. Quick opens the last 10 epochs (Summary) or
 the latest epoch (Epoch); **Change epoch count** and **Choose epoch** change
 the view. Set up the blocklog collector separately: on cardano-node with the
 [CNCLI guide](cncli.md), on Amaru with `amaru-leaderlog.sh`, see

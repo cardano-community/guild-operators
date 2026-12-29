@@ -35,7 +35,7 @@ The supported selective-install flags are:
 
 | Flag | Amaru action |
 | --- | --- |
-| `p` | Install runtime packages needed by the deployment and verifier |
+| `p` | Install runtime packages needed by the deployment, verifier and block log |
 | `d` | Resolve and verify the newest Amaru binary plus its pinned CLI and metrics companions |
 | `f` | Replace an existing Amaru environment config, retaining a backup |
 | `s` | Force helper-script replacement; this replaces common `env` user-variable settings |
@@ -554,9 +554,14 @@ that later.
 The upcoming leader slots are sensitive operational information. They are in
 the database and in the service journal, so control who can read both.
 
-The script needs `sqlite3`, `bc`, `xxd`, `b2sum`, and `jq`. Select `-s p` once
-on a deployment made before the script existed to install the missing
-packages.
+The script needs `sqlite3`, `bc`, `xxd`, `b2sum`, and `jq`. Those commands
+are installed with the Amaru runtime packages (`-s p`). On Debian/Ubuntu
+the SQLite CLI package is `sqlite3`; on Rocky/RHEL it is `sqlite`. A later
+refresh without `-s p` does not install them, and the deployment now
+stops if they are missing. Select `-s p` once on a deployment made before
+the script existed, or on a host that was set up without the runtime
+packages. CNTools Blocks and gLiveView also need `sqlite3` to read the
+block log.
 
 ## Moving a cnode relay to Amaru
 

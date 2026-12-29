@@ -184,7 +184,7 @@ amaru_deploy_install_dependencies() {
 
 amaru_deploy_require_commands() {
   local command_name
-  for command_name in awk cmp cp curl find git grep head install jq mktemp mv sed sha256sum tar xxd; do
+  for command_name in awk b2sum bc cmp cp curl find git grep head install jq mktemp mv sed sha256sum sqlite3 tar xxd; do
     command -v "${command_name}" >/dev/null 2>&1 || {
       amaru_deploy_fail "Required command '${command_name}' is missing; re-run with -s p"
       return 1

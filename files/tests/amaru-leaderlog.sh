@@ -5,12 +5,14 @@ if (( BASH_VERSINFO[0] < 4 )); then
   printf 'amaru leaderlog tests skipped: Bash 4+ required\n'
   exit 0
 fi
-for required_command in b2sum bc jq sqlite3 xxd; do
+for required_command in b2sum bc jq xxd; do
   if ! command -v "${required_command}" >/dev/null 2>&1; then
     printf 'amaru leaderlog tests skipped: %s is not installed\n' "${required_command}"
     exit 0
   fi
 done
+HAVE_SQLITE3=N
+command -v sqlite3 >/dev/null 2>&1 && HAVE_SQLITE3=Y
 
 fail() {
   printf 'FAIL: %s\n' "$*" >&2
@@ -195,6 +197,25 @@ run_leaderlog() {
   set -e
 }
 
+# A PATH that keeps every other command and hides one name, so the missing
+# sqlite3 checks can run on a host that already has the package.
+path_without() {
+  local skip="$1"
+  local isolated dir name
+  isolated="$(mktemp -d "${TEST_ROOT}/path.XXXXXX")"
+  local IFS=:
+  for dir in ${PATH}; do
+    [[ "${dir}" == /* && "${dir}" != /mnt/* && -d "${dir}" ]] || continue
+    for name in "${dir}"/*; do
+      [[ -e "${name}" && -x "${name}" && ! -d "${name}" ]] || continue
+      [[ "${name##*/}" != "${skip}" ]] || continue
+      [[ -e "${isolated}/${name##*/}" ]] && continue
+      ln -s -- "${name}" "${isolated}/${name##*/}"
+    done
+  done
+  printf '%s\n' "${isolated}"
+}
+
 start_service() {
   : > "${SERVICE_LOG}"
   SLEEP_RATE=1 "${BASH}" "${LEADERLOG}" leaderlog > "${SERVICE_LOG}" 2>&1 &
@@ -261,6 +282,52 @@ printf '{"type":"NodeOperationalCertificate","description":"","cborHex":"8284582
 sed -i 's|^#POOL_NAME=.*|POOL_NAME="TESTPOOL"|' "${SCRIPT_ROOT}/env"
 grep -Fxq 'POOL_NAME="TESTPOOL"' "${SCRIPT_ROOT}/env" ||
   fail "test setup could not set POOL_NAME in the common env"
+
+# sqlite3 is a Guild runtime package. The leaderlog does not install it.
+grep -Fq 'sqlite3' "${REPO_ROOT}/scripts/amaru-helper-scripts/deploy-amaru.sh" ||
+  fail "Amaru -s p no longer installs the sqlite3 package"
+grep -Fq 'sqlite tar' "${REPO_ROOT}/scripts/amaru-helper-scripts/deploy-amaru.sh" ||
+  fail "Amaru -s p no longer installs the sqlite package on dnf/yum"
+grep -Fq 'sqlite3 tar' "${REPO_ROOT}/scripts/amaru-helper-scripts/deploy-amaru.sh" ||
+  fail "Amaru deploy no longer requires sqlite3"
+
+saved_path="${PATH}"
+PATH="$(path_without sqlite3)"
+hash -r
+command -v sqlite3 >/dev/null 2>&1 && fail "the test PATH still finds sqlite3"
+run_leaderlog leaderlog force
+assert_eq "${status}" "1" "leaderlog without sqlite3"
+[[ "${output}" == *"sqlite3 is not installed"* &&
+   "${output}" == *"${NODE_ROOT}/scripts/guild-deploy.sh -s p"* &&
+   "${output}" == *"sqlite3 on Debian/Ubuntu, sqlite on Rocky/RHEL"* ]] ||
+  fail "leaderlog without sqlite3 does not name the package and -s p: ${output}"
+[[ "${output}" != *"please install before activating"* ]] ||
+  fail "leaderlog still uses the old sqlite3 message: ${output}"
+[[ ! -e "${BLOCKLOG_DB_FILE}" ]] || fail "leaderlog created a block log without sqlite3"
+run_leaderlog validate
+assert_eq "${status}" "1" "validate without sqlite3"
+[[ "${output}" == *"sqlite3 is not installed"* &&
+   "${output}" == *"Amaru block validation needs it"* &&
+   "${output}" == *"${NODE_ROOT}/scripts/guild-deploy.sh -s p"* ]] ||
+  fail "validate without sqlite3 does not name the package and -s p: ${output}"
+(
+  # shellcheck source=/dev/null
+  . "${REPO_ROOT}/scripts/amaru-helper-scripts/deploy-amaru.sh"
+  if amaru_deploy_require_commands > "${TEST_ROOT}/deploy-sqlite3.out" 2>&1; then
+    fail "Amaru deploy accepted a host without sqlite3"
+  fi
+  grep -Fq "Required command 'sqlite3' is missing; re-run with -s p" \
+    "${TEST_ROOT}/deploy-sqlite3.out" ||
+    fail "Amaru deploy does not ask for -s p when sqlite3 is missing: $(< "${TEST_ROOT}/deploy-sqlite3.out")"
+)
+PATH="${saved_path}"
+hash -r
+
+if [[ "${HAVE_SQLITE3}" != Y ]]; then
+  printf 'amaru leaderlog missing sqlite3 checks passed\n'
+  printf 'amaru leaderlog tests skipped: sqlite3 is not installed\n'
+  exit 0
+fi
 
 run_leaderlog -d
 assert_eq "${status}" "0" "unit install: ${output}"
