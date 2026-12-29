@@ -26,7 +26,7 @@
 # Do NOT modify code below           #
 ######################################
 
-GLV_VERSION=v2.3.1
+GLV_VERSION=v2.3.2
 
 PARENT="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
 
@@ -872,20 +872,21 @@ glv_data_event() {
 GLV_NOTICE_NEEDS_NODE=' alert kes opcert pool peers roots unfollowed stall restart release mithril-reg '
 GLV_NOTICE_QUIET=' node '
 
-# glv_notice <id> <error|warning|info> <title> <text> [key]: raises a notice or
-# updates it. The title is what the rail shows, so it keeps within 22
+# glv_notice <id> <error|warning|info> <title> <text> [key] [outlook]: raises a
+# notice or updates it. The title is what the rail shows, so it keeps within 22
 # columns; the text says what it means and what to do. The key says when it
 # counts as a new notice for an acknowledgement; by default a change of level
-# does.
+# does. The outlook follows the title in the event, for a notice that needs a
+# word more there.
 glv_notice() {
-  local id="$1" level="$2"
+  local id="$1" level="$2" event="$3${6:+ · $6}"
   N_RAISED["${id}"]=1
   if [[ -z "${N_LEVEL[${id}]:-}" ]]; then
     N_IDS+=("${id}")
     N_SINCE["${id}"]="${D_COLLECTED_AT}"
-    [[ "${GLV_NOTICE_QUIET}" == *" ${id} "* ]] || glv_data_event "${level}" "$3"
+    [[ "${GLV_NOTICE_QUIET}" == *" ${id} "* ]] || glv_data_event "${level}" "${event}"
   elif [[ "${N_LEVEL[${id}]}" != "${level}" ]]; then
-    [[ "${GLV_NOTICE_QUIET}" == *" ${id} "* ]] || glv_data_event "${level}" "$3"
+    [[ "${GLV_NOTICE_QUIET}" == *" ${id} "* ]] || glv_data_event "${level}" "${event}"
   fi
   N_LEVEL["${id}"]="${level}"
   N_TITLE["${id}"]="$3"
@@ -4409,16 +4410,24 @@ glv_mithril_vital() {
 # not registered or signed in this epoch an hour after it began. Signing is
 # checked only once the signer has tried to sign since it started: one that
 # registered for the first time signs from the second epoch after.
+#
+# What a signer signs in an epoch needs its registrations of both epochs before,
+# so one missed registration costs the next two epochs. Nothing the signer
+# serves says that it missed one, but it counts one registration an epoch: with
+# one or two since it started, it should sign from the second epoch after the
+# first of them, at the latest. One that registered twice and signed since it
+# started missed nothing, so its log has to say why.
 glv_notices_mithril() {
-  local text unit log cycles reg reg_ok reg_total sig sig_ok sig_total
+  local text unit why log cycles reg reg_ok reg_total sig sig_ok sig_total resume=0 outlook='' starts
   glv_mithril_enabled || return 0
   unit="${NODE_SERVICE%.service}"
   unit="${unit:-cnode}-mithril-signer"
   if [[ "${MITHRIL_REMOTE}" == Y ]]; then
-    log=" The signer's log on its host says why."
+    why="the signer's log on its host says why."
   else
-    log=" Its log says why: journalctl -u ${unit} -n 100"
+    why="its log says why: journalctl -u ${unit} -n 100"
   fi
+  log=" ${why^}"
   if [[ "${MITHRIL_STATE}" == disabled ]]; then
     glv_notice mithril warning "Mithril metrics off" \
       "MITHRIL_SIGNER_ENABLED is Y in scripts/env, but mithril.env does not set ENABLE_METRICS_SERVER=true, so the signer serves no metrics. Run mithril-signer.sh -e and enable them, then restart the signer: sudo systemctl restart ${unit}. If the signer runs on another host or pod, set MITHRIL_SIGNER_HOST in scripts/env instead." \
@@ -4453,7 +4462,7 @@ glv_notices_mithril() {
       ! glv_is_int "${reg_total}" || text+=" (${reg_total} attempts)"
       text+="."
     fi
-    text+=" A signer that misses an epoch's registration cannot sign two epochs later.${log}"
+    text+=" A signer that misses an epoch's registration cannot sign in the next two epochs.${log}"
     glv_notice mithril-reg warning "Mithril not registered" "${text}" "mithril-reg|registered|${epochnum}"
     return 0
   fi
@@ -4463,8 +4472,24 @@ glv_notices_mithril() {
   glv_is_int "${sig}" && glv_is_int "${sig_total}" && (( sig_total > 0 && sig < epochnum )) || return 0
   text="The Mithril signer has signed nothing in epoch ${epochnum}"
   (( sig == 0 )) || text+="; its last signature was in epoch ${sig}"
-  text+=". Since it started, ${sig_ok} of ${sig_total} signature attempts succeeded. A signer signs in an epoch only when it registered two epochs before.${log}"
-  glv_notice mithril-reg warning "Mithril not signing" "${text}" "mithril-reg|signed|${epochnum}"
+  text+=". Since it started, ${sig_ok} of ${sig_total} signature attempts succeeded."
+  text+=" A signer that misses an epoch's registration, as when it is down or the node stands still, cannot sign in the next two epochs."
+  if glv_is_int "${reg}" && glv_is_int "${reg_ok}" && (( reg_ok == 1 || (reg_ok > 1 && sig == 0) )); then
+    resume=$((reg - reg_ok + 3))
+  fi
+  if (( resume > epochnum )); then
+    outlook="should sign by epoch ${resume}"
+    text+=" This one has registered since epoch $((resume - 2)), so it ${outlook}"
+    if glv_is_int "${D_EPOCH_LEFT:-}" && glv_is_int "${EPOCH_LENGTH:-}"; then
+      printf -v starts '%(%Y-%m-%d %H:%M)T' \
+        "$((D_NOW + D_EPOCH_LEFT + (resume - epochnum - 1) * EPOCH_LENGTH * SLOT_LENGTH))"
+      text+=", which starts ${starts}"
+    fi
+    text+=". Leave it running until then: it has to register in every epoch. If it signs nothing then either, ${why}"
+  else
+    text+=" If this signer missed one, leave it running: it signs again from the second epoch after it is back. Otherwise ${why}"
+  fi
+  glv_notice mithril-reg warning "Mithril not signing" "${text}" "mithril-reg|signed|${epochnum}" "${outlook}"
 }
 
 # What only the page on screen needs.
@@ -8914,12 +8939,12 @@ glv_help_mithril() {
   glv_mithril_epoch text colour signer_registration_success_last_epoch
   case "${colour}" in C_OK) level=ok ;; C_WARN) level=warn ;; *) level='' ;; esac
   glv_help_add "Registered" \
-    "The epoch in which the signer last registered its keys with the aggregator, since it started. It registers once in each epoch, soon after the epoch begins, and again on its first cycles after a start. A signer that misses an epoch's registration cannot sign two epochs later." \
+    "The epoch in which the signer last registered its keys with the aggregator, since it started. It registers once in each epoch, soon after the epoch begins, and again on its first cycles after a start. A signer that misses an epoch's registration cannot sign in the next two epochs." \
     "This epoch, with a tick. Amber when it has not registered an hour into the epoch." "${text}" "${level}"
   glv_mithril_epoch text colour signature_registration_success_last_epoch
   case "${colour}" in C_OK) level=ok ;; C_WARN) level=warn ;; *) level='' ;; esac
   glv_help_add "Signed" \
-    "The epoch of the signer's last signature, since it started. It signs what the aggregator asks for in every epoch it registered for two epochs before, so one that registered for the first time signs from the second epoch after." \
+    "The epoch of the signer's last signature, since it started. Signing takes the registrations of both epochs before, so a signer that is new or missed a registration signs from the second epoch after it registers." \
     "This epoch, with a tick." "${text}" "${level}"
   glv_help_add "Cycles · Registrations · Signatures" \
     "Successful ones against all, since the signer started. It runs a cycle every RUN_INTERVAL of mithril.env, a minute by default. A few that fail, as when the aggregator does not answer, are tried again on the next cycle." \

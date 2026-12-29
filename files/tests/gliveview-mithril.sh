@@ -67,7 +67,7 @@ glv_load() {
 
 glv_load "${GLIVEVIEW}" ui_colour_256 ui_colour ui_theme ui_put ui_gap ui_putw ui_kv ui_endl ui_grid ui_wrap \
   ui_scale ui_fmt_int ui_box_top ui_panel glv_is_int glv_cell glv_fmt_span glv_note_panel \
-  glv_data_init glv_data_stamp glv_data_event glv_notice glv_notices_sweep glv_notices_tally glv_notices_load \
+  glv_data_init glv_data_stamp glv_data_event glv_row_split glv_row_event glv_event_colour glv_notice glv_notices_sweep glv_notices_tally glv_notices_load \
   glv_main_begin glv_main_room glv_main_add glv_view_overview glv_help_add glv_help_mithril \
   glv_mithril_enabled glv_mithril_target glv_mithril_job_run glv_mithril_job_start glv_mithril_job_poll \
   glv_mithril_failed glv_mithril_load glv_mithril_tick glv_mithril_answering glv_mithril_epoch \
@@ -344,6 +344,7 @@ assert_eq "${N_LEVEL[mithril-reg]:-}" warning "not registered in this epoch is a
 assert_eq "${N_TITLE[mithril-reg]}" "Mithril not registered" "registration notice title"
 contains "${N_TEXT[mithril-reg]}" "in epoch 612; it last registered in epoch 611" "the text names both epochs"
 contains "${N_TEXT[mithril-reg]}" "journalctl -u cnode-mithril-signer" "a local signer's log"
+contains "${N_TEXT[mithril-reg]}" "cannot sign in the next two epochs" "what a missed registration costs"
 assert_eq "${N_KEY[mithril-reg]}" "mithril-reg|registered|612" "acknowledged for the epoch"
 (( ${#N_TITLE[mithril-reg]} <= 22 )) || fail "the title fits the rail"
 
@@ -372,6 +373,65 @@ assert_eq "${N_TITLE[mithril-reg]:-}" "Mithril not signing" "no signature in thi
 contains "${N_TEXT[mithril-reg]}" "its last signature was in epoch 611" "the last signature's epoch"
 contains "${N_TEXT[mithril-reg]}" "300 of 305 signature attempts succeeded" "the signature counts"
 assert_eq "${N_KEY[mithril-reg]}" "mithril-reg|signed|612" "its own acknowledgement key"
+# Six registrations since the start: a missed one cannot be told from here.
+contains "${N_TEXT[mithril-reg]}" "If this signer missed one, leave it running" "what to do after a missed registration"
+contains "${N_TEXT[mithril-reg]}" "Otherwise its log says why: journalctl -u cnode-mithril-signer" "and the log when it missed none"
+[[ "${N_TEXT[mithril-reg]}" != *"should sign by"* ]] || fail "no epoch is promised to a signer that has run for long"
+
+# The signer missed epoch 611, as when the node stood still, and registered
+# again in 612 after its start: it signs from epoch 614.
+# waiting <epoch> <registrations since the start> <signatures>: the notice then.
+waiting() {
+  fresh_state
+  write_env
+  epochnum="$1"; EPOCH_LENGTH=86400; D_EPOCH_LEFT=$((EPOCH_LENGTH - slot_in_epoch))
+  write_metrics "$1" 0 "$2" "$2" 0 "$3"
+  read_now
+  notices
+}
+TZ_BEFORE="${TZ-unset}"; export TZ=UTC
+waiting 612 1 20
+assert_eq "${N_TITLE[mithril-reg]:-}" "Mithril not signing" "the title stays short for the rail"
+contains "${N_TEXT[mithril-reg]}" "0 of 20 signature attempts succeeded" "the failed attempts"
+contains "${N_TEXT[mithril-reg]}" "cannot sign in the next two epochs" "why it cannot sign"
+# D_NOW is 10000: two hours into the epoch, 614 starts 86400 - 7200 + 86400 s later.
+contains "${N_TEXT[mithril-reg]}" "has registered since epoch 612, so it should sign by epoch 614, which starts 1970-01-03 00:46." "when it signs again"
+contains "${N_TEXT[mithril-reg]}" "If it signs nothing then either, its log says why: journalctl" "and what if not"
+assert_eq "${D_EVENTS[0]#E|*|}" "warning|Mithril not signing · should sign by epoch 614" "the event says when"
+glv_row_split "${D_EVENTS[0]}"
+glv_row_event text colour
+assert_eq "${text}|${colour}" "warning · Mithril not signing · should sign by epoch 614|${C_WARN}" "the event as it is shown"
+waiting 613 2 700
+contains "${N_TEXT[mithril-reg]}" "since epoch 612, so it should sign by epoch 614, which starts 1970-01-02 00:46." "the same epoch the day after"
+waiting 614 3 1400
+[[ "${N_TEXT[mithril-reg]}" != *"should sign by"* ]] || fail "epoch 614 has come: ${N_TEXT[mithril-reg]}"
+assert_eq "${D_EVENTS[0]#E|*|}" "warning|Mithril not signing" "the event no longer promises an epoch"
+# Two registrations and a signature in the epoch before: it missed nothing, so
+# this is a fault. With one registration it missed the epoch before.
+fresh_state; write_env
+write_metrics 612 611 2 2 5 9
+read_now
+notices
+[[ "${N_TEXT[mithril-reg]}" != *"should sign by"* ]] || fail "a signer that missed nothing was told to wait: ${N_TEXT[mithril-reg]}"
+fresh_state; write_env
+write_metrics 612 610 1 1 5 9
+read_now
+notices
+contains "${N_TEXT[mithril-reg]}" "should sign by epoch 614" "a registration missed while the signer ran"
+# Without the time left in the epoch the notice still names the epoch.
+fresh_state; write_env; D_EPOCH_LEFT=''
+write_metrics 612 0 1 1 0 20
+read_now
+notices
+contains "${N_TEXT[mithril-reg]}" "should sign by epoch 614. Leave it running" "no start time without the node's epoch"
+# Clearing names the title alone.
+write_metrics 612 612 1 1 1 21
+read_now
+notices
+assert_eq "${D_EVENTS[0]#E|*|}" "cleared|Mithril not signing" "signing clears it"
+if [[ "${TZ_BEFORE}" == unset ]]; then unset TZ; else TZ="${TZ_BEFORE}"; fi
+fresh_state
+write_env
 # A signer that has not tried to sign since it started is still waiting for
 # its first epoch as a signer.
 write_metrics 612 0 1 1 0 0
