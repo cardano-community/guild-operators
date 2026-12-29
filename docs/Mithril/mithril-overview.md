@@ -59,6 +59,10 @@ selected node's `scripts` directory.
 
 On a first deployment, add `m` to the flags of that run instead.
 
+On preview this installs Mithril's newest numbered release, pre-releases included.
+Preview enters a new era before the other networks, and Mithril supports it in a
+pre-release first. The other networks get Mithril's latest stable release.
+
 
 ### Bootstrapping a node using Mithril Client
 

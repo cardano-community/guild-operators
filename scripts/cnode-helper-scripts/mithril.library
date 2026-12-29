@@ -258,7 +258,8 @@ mithril_resolve_release_policy() {
       jq -er '
         select(
           ((.tools.mithril.channel // "stable") == "stable" or
-            (.tools.mithril.channel // "stable") == "any") and
+            .tools.mithril.channel == "any" or
+            .tools.mithril.channel == "numbered") and
           (.tools.mithril.github |
             type == "string" and
             test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))
@@ -293,9 +294,19 @@ mithril_resolve_release_policy() {
         echo "ERROR: failed to resolve the configured latest Mithril release." >&2
         return 1
       }
+      # The same choice as cnode_deploy_resolve_latest in deploy-cnode.sh.
       selected_release="$(
-        jq -er '
-          [.[] | select(.draft == false)][0].tag_name |
+        jq -er --arg channel "${channel}" '
+          def version_tag:
+            type == "string" and test("\\Av?[0-9]+([.][0-9]+)+([+-][A-Za-z0-9.+-]+)?\\z");
+          def version_numbers:
+            ltrimstr("v") | split("[+-]"; null)[0] | split(".") | map(tonumber);
+          [.[] | select(.draft == false)] |
+          if $channel == "numbered" then
+            map(select(.tag_name | version_tag)) |
+            sort_by([(.tag_name | version_numbers), .published_at]) | last
+          else .[0] end |
+          .tag_name |
           select(type == "string" and length > 0)
         ' <<< "${release_json}"
       )" || return 1
