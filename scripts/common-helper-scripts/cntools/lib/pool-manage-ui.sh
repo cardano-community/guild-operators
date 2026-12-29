@@ -100,7 +100,7 @@ cntools_pool_action_import() {
       cntools_table_pair Method "${choice}" value
     } | cntools_table_render 'Import pool'
     if [[ "${choice}" != 'Hardware cold key' ]]; then
-      cntools_ui_render_status info 'Only regular top-level files are accepted. Existing keys, counters and certificates are preserved; mismatched identities are rejected.'
+      cntools_ui_render_status info 'Only regular top-level files are accepted. Import needs cold.vkey, or cold.skey so the public key can be derived. Existing keys, counters and certificates are preserved; mismatched identities are rejected.'
       status=0; cntools_ui_confirm "Import ${source##*/} as pool ${name}?" false || status=$?
       ((status != 1)) || return 0; ((status == 0)) || return "${status}"
       break

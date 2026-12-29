@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [14.3.1] - Unreleased
+#### Fixed
+- Pool → Import stopped with "Pool identity/certificate artifacts are invalid or inconsistent" when a required file was missing or unusable, and did not name the file. A hot-node folder without `cold.vkey` hit that message. Import now names the file and the reason, for example that `cold.vkey` is missing and can be copied from the air-gapped system, that `hot.vkey` is missing while `op.cert` is present, or that `cold.counter` does not match the cold public key. The same names are used when a key pair does not match.
+
 #### Removed
 - The guild network, which is no longer maintained. A transaction package made for it is refused.
 

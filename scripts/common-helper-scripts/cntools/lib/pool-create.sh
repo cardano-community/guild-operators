@@ -42,22 +42,35 @@ cntools_pool_import_directory() {
         ! cntools_pool_public_file_safe "${entry}" 1048576; then
       cntools_pool_write_error "Unsupported, oversized or linked source entry: ${base}"; return 1
     fi
-    cntools_run_command 0000 -- cp -- "${entry}" "${stage}/${base}" && chmod 0600 "${stage}/${base}" || return 1
+    cntools_run_command 0000 -- cp -- "${entry}" "${stage}/${base}" && chmod 0600 "${stage}/${base}" || {
+      cntools_pool_write_error "Could not copy ${base} from the source directory. The source was not changed."
+      return 1
+    }
     imported=$((imported+1))
   done
   (( imported > 0 )) || { cntools_pool_write_error 'The source directory is empty.'; return 1; }
   cntools_pool_file_name_into cold cold-skey; cntools_pool_file_name_into hws cold-hardware; cntools_pool_file_name_into vkey cold-vkey
   if [[ ( -e "${stage}/${cold}" && ( -e "${stage}/${cold}.gpg" || -e "${stage}/${hws}" ) ) ||
         ( -e "${stage}/${cold}.gpg" && -e "${stage}/${hws}" ) ]]; then
-    cntools_pool_write_error 'Mixed cold signing material was not imported.'; return 1
+    cntools_pool_write_error "Mixed cold signing material was not imported: ${cold}, ${cold}.gpg and ${hws} cannot be combined."
+    return 1
   fi
-  for role in cold kes vrf; do
-    cntools_pool_key_pair_prepare "${stage}" "${role}" || { cntools_pool_write_error "Invalid or mismatched ${role} keys. The source was not changed."; return 1; }
+  for role in cold kes vrf bls; do
+    cntools_pool_key_pair_prepare "${stage}" "${role}" || {
+      [[ -n "${CNTOOLS_POOL_WRITE_ERROR}" ]] || cntools_pool_write_error "Invalid or mismatched ${role} keys. The source was not changed."
+      return 1
+    }
   done
-  if [[ -e "${stage}/${hws}" ]]; then
-    cntools_pool_hardware_pair_validate "${stage}" || { cntools_pool_write_error 'The hardware cold reference does not match its public key or supported CIP-1853 path.'; return 1; }
+  if [[ -e "${stage}/${hws}" || -L "${stage}/${hws}" ]]; then
+    cntools_pool_hardware_pair_validate "${stage}" || {
+      [[ -n "${CNTOOLS_POOL_WRITE_ERROR}" ]] || cntools_pool_write_error "The hardware cold reference ${hws} does not match ${vkey} or a supported CIP-1853 path."
+      return 1
+    }
   fi
-  cntools_pool_public_records_prepare "${stage}" || { cntools_pool_write_error 'Pool identity/certificate artifacts are invalid or inconsistent. The source was not changed.'; return 1; }
+  cntools_pool_public_records_prepare "${stage}" || {
+    [[ -n "${CNTOOLS_POOL_WRITE_ERROR}" ]] || cntools_pool_write_error 'Pool identity/certificate artifacts are invalid or inconsistent. The source was not changed.'
+    return 1
+  }
   CNTOOLS_POOL_WRITE_WARNING='Imported counters and certificates were preserved, not refreshed or checked against the live chain. Missing operational artifacts were not regenerated.'
   cntools_pool_files_cleanup_temps
   cntools_pool_stage_publish "${stage}" "${name}"
@@ -82,7 +95,8 @@ cntools_pool_import_hardware() {
   fi
   if ! cntools_pool_hardware_pair_validate "${stage}" || ! cntools_pool_generate_runtime_keys "${stage}" ||
       ! cntools_pool_public_records_prepare "${stage}"; then
-    cntools_pool_write_error 'Hardware pool artifacts failed complete validation.'; return 1
+    [[ -n "${CNTOOLS_POOL_WRITE_ERROR}" ]] || cntools_pool_write_error 'Hardware pool artifacts failed complete validation.'
+    return 1
   fi
   # The import plan already warned about the new KES/VRF keys and zero counter.
   cntools_pool_files_cleanup_temps

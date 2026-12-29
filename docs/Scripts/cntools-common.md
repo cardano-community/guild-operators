@@ -472,8 +472,12 @@ check the same transaction ID before attempting a replacement.
 
 **Pool → New** creates a local pool identity and operational keys after a
 confirmation that names the pool. **Pool → Import** imports existing pool
-material without replacing a named pool already present. Back up cold signing keys securely and keep them off
-the online block producer when possible.
+material without replacing a named pool already present. Directory import
+needs `cold.vkey`, or `cold.skey` so CNTools can derive the public key. On a
+block producer, copy `cold.vkey` from the air-gapped system and keep
+`cold.skey` offline. A missing or unusable file is named in the error. Back
+up cold signing keys securely and keep them off the online block producer
+when possible.
 
 **Pool → List / Show** displays local identity, registration and available
 chain information, including reward/owner settings (as stake addresses with

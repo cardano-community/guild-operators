@@ -109,6 +109,8 @@ jobs:
       run: bash files/tests/cntools-query-era.sh
     - name: Test CNTools pool settings name what they refuse
       run: bash files/tests/cntools-pool-settings.sh
+    - name: Test CNTools pool import names missing or invalid files
+      run: bash files/tests/cntools-pool-import.sh
     - name: Test CNTools Go to and shortcuts
       run: bash files/tests/cntools-shortcuts.sh
     - name: Test CNTools pickers state their purpose
