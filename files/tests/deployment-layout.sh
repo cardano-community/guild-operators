@@ -116,6 +116,15 @@ jq -e '
 ' --slurpfile cnode "${CNODE_RELEASE}" "${COMMON_RELEASE}" >/dev/null ||
   fail "Cardano Signer is not a common latest-release tool with a 1.24.0 floor"
 jq -e '
+  (.managedInstallers.openblockperf.version == "latest" or
+   (.managedInstallers.openblockperf.version | test("^[0-9]+([.][0-9]+){1,3}$"))) and
+  (.managedInstallers.openblockperf.installer.url |
+    test("^https://raw[.]githubusercontent[.]com/cardano-foundation/openblockperf/[0-9a-f]{40}/blockperf-install[.]sh$")) and
+  (.managedInstallers.openblockperf.installer.sha256 | test("^[0-9a-f]{64}$")) and
+  ($cnode[0] | has("managedInstallers") | not)
+' --slurpfile cnode "${CNODE_RELEASE}" "${COMMON_RELEASE}" >/dev/null ||
+  fail "openBlockPerf is not a common checksum-pinned installer"
+jq -e '
   (
     [
       .. |

@@ -82,14 +82,15 @@ amaru_deploy_parse_flags() {
   AMARU_DEPLOY_INSTALL_BINARY="N"
   AMARU_DEPLOY_INSTALL_HWCLI="N"
   AMARU_DEPLOY_INSTALL_SIGNER="N"
+  AMARU_DEPLOY_INSTALL_BLOCKPERF="N"
   AMARU_DEPLOY_FORCE_CONFIG="N"
   AMARU_DEPLOY_UPDATE_CONFIG="N"
   AMARU_DEPLOY_FORCE_SCRIPTS="N"
 
   local unsupported="${S_ARGS:-}"
-  unsupported="${unsupported//[pdfsuwx]/}"
+  unsupported="${unsupported//[pdfsuwxr]/}"
   [[ -z "${unsupported}" ]] || {
-    amaru_deploy_fail "Unsupported Amaru -s flag(s): '${unsupported}'. Allowed: p,d,f,s,u,w,x; cnode-only b,l,m,c,o,r are rejected."
+    amaru_deploy_fail "Unsupported Amaru -s flag(s): '${unsupported}'. Allowed: p,d,f,s,u,w,x,r; cnode-only b,l,m,c,o are rejected."
     return 1
   }
 
@@ -100,6 +101,7 @@ amaru_deploy_parse_flags() {
     AMARU_DEPLOY_INSTALL_HWCLI="Y"
   fi
   [[ "${S_ARGS:-}" == *x* ]] && AMARU_DEPLOY_INSTALL_SIGNER="Y"
+  [[ "${S_ARGS:-}" == *r* ]] && AMARU_DEPLOY_INSTALL_BLOCKPERF="Y"
   [[ "${S_ARGS:-}" == *f* ]] && AMARU_DEPLOY_FORCE_CONFIG="Y"
   [[ "${S_ARGS:-}" == *u* ]] && AMARU_DEPLOY_UPDATE_CONFIG="Y"
   [[ "${S_ARGS:-}" == *s* ]] && AMARU_DEPLOY_FORCE_SCRIPTS="Y"
@@ -991,6 +993,13 @@ deploy_amaru_profile() {
       return 1
     }
     dispatcher_install_cardano_signer || return 1
+  fi
+  if [[ "${AMARU_DEPLOY_INSTALL_BLOCKPERF}" == "Y" ]]; then
+    declare -F dispatcher_install_openblockperf >/dev/null 2>&1 || {
+      amaru_deploy_fail "Common openBlockPerf installer is unavailable; refresh guild-deploy.sh"
+      return 1
+    }
+    dispatcher_install_openblockperf amaru || return 1
   fi
 
   if [[ ! -x "${NODE_HOME}/bin/amaru" ]]; then

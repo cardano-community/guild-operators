@@ -36,6 +36,12 @@ every implementation:
 | `w` | Install the pinned Cardano Hardware CLI and host device rules |
 | `x` | Install the newest Cardano Signer release, 1.24.0 or newer |
 
+cnode and Amaru additionally support:
+
+| Flag | Action |
+| --- | --- |
+| `r` | Install the openBlockPerf client |
+
 cnode additionally supports:
 
 | Flag | cnode action |
@@ -45,15 +51,18 @@ cnode additionally supports:
 | `m` | Install Mithril signer and client |
 | `c` | Install CNCLI |
 | `o` | Install Ogmios |
-| `r` | Install openBlockPerf |
 
-The openBlockPerf installer mode follows the state of
-`/opt/cardano/openblockperf`. An installation with its virtualenv, config and
-`openblockperf.service` gets a package update. An interrupted installation is
-reinstalled. A host without either gets a fresh install. The installer gets
-the instance's `files/config.json` as the node config. If the node runs with
-a config elsewhere, set `NODE_CONFIG_PATH=/path/to/config.json` when running
-`guild-deploy.sh`.
+`-s r` downloads the checksum-pinned installer from the common manifest
+and runs it unattended. Guild already knows the node kind (`haskell` or
+`amaru`), the `${NODE_SERVICE}.service` unit, the network, the node name
+and the OS user, so the installer does not ask for those. A complete
+install is the musl binary at `/opt/cardano/openblockperf/bin/blockperf`,
+`config.json` and `openblockperf.service`. That tree gets a binary update. Any other state
+gets a fresh install. After the installer finishes, Guild runs
+`blockperf completions` so bash tab-completion is installed. The collector
+cannot run as root, so `guild-deploy.sh -s r` has to run as the node OS
+user. API-key registration stays a later `blockperf register-ip` or
+`blockperf register-calidus` step.
 
 The profile refreshes `submitapi.json` on every deployment run. Without `f`,
 it preserves existing node, topology, db-sync, and genesis files when the
@@ -91,12 +100,11 @@ released cnode software is grouped by how the deployment consumes it:
 | Primary entry | cardano-node, cardano-submit-api, bech32 archive | Concrete `version` and architecture-keyed `artifacts` |
 | `companions` | cardano-cli, cardano-address, cardano-db-sync | Concrete `version` and architecture-keyed `artifacts` |
 | `tools` | CNCLI, Ogmios, Mithril, Catalyst Toolbox, GHCup | Concrete artifacts or a `latest` GitHub selector |
-| `managedInstallers` | openBlockPerf package and installer | Latest or concrete package version; concrete installer |
 | `build` | GHC, Cabal, libsodium, secp256k1, BLST | Toolchain version strings and immutable source commits |
 
-Cardano Hardware CLI, the Ledger/Trezor rules and Cardano Signer are
-node-independent CNTools dependencies, so their versions live in the common
-`files/node-implementations/common/release.json` manifest. Each executable is
+Cardano Hardware CLI, the Ledger/Trezor rules, Cardano Signer and the
+openBlockPerf installer are node-independent, so they live in the common
+`files/node-implementations/common/release.json` manifest. Each tool is
 still installed per deployment.
 
 ### Concrete and latest versions
@@ -152,10 +160,10 @@ The currently tracked tools are:
 | Ogmios | Any | x86_64, aarch64 | — |
 | Cardano Signer | Stable | x86_64, aarch64 | 1.24.0 |
 | Mithril | Stable | x86_64, aarch64 | — |
-| openBlockPerf | Stable PyPI package | Python/Linux | — |
 
 Cardano Hardware CLI and Cardano Signer come from the common manifest, so
 Dingo and Amaru deployments install the same releases with `-s w` and `-s x`.
+openBlockPerf comes from the same common manifest for cnode and Amaru.
 Cardano Signer follows its newest stable release, never older than the floor
 CNTools needs for its Catalyst (CIP-36) and Calidus (CIP-88) actions.
 
@@ -171,14 +179,15 @@ three C-library source dependencies use immutable 40-character commits.
 Hardware CLI deployment likewise verifies the pinned Ledger installer and
 Trezor rules before writing either file under `/etc/udev/rules.d`.
 
-openBlockPerf remains responsible for constructing its virtual environment and
-installing Python dependencies. Guild Operators downloads only the concrete,
-checksum-verified installer recorded in `managedInstallers`. With package
-`version: "latest"`, deployment lets that installer request the latest stable
-`openblockperf` package from PyPI. Replacing it with a concrete package version
-passes that version to the same verified installer. Its immutable URL and
-SHA-256 pin the installer in both cases; the verified script reports its own
-version, so that value is not duplicated in the manifest.
+openBlockPerf remains responsible for downloading its musl binary and writing
+the collector config. Guild Operators downloads only the concrete,
+checksum-verified installer recorded in the common
+`managedInstallers.openblockperf` entry. With `version: "latest"`, deployment
+lets that installer request the latest stable GitHub release. Replacing it
+with a concrete release version such as `3.11.261222` passes that version to
+the same verified installer. Its immutable URL and SHA-256 pin the installer
+in both cases; the verified script reports its own version, so that value is
+not duplicated in the manifest.
 
 `schemaVersion: 1` is the current compact, exact contract. Legacy metadata and
 unrecognized fields are rejected rather than treated as an additive schema.
@@ -195,15 +204,13 @@ versions. Concrete artifacts are read directly from it.
 For a selected latest direct-binary tool, the profile reads its resolver and
 architecture selector, queries GitHub once, and keeps the resolved tag, URL,
 and digest only for that installation run. A later invocation resolves latest
-again. The openBlockPerf package is the explicit exception: its verified
-installer delegates the latest stable package lookup and package transport to
-PyPI/pip.
+again.
 
 `-s d` selects node, CLI, address, and optional db-sync artifacts from this
 file. The other cnode-specific selective flags consume their corresponding
-`tools` entries, and `-s r` consumes `managedInstallers.openblockperf`. A
-future functional CNTools Catalyst action may consume the pinned Catalyst
-Toolbox entry.
+`tools` entries. `-s r` consumes the common
+`managedInstallers.openblockperf` entry. A future functional CNTools Catalyst
+action may consume the pinned Catalyst Toolbox entry.
 Direct downloads performed by Guild Operators are SHA-256 verified before
 installation. The manifest therefore replaces scattered constants and
 separate version text files as the cnode deployment source of truth.

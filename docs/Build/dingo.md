@@ -48,7 +48,7 @@ The supported selective-install flags are:
 | `w` | Install the pinned Cardano Hardware CLI and host device rules |
 | `x` | Install the newest Cardano Signer release, 1.24.0 or newer, for the CNTools Catalyst and Calidus actions |
 
-The cnode-specific flags `b`, `l`, `m`, `c`, `o`, and `r` are
+The flags `b`, `l`, `m`, `c`, `o`, and `r` are
 rejected instead of silently installing incompatible components. With no
 `-s` value, the profile refreshes scripts, common libraries, the release
 manifest, and missing configuration while preserving existing Dingo config.

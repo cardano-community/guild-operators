@@ -26,6 +26,10 @@ dispatcher_usage |
   sed -n '/All implementations:/,/cnode only/p' |
   grep -Eq '^[[:space:]]+x[[:space:]]+Cardano Signer' ||
   fail "dispatcher usage does not advertise Cardano Signer as a common option"
+dispatcher_usage |
+  sed -n '/cnode and Amaru/,/cnode only/p' |
+  grep -Eq '^[[:space:]]+r[[:space:]]+openBlockPerf' ||
+  fail "dispatcher usage does not advertise openBlockPerf for cnode and Amaru"
 
 missing_git_error=""
 if missing_git_error="$(
@@ -160,7 +164,8 @@ dispatcher_validate_common_tools_manifest "${COMMON_TOOLS_MANIFEST}" ||
   fail "dispatcher rejected the common Guild tool manifest"
 for common_manifest_corruption in version checksum mutable_ledger extra_tool \
   signer_pinned signer_repository signer_minimum signer_no_minimum \
-  signer_unanchored signer_control signer_architecture signer_channel; do
+  signer_unanchored signer_control signer_architecture signer_channel \
+  blockperf_missing blockperf_mutable blockperf_checksum; do
   invalid_manifest="${TMPDIR:-/tmp}/guild-common-tools-invalid.$$.json"
   case "${common_manifest_corruption}" in
     version)
@@ -209,6 +214,18 @@ for common_manifest_corruption in version checksum mutable_ledger extra_tool \
       ;;
     extra_tool)
       jq '.tools.unreviewed = .tools["cardano-hw-cli"]' \
+        "${COMMON_TOOLS_MANIFEST}" > "${invalid_manifest}"
+      ;;
+    blockperf_missing)
+      jq 'del(.managedInstallers.openblockperf)' \
+        "${COMMON_TOOLS_MANIFEST}" > "${invalid_manifest}"
+      ;;
+    blockperf_mutable)
+      jq '.managedInstallers.openblockperf.installer.url |= sub("[0-9a-f]{40}"; "main")' \
+        "${COMMON_TOOLS_MANIFEST}" > "${invalid_manifest}"
+      ;;
+    blockperf_checksum)
+      jq '.managedInstallers.openblockperf.installer.sha256 = "invalid"' \
         "${COMMON_TOOLS_MANIFEST}" > "${invalid_manifest}"
       ;;
   esac

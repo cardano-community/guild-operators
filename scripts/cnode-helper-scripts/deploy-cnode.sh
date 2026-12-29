@@ -997,13 +997,6 @@ cnode_deploy_validate_release_metadata() {
         ($tool | has("minimumVersion") | not) or
         ($tool.minimumVersion | concrete_version)
       );
-    def managed_installer:
-      keys == ["installer", "version"] and
-      (.version == "latest" or (.version | concrete_version)) and
-      (.installer | artifact) and
-      (.installer.url |
-        type == "string" and
-        test("\\Ahttps://raw\\.githubusercontent\\.com/cardano-foundation/openblockperf/[0-9a-f]{40}/blockperf-install\\.sh\\z"));
     def source_dependency:
       keys == ["ref", "repository", "version"] and
       (.repository | strict_https) and
@@ -1013,7 +1006,6 @@ cnode_deploy_validate_release_metadata() {
       "build",
       "companions",
       "implementation",
-      "managedInstallers",
       "schemaVersion",
       "tools",
       "version"
@@ -1041,8 +1033,6 @@ cnode_deploy_validate_release_metadata() {
     ]) and
     all(.tools[]; tool) and
     (.tools.cncli.minimumVersion | concrete_version) and
-    (.managedInstallers | keys == ["openblockperf"]) and
-    (.managedInstallers.openblockperf | managed_installer) and
     (.build | keys == ["sourceDependencies", "toolchain"]) and
     (.build.toolchain | keys == ["cabal", "ghc"]) and
     all(.build.toolchain[]; concrete_version) and
@@ -1807,123 +1797,11 @@ download_ogmios() {
   log_ok "Deployed Ogmios" "${ogmios_version}"
 }
 
-# Download and execute openBlockPerf installer
+# Download and execute the common openBlockPerf installer
 download_blockperf() {
-  local installer_dir blockperf_installer staged_installer
-  local -a blockperf_common_args=(--yes --api-key-mode relay --node-unit-name "${NODE_NAME}" --network "${NETWORK}")
-  local release_data policy_mode package_version installer_version
-  local installer_url expected_sha actual_sha version_output
-  local blockperf_mode="install" rc
-  # The installer's own defaults, passed back to it so both sides agree.
-  local blockperf_install_dir="${BLOCKPERF_INSTALL_DIR:-/opt/cardano/openblockperf}"
-  local blockperf_service_file="${BLOCKPERF_SERVICE_FILE:-/etc/systemd/system/openblockperf.service}"
-
-  log_info "Preparing openBlockPerf installer."
-  cnode_deploy_load_release_metadata
-
-  # Use cntools scripts path when available; fallback to ~/tmp for non-cntools environments.
-  if [[ -n "${NODE_HOME}" && -d "${NODE_HOME}/scripts" ]]; then
-    installer_dir="${NODE_HOME}/scripts"
-  else
-    installer_dir="${HOME}/tmp"
-    mkdir -p "${installer_dir}" || err_exit "Failed to create installer directory: ${installer_dir}"
-  fi
-  blockperf_installer="${installer_dir}/blockperf-install.sh"
-  # Select the mode from the installed state, not from a kept installer copy.
-  # A failed install (e.g. relay API key registration under --yes) leaves the
-  # virtualenv without config or service; --update would never complete it.
-  if [[ -x "${blockperf_install_dir}/venv/bin/blockperf" &&
-        -f "${blockperf_install_dir}/config.json" &&
-        -f "${blockperf_service_file}" ]]; then
-    blockperf_mode="update"
-  elif [[ -e "${blockperf_install_dir}" ]]; then
-    blockperf_mode="reinstall"
-  fi
-  # Left alone, the installer derives the node config from the node unit's
-  # ExecStart and fails for units it does not recognise. NODE_CONFIG_PATH is
-  # the installer's own override, which sudo would not pass through.
-  if [[ -n "${NODE_CONFIG_PATH:-}" ]]; then
-    blockperf_common_args+=(--node-config "${NODE_CONFIG_PATH}")
-  elif [[ -f "${NODE_HOME}/files/config.json" ]]; then
-    blockperf_common_args+=(--node-config "${NODE_HOME}/files/config.json")
-  fi
-
-  release_data="$(
-    jq -er '
-      .managedInstallers.openblockperf |
-      [
-        .version,
-        .installer.url,
-        .installer.sha256
-      ] | @tsv
-    ' "${CNODE_RELEASE_MANIFEST}"
-  )" || err_exit "Could not read openBlockPerf release policy."
-  IFS=$'\t' read -r package_version installer_url expected_sha \
-    <<< "${release_data}"
-  case "${package_version}" in
-    latest)
-      policy_mode="latest"
-      package_version=""
-      ;;
-    *)
-      policy_mode="pinned"
-      ;;
-  esac
-
-  staged_installer="$(mktemp "${installer_dir}/.blockperf-install.XXXXXX")" ||
-    err_exit "Could not stage the openBlockPerf installer."
-  log_progress "Downloading checksum-pinned openBlockPerf installer"
-  if ! curl -fsSL -m "${DOWNLOAD_TIMEOUT}" \
-    "${installer_url}" -o "${staged_installer}"; then
-    rm -f -- "${staged_installer}"
-    err_exit "Download of the release-policy openBlockPerf installer failed."
-  fi
-  actual_sha="$(sha256sum "${staged_installer}" | awk '{print $1}')" ||
-    {
-      rm -f -- "${staged_installer}"
-      err_exit "Could not calculate the openBlockPerf installer checksum."
-    }
-  if [[ "${actual_sha}" != "${expected_sha}" ]] ||
-     ! bash -n "${staged_installer}" >/dev/null 2>&1 ||
-     ! chmod 0755 "${staged_installer}"; then
-    rm -f -- "${staged_installer}"
-    err_exit "openBlockPerf installer failed checksum, syntax, or permission validation."
-  fi
-  version_output="$("${staged_installer}" --version 2>/dev/null)" ||
-    {
-      rm -f -- "${staged_installer}"
-      err_exit "openBlockPerf installer could not report its version."
-    }
-  if [[ ! "${version_output}" =~ ^blockperf-install\.sh[[:space:]]version[[:space:]]([0-9]+([.][0-9]+){1,3}([+-][A-Za-z0-9.-]+)?)$ ]]; then
-    rm -f -- "${staged_installer}"
-    err_exit "openBlockPerf installer did not report a valid version."
-  fi
-  installer_version="${BASH_REMATCH[1]}"
-  log_info "Validated openBlockPerf installer v${installer_version}."
-  mv -f "${staged_installer}" "${blockperf_installer}" ||
-    {
-      rm -f -- "${staged_installer}"
-      err_exit "Could not install the validated openBlockPerf installer."
-    }
-
-  log_progress "Running openBlockPerf installer" "${blockperf_mode}/${policy_mode}"
-  [[ -t 1 ]] && printf "\n"
-  # The installer may install OS packages. needrestart must only list services
-  # to restart: the deployment is unfinished, so a restarted node would refuse
-  # to start.
-  $sudo env NEEDRESTART_MODE=l \
-    PACKAGE_VERSION="${package_version}" \
-    INSTALL_DIR="${blockperf_install_dir}" \
-    SERVICE_FILE="${blockperf_service_file}" \
-    "${blockperf_installer}" "--${blockperf_mode}" "${blockperf_common_args[@]}"
-  rc=$?
-  [[ ${rc} -eq 0 ]] ||
-    err_exit "openBlockPerf installer failed with exit code ${rc}."
-  if [[ "${policy_mode}" == "pinned" ]]; then
-    log_ok "Deployed openBlockPerf" "${package_version}, pinned"
-  else
-    log_ok "Deployed openBlockPerf" "latest stable"
-  fi
+  declare -F dispatcher_install_openblockperf >/dev/null 2>&1 ||
+    err_exit "Common openBlockPerf installer is unavailable."
+  dispatcher_install_openblockperf haskell
 }
 
 # Download pre-built mithril-signer binary

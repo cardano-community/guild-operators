@@ -25,6 +25,15 @@
       }
     }
   },
+  "managedInstallers": {
+    "openblockperf": {
+      "version": "latest",
+      "installer": {
+        "url": "https://raw.githubusercontent.com/cardano-foundation/openblockperf/ea4ca47c60ff05b790ab41c1e29a963db599bc90/blockperf-install.sh",
+        "sha256": "2728900d23b3655265e7c2b06fcc3f15f6f23117de9cad74c70b249d175cd33f"
+      }
+    }
+  },
   "supportArtifacts": {
     "hardwareWalletRules": {
       "ledger": {

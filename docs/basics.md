@@ -190,17 +190,18 @@ Usage: guild-deploy.sh [-g account] [-i <cnode|dingo|amaru>] [-n <network>] \
         s  force helper-script overwrite
         w  cardano-hw-cli and host device rules
         x  Cardano Signer (newest release, 1.24.0 or newer)
+      cnode and Amaru (Dingo rejects this):
+        r  openBlockPerf
       cnode only (dingo and amaru reject these):
         b  Haskell build toolchain (GHCup, GHC, Cabal, secp256k1, blst)
         l  libsodium fork for source builds
         m  Mithril signer and client
         c  CNCLI
         o  Ogmios
-        r  openBlockPerf
 ```
 
 Dingo and Amaru reject the cnode-only choices instead of silently installing
-incompatible software. See
+incompatible software. Dingo also rejects `r`. See
 [Node implementation deployment architecture](Build/node-implementations.md)
 and the implementation-specific
 [cnode](Build/cnode.md), [Dingo](Build/dingo.md), and

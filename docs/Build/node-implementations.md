@@ -27,7 +27,8 @@ deployment. A later run against an existing, valid `.deployment.json` may omit
 `-n`; the dispatcher restores and validates the recorded network. Alternate
 profiles reject cnode-only selective-install flags. The shared `w` flag
 installs the pinned `cardano-hw-cli` and host device rules for any
-implementation, and the shared `x` flag installs Cardano Signer. Dingo and
+implementation, and the shared `x` flag installs Cardano Signer. cnode and
+Amaru also accept `r` for openBlockPerf. Dingo still rejects `r`. Dingo and
 Amaru can select relay or block-producer mode. All
 three profiles install the CNTools 14 launcher and modular interface skeleton.
 
@@ -102,6 +103,13 @@ from GitHub, refuses one older than its `minimumVersion` (1.24.0), verifies the
 archive against the SHA-256 digest GitHub publishes, and installs
 `cardano-signer` in `${NODE_HOME}/bin` once the staged binary reports that
 release's version.
+The `-s r` flow is common to cnode and Amaru. It reads
+`managedInstallers.openblockperf` from the same manifest, verifies the pinned
+installer, and runs it with the node kind, systemd unit, network, node name
+and OS user that Guild already knows. The installer puts the musl
+`blockperf` binary in `/opt/cardano/openblockperf/bin`, and Guild then
+installs bash completions. Amaru still writes a text log for gLiveView, so
+the JSON log format the Amaru collector needs is a later change.
 
 The dispatcher also gives every implementation the same package-manager
 experience. `PACKAGE_MANAGER_OUTPUT=compact` is the default: successful
@@ -365,9 +373,10 @@ restarting the node every day.
 BlockPerf and Log Monitor could not read the current node tracing and have been
 removed too. A cnode refresh archives `blockPerf.sh` and `logMonitor.sh` and
 removes their `cnode-tu-blockperf` and `cnode-logmonitor` units. openBlockPerf
-(`guild-deploy.sh -s r`, see [cnode deployment profile](cnode.md#profile-contract))
-measures block propagation instead, and `cncli.sh validate` records block
-results from the node's journal.
+(`guild-deploy.sh -s r`, see [cnode deployment profile](cnode.md#profile-contract)
+and [Amaru deployment profile](amaru.md)) measures block propagation
+instead, and `cncli.sh validate` records block results from the node's
+journal.
 
 ## Release policy maintenance
 
@@ -391,11 +400,11 @@ or compatibility still require review and corresponding selector, installer,
 test, or documentation updates. The Amaru OpenTelemetry Collector remains a
 concrete, checksummed artifact because it has an independent release cycle.
 
-The cnode manifest additionally centralizes binaries installed by its selective
-deployment flags, its pinned GHCup bootstrap, immutable source dependency
-commits, the on-demand Catalyst Toolbox dependency, and the verified
-openBlockPerf installer and hardware-wallet rules in
-`files/node-implementations/cnode/release.json`. The root node entry,
+The common manifest also pins the verified openBlockPerf installer and the
+hardware-wallet rules. The cnode manifest additionally centralizes binaries
+installed by its selective deployment flags, its pinned GHCup bootstrap,
+immutable source dependency commits, and the on-demand Catalyst Toolbox
+dependency in `files/node-implementations/cnode/release.json`. The root node entry,
 companions, and pinned tools use a concrete `version` and checksummed
 `artifacts`. Direct-binary tools with `version: "latest"` resolve their
 declared `github`, `channel`, and architecture `assets` only when requested.

@@ -121,7 +121,7 @@ dingo_deploy_parse_flags() {
   local unsupported="${S_ARGS:-}"
   unsupported="${unsupported//[pdfsuwx]/}"
   [[ -z "${unsupported}" ]] || {
-    dingo_deploy_fail "Unsupported Dingo -s flag(s): '${unsupported}'. Allowed: p,d,f,s,u,w,x; cnode-only b,l,m,c,o,r are rejected."
+    dingo_deploy_fail "Unsupported Dingo -s flag(s): '${unsupported}'. Allowed: p,d,f,s,u,w,x; b,l,m,c,o,r are rejected."
     return 1
   }
 

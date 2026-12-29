@@ -273,23 +273,8 @@ run_release_manifest_validation_tests() (
     '.tools.ghcup.channel = "stable"' \
     "latest-only metadata on a pinned tool"
   assert_manifest_rejected \
-    'del(.managedInstallers.openblockperf)' \
-    "missing managed openBlockPerf installer"
-  assert_manifest_rejected \
-    '.managedInstallers.openblockperf.version = "rolling"' \
-    "invalid openBlockPerf release policy"
-  assert_manifest_rejected \
-    '.managedInstallers.openblockperf.installer.url = "http://example.test/blockperf-install.sh"' \
-    "insecure openBlockPerf installer URL"
-  assert_manifest_rejected \
-    '.managedInstallers.openblockperf.installer.url |= sub("[0-9a-f]{40}"; "main")' \
-    "mutable openBlockPerf installer URL"
-  assert_manifest_rejected \
-    '.managedInstallers.openblockperf.installer.version = "0.2.0"' \
-    "inferable openBlockPerf installer version"
-  assert_manifest_rejected \
-    '.managedInstallers.openblockperf.installer.sha256 = "invalid"' \
-    "invalid openBlockPerf installer checksum"
+    '.managedInstallers = {"openblockperf": {"version": "latest"}}' \
+    "cnode manifest still owns the openBlockPerf installer"
   assert_manifest_rejected \
     '.build.cardanoCli = "11.2.3.0"' \
     "a second, source-build cardano-cli version"
@@ -796,44 +781,50 @@ run_cnode_signer_step_test() (
 
 run_managed_installer_policy_test() (
   local node_root="${TEST_ROOT}/managed-installer"
-  local manifest="${node_root}/files/cnode-release.json"
-  local manifest_tmp="${manifest}.tmp"
+  local common_manifest="${node_root}/files/common-release.json"
+  local manifest_tmp="${common_manifest}.tmp"
   local fake_installer="${node_root}/fake-blockperf-install.sh"
   local invocation_log="${node_root}/invocations.log"
   local installer_sha
+  local known_args
 
   mkdir -p "${node_root}/files" "${node_root}/scripts"
-  cp "${REPO_ROOT}/files/node-implementations/cnode/release.json" "${manifest}"
-  printf '%s\n' \
-    '#!/usr/bin/env bash' \
-    'if [[ "${1:-}" == "--version" ]]; then' \
-    '  printf "blockperf-install.sh version 0.2.0\\n"' \
-    '  exit 0' \
-    'fi' \
-    'printf "NEEDRESTART_MODE=%s|PACKAGE_VERSION=%s|INSTALL_DIR=%s|SERVICE_FILE=%s|%s\\n" "${NEEDRESTART_MODE:-}" "${PACKAGE_VERSION:-}" "${INSTALL_DIR:-}" "${SERVICE_FILE:-}" "$*" >> "${BLOCKPERF_TEST_LOG}"' \
-    > "${fake_installer}"
+  cp "${REPO_ROOT}/files/node-implementations/common/release.json" "${common_manifest}"
+  cat > "${fake_installer}" <<'SCRIPT'
+#!/usr/bin/env bash
+if [[ "${1:-}" == "--version" ]]; then
+  printf '0.5.2\n'
+  exit 0
+fi
+printf 'NEEDRESTART_MODE=%s|RELEASE_VERSION=%s|INSTALL_DIR=%s|SERVICE_FILE=%s|%s\n' \
+  "${NEEDRESTART_MODE:-}" "${RELEASE_VERSION:-}" "${INSTALL_DIR:-}" "${SERVICE_FILE:-}" "$*" \
+  >> "${BLOCKPERF_TEST_LOG}"
+mkdir -p "${INSTALL_DIR}/bin"
+cat > "${INSTALL_DIR}/bin/blockperf" <<'BIN'
+#!/usr/bin/env bash
+printf 'completions:%s\n' "$*" >> "${BLOCKPERF_TEST_LOG}"
+BIN
+chmod 0755 "${INSTALL_DIR}/bin/blockperf"
+SCRIPT
   chmod 0755 "${fake_installer}"
   installer_sha="$(sha256sum "${fake_installer}" | awk '{print $1}')"
   jq --arg sha "${installer_sha}" \
     '.managedInstallers.openblockperf.installer.sha256 = $sha' \
-    "${manifest}" > "${manifest_tmp}"
-  mv -f "${manifest_tmp}" "${manifest}"
+    "${common_manifest}" > "${manifest_tmp}"
+  mv -f "${manifest_tmp}" "${common_manifest}"
 
   NODE_HOME="${node_root}"
   NODE_NAME="cnode-test"
+  NODE_SERVICE="cnode-test"
   NETWORK="preview"
   DOWNLOAD_TIMEOUT=30
-  CNODE_RELEASE_MANIFEST="${manifest}"
   BLOCKPERF_TEST_LOG="${invocation_log}"
   BLOCKPERF_INSTALL_DIR="${node_root}/openblockperf"
   BLOCKPERF_SERVICE_FILE="${node_root}/openblockperf.service"
+  SUDO=N
   sudo=""
-  unset NODE_CONFIG_PATH
   export BLOCKPERF_TEST_LOG
-
-  cnode_deploy_load_release_metadata() {
-    CNODE_RELEASE_MANIFEST="${manifest}"
-  }
+  dispatcher_common_tools_manifest() { printf '%s\n' "${common_manifest}"; }
   curl() {
     local destination=""
     while [[ $# -gt 0 ]]; do
@@ -857,51 +848,51 @@ run_managed_installer_policy_test() (
   log_ok() { :; }
 
   local paths="INSTALL_DIR=${BLOCKPERF_INSTALL_DIR}|SERVICE_FILE=${BLOCKPERF_SERVICE_FILE}"
+  known_args="--install --yes --node-kind haskell --node-systemd-unit cnode-test.service --node-unit-name cnode-test.service --network preview --node-name cnode-test --user-context $(id -un) --install-dir ${BLOCKPERF_INSTALL_DIR}"
 
   download_blockperf
-  tail -n 1 "${invocation_log}" |
-    grep -qF "PACKAGE_VERSION=|${paths}|--install --yes " ||
-    fail "latest openBlockPerf policy did not delegate an unpinned stable install"
-  # Package installs must not restart the node of an unfinished deployment.
-  tail -n 1 "${invocation_log}" | grep -qF "NEEDRESTART_MODE=l|" ||
+  grep -F "RELEASE_VERSION=|${paths}|${known_args}" "${invocation_log}" >/dev/null ||
+    fail "latest openBlockPerf policy did not pass the known Haskell install flags"
+  grep -F "NEEDRESTART_MODE=l|" "${invocation_log}" >/dev/null ||
     fail "openBlockPerf installer may restart services during deployment"
-  # Without the instance config the installer still searches the node unit.
-  ! tail -n 1 "${invocation_log}" | grep -qF -- "--node-config" ||
-    fail "openBlockPerf received a node config that does not exist"
+  grep -Fxq "completions:completions" "${invocation_log}" ||
+    fail "openBlockPerf bash completions were not installed"
+  ! grep -F -- "--node-config" "${invocation_log}" >/dev/null ||
+    fail "openBlockPerf still received a node config flag"
+  ! grep -F -- "--api-key-mode" "${invocation_log}" >/dev/null ||
+    fail "openBlockPerf still received the retired API-key mode flag"
 
-  # A kept installer copy alone must not turn a later run into an update.
   [[ -f "${node_root}/scripts/blockperf-install.sh" ]] ||
     fail "validated openBlockPerf installer was not kept"
-  printf '{}\n' > "${node_root}/files/config.json"
   download_blockperf
-  tail -n 1 "${invocation_log}" |
-    grep -qF "PACKAGE_VERSION=|${paths}|--install --yes " ||
-    fail "kept openBlockPerf installer selected update without an installation"
-  tail -n 1 "${invocation_log}" |
-    grep -qE -- "--node-config ${node_root}/files/config\.json$" ||
-    fail "openBlockPerf did not receive the instance node config"
+  grep -cF "RELEASE_VERSION=|${paths}|${known_args}" "${invocation_log}" |
+    grep -qx 2 ||
+    fail "kept openBlockPerf installer selected update without a complete installation"
 
-  # A virtualenv without config or service is an interrupted install.
   mkdir -p "${BLOCKPERF_INSTALL_DIR}/venv/bin"
   printf '#!/usr/bin/env bash\n' > "${BLOCKPERF_INSTALL_DIR}/venv/bin/blockperf"
   chmod 0755 "${BLOCKPERF_INSTALL_DIR}/venv/bin/blockperf"
-  NODE_CONFIG_PATH="${node_root}/custom/config.json" download_blockperf
-  tail -n 1 "${invocation_log}" |
-    grep -qF "PACKAGE_VERSION=|${paths}|--reinstall --yes " ||
-    fail "incomplete openBlockPerf installation was not reinstalled"
-  tail -n 1 "${invocation_log}" |
-    grep -qE -- "--node-config ${node_root}/custom/config\.json$" ||
-    fail "NODE_CONFIG_PATH did not override the openBlockPerf node config"
+  download_blockperf
+  if grep -F -- "--reinstall" "${invocation_log}" >/dev/null; then
+    fail "a leftover Python virtualenv selected the retired reinstall mode"
+  fi
 
   printf '{}\n' > "${BLOCKPERF_INSTALL_DIR}/config.json"
   : > "${BLOCKPERF_SERVICE_FILE}"
-  jq '.managedInstallers.openblockperf.version = "0.0.35"' \
-    "${manifest}" > "${manifest_tmp}"
-  mv -f "${manifest_tmp}" "${manifest}"
+  jq '.managedInstallers.openblockperf.version = "3.11.261222"' \
+    "${common_manifest}" > "${manifest_tmp}"
+  mv -f "${manifest_tmp}" "${common_manifest}"
   download_blockperf
-  tail -n 1 "${invocation_log}" |
-    grep -qF "PACKAGE_VERSION=0.0.35|${paths}|--update --yes " ||
+  grep -F "RELEASE_VERSION=3.11.261222|${paths}|--update --yes --node-kind haskell" \
+    "${invocation_log}" >/dev/null ||
     fail "pinned openBlockPerf policy did not update the complete installation"
+
+  NODE_NAME="amaru-test"
+  NODE_SERVICE="amaru-test"
+  dispatcher_install_openblockperf amaru
+  grep -F -- "--update --yes --node-kind amaru --node-systemd-unit amaru-test.service --node-unit-name amaru-test.service --network preview --node-name amaru-test" \
+    "${invocation_log}" >/dev/null ||
+    fail "openBlockPerf did not pass the known Amaru install flags"
 )
 
 run_source_checkout_test() (

@@ -427,12 +427,28 @@ run_alternate_profile_test() (
     fail "${implementation} rejected a mainnet relay deployment"
   NETWORK="${network}"
 
-  for cnode_only_flag in b l m c o r; do
+  for cnode_only_flag in b l m c o; do
     S_ARGS="${cnode_only_flag}"
     if "${parse_function}" >/dev/null 2>&1; then
       fail "${implementation} accepted the cnode-only selective-install flag ${cnode_only_flag}"
     fi
   done
+  S_ARGS="r"
+  case "${implementation}" in
+    dingo)
+      if "${parse_function}" >/dev/null 2>&1; then
+        fail "Dingo accepted the openBlockPerf selective-install flag r"
+      fi
+      ;;
+    amaru)
+      "${parse_function}" ||
+        fail "Amaru rejected the openBlockPerf selective-install flag r"
+      [[ "${AMARU_DEPLOY_INSTALL_BLOCKPERF}" == "Y" &&
+         "${AMARU_DEPLOY_INSTALL_DEPS}" == "N" &&
+         "${AMARU_DEPLOY_INSTALL_BINARY}" == "N" ]] ||
+        fail "Amaru -s r did not select only the openBlockPerf install"
+      ;;
+  esac
   S_ARGS="x"
   "${parse_function}" ||
     fail "${implementation} rejected the common Cardano Signer flag"

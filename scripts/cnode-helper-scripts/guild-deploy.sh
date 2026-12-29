@@ -491,13 +491,14 @@ dispatcher_usage() {
 	        s  force helper-script overwrite
 	        w  cardano-hw-cli and host device rules
 	        x  Cardano Signer (newest release, 1.24.0 or newer)
+	      cnode and Amaru (Dingo rejects this):
+	        r  openBlockPerf
 	      cnode only (dingo and amaru reject these):
 	        b  Haskell build toolchain (GHCup, GHC, Cabal, secp256k1, blst)
 	        l  libsodium fork for source builds
 	        m  Mithril signer and client
 	        c  CNCLI
 	        o  Ogmios
-	        r  openBlockPerf
 	      Unsupported flags fail explicitly.
 	-h    Show this help
 
@@ -777,7 +778,14 @@ dispatcher_validate_common_tools_manifest() {
       (.ledger.url |
         test("\\Ahttps://raw\\.githubusercontent\\.com/LedgerHQ/udev-rules/[0-9a-f]{40}/add_udev_rules\\.sh\\z")) and
       .trezor.url == "https://data.trezor.io/udev/51-trezor.rules";
-    keys == ["schemaVersion", "scope", "supportArtifacts", "tools"] and
+    def managed_installer:
+      keys == ["installer", "version"] and
+      (.version == "latest" or (.version | concrete_version)) and
+      (.installer | artifact) and
+      (.installer.url |
+        type == "string" and
+        test("\\Ahttps://raw\\.githubusercontent\\.com/cardano-foundation/openblockperf/[0-9a-f]{40}/blockperf-install\\.sh\\z"));
+    keys == ["managedInstallers", "schemaVersion", "scope", "supportArtifacts", "tools"] and
     .schemaVersion == 1 and
     .scope == "guild-tools" and
     (.tools | keys == ["cardano-hw-cli", "cardano-signer"]) and
@@ -786,6 +794,8 @@ dispatcher_validate_common_tools_manifest() {
       (.version | concrete_version) and
       (.artifacts | artifact_map)) and
     (.tools["cardano-signer"] | latest_signer) and
+    (.managedInstallers | keys == ["openblockperf"]) and
+    (.managedInstallers.openblockperf | managed_installer) and
     (.supportArtifacts | keys == ["hardwareWalletRules"]) and
     (.supportArtifacts.hardwareWalletRules | hardware_wallet_rules)
   ' "${manifest}" >/dev/null
@@ -1115,6 +1125,167 @@ dispatcher_install_cardano_signer() (
   fi
   log_ok "Deployed Cardano Signer" "${version}"
 )
+
+# openBlockPerf is the same collector on cardano-node and Amaru. Guild already
+# knows the node kind, unit, network and OS user, so -s r can run the installer
+# unattended. The current client is a musl binary under INSTALL_DIR/bin.
+# $1 = haskell or amaru
+dispatcher_install_openblockperf() {
+  local node_kind="${1:-}"
+  local manifest="" installer_dir="" installer="" staged=""
+  local install_dir="" service_file="" binary="" service_user=""
+  local package_version="" installer_url="" expected_sha="" actual_sha=""
+  local version_output="" installer_version="" mode="install" unit=""
+  local -a args=()
+
+  case "${node_kind}" in
+    haskell|amaru) ;;
+    *)
+      err_exit "openBlockPerf needs node kind haskell or amaru."
+      return 1
+      ;;
+  esac
+  [[ -n "${NODE_HOME:-}" && -n "${NODE_NAME:-}" && -n "${NODE_SERVICE:-}" &&
+     -n "${NETWORK:-}" ]] || {
+    err_exit "openBlockPerf install needs NODE_HOME, NODE_NAME, NODE_SERVICE and NETWORK."
+    return 1
+  }
+
+  for required_command in awk bash chmod curl jq mktemp mv sha256sum; do
+    command -v "${required_command}" >/dev/null 2>&1 || {
+      err_exit "Required command '${required_command}' is missing; re-run with -s p."
+      return 1
+    }
+  done
+
+  manifest="$(dispatcher_common_tools_manifest)" || {
+    err_exit "Common Guild tool metadata is missing from the source snapshot."
+    return 1
+  }
+  dispatcher_validate_common_tools_manifest "${manifest}" || {
+    err_exit "Invalid common Guild tool metadata: ${manifest}"
+    return 1
+  }
+
+  install_dir="${BLOCKPERF_INSTALL_DIR:-/opt/cardano/openblockperf}"
+  service_file="${BLOCKPERF_SERVICE_FILE:-/etc/systemd/system/openblockperf.service}"
+  binary="${install_dir}/bin/blockperf"
+  unit="${NODE_SERVICE}.service"
+  service_user="${SUDO_USER:-$(id -un)}"
+  if [[ "${service_user}" == "root" || -z "${service_user}" ]]; then
+    err_exit "openBlockPerf cannot run as root. Re-run guild-deploy.sh as the node OS user."
+    return 1
+  fi
+
+  if [[ -d "${NODE_HOME}/scripts" ]]; then
+    installer_dir="${NODE_HOME}/scripts"
+  else
+    installer_dir="${HOME}/tmp"
+    mkdir -p "${installer_dir}" || {
+      err_exit "Failed to create installer directory: ${installer_dir}"
+      return 1
+    }
+  fi
+  installer="${installer_dir}/blockperf-install.sh"
+
+  # A leftover Python venv is not a complete Rust install.
+  if [[ -x "${binary}" && -f "${install_dir}/config.json" && -f "${service_file}" ]]; then
+    mode="update"
+  fi
+
+  package_version="$(jq -er '.managedInstallers.openblockperf.version' "${manifest}")" || {
+    err_exit "Could not read openBlockPerf release policy."
+    return 1
+  }
+  installer_url="$(jq -er '.managedInstallers.openblockperf.installer.url' "${manifest}")" || {
+    err_exit "Could not read the openBlockPerf installer URL."
+    return 1
+  }
+  expected_sha="$(jq -er '.managedInstallers.openblockperf.installer.sha256' "${manifest}")" || {
+    err_exit "Could not read the openBlockPerf installer checksum."
+    return 1
+  }
+  [[ "${package_version}" == "latest" ]] && package_version=""
+
+  staged="$(mktemp "${installer_dir}/.blockperf-install.XXXXXX")" || {
+    err_exit "Could not stage the openBlockPerf installer."
+    return 1
+  }
+  log_progress "Downloading checksum-pinned openBlockPerf installer"
+  if ! curl -fsSL -m "${DOWNLOAD_TIMEOUT:-600}" "${installer_url}" -o "${staged}"; then
+    rm -f -- "${staged}"
+    err_exit "Download of the release-policy openBlockPerf installer failed."
+    return 1
+  fi
+  actual_sha="$(sha256sum "${staged}" | awk '{print $1}')" || {
+    rm -f -- "${staged}"
+    err_exit "Could not calculate the openBlockPerf installer checksum."
+    return 1
+  }
+  if [[ "${actual_sha}" != "${expected_sha}" ]] ||
+     ! bash -n "${staged}" >/dev/null 2>&1 ||
+     ! chmod 0755 "${staged}"; then
+    rm -f -- "${staged}"
+    err_exit "openBlockPerf installer failed checksum, syntax, or permission validation."
+    return 1
+  fi
+  version_output="$("${staged}" --version 2>/dev/null)" || {
+    rm -f -- "${staged}"
+    err_exit "openBlockPerf installer could not report its version."
+    return 1
+  }
+  if [[ "${version_output}" =~ ^blockperf-install\.sh[[:space:]]version[[:space:]]([0-9]+([.][0-9]+){1,3})$ ]]; then
+    installer_version="${BASH_REMATCH[1]}"
+  elif [[ "${version_output}" =~ ^([0-9]+([.][0-9]+){1,3})$ ]]; then
+    installer_version="${BASH_REMATCH[1]}"
+  else
+    rm -f -- "${staged}"
+    err_exit "openBlockPerf installer did not report a valid version."
+    return 1
+  fi
+  log_info "Validated openBlockPerf installer v${installer_version}."
+  mv -f "${staged}" "${installer}" || {
+    rm -f -- "${staged}"
+    err_exit "Could not install the validated openBlockPerf installer."
+    return 1
+  }
+
+  args=(
+    "--${mode}" --yes
+    --node-kind "${node_kind}"
+    --node-systemd-unit "${unit}"
+    --node-unit-name "${unit}"
+    --network "${NETWORK}"
+    --node-name "${NODE_NAME}"
+    --user-context "${service_user}"
+    --install-dir "${install_dir}"
+  )
+  log_progress "Running openBlockPerf installer" "${mode}/${node_kind}"
+  [[ -t 1 ]] && printf "\n"
+  # needrestart must only list services: a restarted node would refuse to
+  # start while the deployment is unfinished.
+  dispatcher_privileged env NEEDRESTART_MODE=l \
+    RELEASE_VERSION="${package_version}" \
+    INSTALL_DIR="${install_dir}" \
+    SERVICE_FILE="${service_file}" \
+    "${installer}" "${args[@]}" || {
+    err_exit "openBlockPerf installer failed."
+    return 1
+  }
+  [[ -x "${binary}" ]] || {
+    err_exit "openBlockPerf installer finished without ${binary}."
+    return 1
+  }
+  dispatcher_privileged "${binary}" completions || {
+    err_exit "openBlockPerf bash completions could not be installed."
+    return 1
+  }
+  if [[ -n "${package_version}" ]]; then
+    log_ok "Deployed openBlockPerf" "${package_version}, pinned"
+  else
+    log_ok "Deployed openBlockPerf" "latest stable"
+  fi
+}
 
 dispatcher_validate_cntools_tree() {
   local tree="${1:-}"

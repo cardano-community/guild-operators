@@ -263,7 +263,7 @@ upgrade.
 | `guild-deploy.sh -s d` | GitHub releases of the node and `cardano-cli` (cnode, Dingo, Amaru) and of the OpenTelemetry collector (Amaru); `share.koios.rest` (cnode: `cardano-address`, db-sync); `ci.iog.io` (db-sync on Dijkstra) |
 | `guild-deploy.sh -s m`, `-s c`, `-s o`, `-s x` | GitHub releases of Mithril, CNCLI, Ogmios and Cardano Signer |
 | `guild-deploy.sh -s w` | GitHub releases of `cardano-hw-cli`, `data.trezor.io` and `raw.githubusercontent.com` (device rules) |
-| `guild-deploy.sh -s r` | `raw.githubusercontent.com` (the openBlockPerf installer) |
+| `guild-deploy.sh -s r` | `raw.githubusercontent.com` (the openBlockPerf installer), `github.com` and `release-assets.githubusercontent.com` (the musl release and `SHA256SUMS`) |
 | `guild-deploy.sh -s b`, `-s l` | `github.com` (GHCup, libsodium, secp256k1, blst) |
 | `guild-deploy.sh -s p` on RHEL and its rebuilds | `dl.fedoraproject.org` (EPEL) |
 | Update checks (`UPDATE_CHECK=Y`, the default) | `raw.githubusercontent.com`, `api.github.com` |
