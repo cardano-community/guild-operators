@@ -12,8 +12,7 @@ bash <(curl -sSfL "${GUILD_DEPLOY}") -i cnode -n preview -s pd
 Later refreshes run the deployment's own copy, for example
 `/opt/cardano/cnode/scripts/guild-deploy.sh -s d`.
 
-It supports `mainnet`, `preprod`, `preview`, and the
-[`dijkstra` and `musashi` testnets](#dijkstra-and-musashi-testnets).
+It supports `mainnet`, `preprod` and `preview`.
 When `-t` is omitted, the deployment root and service name default to `cnode`.
 
 ## Profile contract
@@ -312,8 +311,6 @@ entries in `release.json`. Dingo and Amaru have the same for their cardano-cli.
 | Network | Magic | cardano-node | cardano-cli | cardano-db-sync |
 | --- | --- | --- | --- | --- |
 | [preview](https://book.world.dev.cardano.org/env-preview.html) | 2 | A node 12 pre-release | 11.9.0.0 | A pre-release for the Dijkstra era |
-| [dijkstra](https://book.world.dev.cardano.org/adv-dijkstra.html) | 6 | 11.2.4, the shared pin | 11.8.0.0, the shared pin | None published |
-| [musashi](https://book.world.dev.cardano.org/adv-musashi.html) | 164 | The newest [Leios release](https://github.com/input-output-hk/ouroboros-leios/releases) | 11.9.0.0 | None published |
 
 Mainnet and preprod install what `release.json` pins.
 
@@ -353,57 +350,12 @@ When the book's config names a genesis file that Guild's doesn't have yet, such 
 first Dijkstra genesis for preprod or mainnet, the job opens an issue instead: it also
 needs an entry in `config.json` and a cardano-node that reads it.
 
-### Dijkstra and Musashi testnets
-
-`-n dijkstra` and `-n musashi` are for testing the upcoming Dijkstra hard fork and
-the Ouroboros Leios prototype.
-
-Dijkstra stays on cardano-node 11.2.4, because node 12 can't read that network's
-genesis files, and on cardano-cli 11.8, because node 11.2 doesn't answer the pool
-query of 11.9.
-
-Musashi's Leios builds roll about weekly, so its node is not pinned: `-s d`
-installs the newest Leios release each time, checked against the SHA-256 digest
-GitHub publishes for it. The release tag, such as `rc-2026w49a`, shows in the
-deployment output, and the binary reports its version, such as 11.3.0.164. A
-release that needs a respin only works once the network has respun and your
-deployment has the new config files, so read the release notes before you
-update.
-
-The Leios archive holds only the node and an older
-CLI, which isn't installed, so on Musashi `bech32` and
-`cardano-submit-api` come from cardano-node 11.2.4. No Koios endpoint is configured
-for either network, so CNTools works from the local node unless you set
-`KOIOS_API`. The Mithril helpers don't support these networks.
-
-Both networks are in the Dijkstra era (protocol 12). A block producer there can
-register a BLS key with its pool, which places it in the pool set the Leios
-voting committee is drawn from. **Pool → Register / Modify** in CNTools creates and
-registers it on Musashi, but not on Dijkstra, whose cardano-cli 11.8 writes an older key
-format (see [Dijkstra era](../Scripts/cntools-common.md#dijkstra-era)). When
-`bls.skey` is in the folder of `POOL_NAME`, `cnode.sh` starts the node with
-`--shelley-bls-key`, if the node release has that option.
-
-These networks deploy from `alpha` unless you pass `-b`. Their config files
-change often, so a scheduled job, `pins.yml`, watches what each network requires and
-proposes a pull request for a person to merge: it updates the config, genesis files and
-peer snapshot with `files/tools/update-network-pins.sh`. If `MinNodeVersion` in the book's
-Dijkstra config asks for a newer node than the shared pin, it also gives Dijkstra a node
-pin of its own until the shared pin has caught up. It then checks the result on a
-real node. A changed genesis is flagged as a respin. You
-get an update by redeploying, and nothing changes on its own. A db-sync build for
-either network has to be pinned by hand once upstream publishes one. You can also run the tool
-by hand:
+The job checks an update on a real node before it proposes it. You can also run the
+tool it uses by hand:
 
 ```bash
-files/tools/update-network-pins.sh musashi
+files/tools/update-network-pins.sh preview
 ```
-
-Each deployment has its own binaries in `${NODE_HOME}/bin`, so one OS user can
-run these networks next to an existing deployment. Give each one its own `-t`
-name and ports. To use a network's binaries at a prompt, run
-`source ${NODE_HOME}/scripts/activate`, as
-[Several deployments under one user](../basics.md#several-deployments) describes.
 
 For building node binaries from source and operating the launcher, see
 [cardano-node and cardano-cli](node-cli.md).

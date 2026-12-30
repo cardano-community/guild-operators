@@ -1,12 +1,11 @@
 name: Network pins
 
-# Proposes pin updates for the pre-release networks, and peer snapshot, ledger,
-# checkpoint and genesis updates for every network, copied from the book into this
-# repository. A person merges them, and operators then redeploy. The title of a
-# proposal says when a genesis file changed. A genesis file that the book adds to
-# mainnet, preprod or preview needs more than a copy, so it gets an issue. GitHub
-# runs schedules only from the default branch, so this file has to be there even
-# while PINS_BRANCH points elsewhere.
+# Proposes peer snapshot, ledger, checkpoint and genesis updates for every network,
+# copied from the book into this repository. A person merges them, and operators
+# then redeploy. The title of a proposal says when a genesis file changed. A
+# genesis file that the book adds needs more than a copy, so it gets an issue.
+# GitHub runs schedules only from the default branch, so this file has to be there
+# even while PINS_BRANCH points elsewhere.
 #
 # An update is tested from a candidate branch first. The proposal branch and its
 # pull request change only after that test passes, and the candidate branch is
@@ -24,8 +23,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # The branch the pre-release networks deploy from (GUILD_PRERELEASE_BRANCH in
-  # guild-deploy.sh); pin updates are proposed against it.
+  # The branch the updates are proposed against.
   PINS_BRANCH: alpha
 
 jobs:
@@ -35,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        network: [mainnet, preprod, preview, dijkstra, musashi]
+        network: [mainnet, preprod, preview]
     env:
       NETWORK: ${{ matrix.network }}
       PROPOSAL: bot/pins-${{ matrix.network }}
@@ -57,26 +55,19 @@ jobs:
         run: |
           bash files/tools/update-network-pins.sh "${NETWORK}" \
             --summary "${RUNNER_TEMP}/summary.md" --notice "${RUNNER_TEMP}/notice.md"
-          paths=("files/configs/cnode/${NETWORK}")
-          overlay="files/node-implementations/cnode/networks/${NETWORK}.json"
-          [[ -f "${overlay}" ]] && paths+=("${overlay}")
           # Staged, so that new files count in the comparisons too.
-          git add -A -- "${paths[@]}"
+          git add -A -- "files/configs/cnode/${NETWORK}"
           changed=false
-          git diff --cached --quiet HEAD -- "${paths[@]}" || changed=true
+          git diff --cached --quiet HEAD -- "files/configs/cnode/${NETWORK}" || changed=true
           title="pins(${NETWORK}): update to what the network requires"
           git diff --cached --quiet HEAD -- "files/configs/cnode/${NETWORK}/*-genesis.json" ||
             title="pins(${NETWORK}): genesis changed, check before merging"
           printf 'title=%s\n' "${title}" >> "${GITHUB_OUTPUT}"
           printf 'changed=%s\n' "${changed}" >> "${GITHUB_OUTPUT}"
-          printf 'paths=%s\n' "${paths[*]}" >> "${GITHUB_OUTPUT}"
       - name: Compare with the proposal branch
         id: compare
         if: steps.update.outputs.changed == 'true'
-        env:
-          PIN_PATHS: ${{ steps.update.outputs.paths }}
         run: |
-          read -r -a paths <<< "${PIN_PATHS}"
           # The proposal branch moves only to a commit that passed the test, so an
           # update it already holds was tested and proposed before. Its pull request
           # is either still open, or a person closed it without merging; a closed
@@ -87,7 +78,7 @@ jobs:
           if (( rc == 0 )); then
             head="${head%%[[:space:]]*}"
             git fetch --quiet origin "${head}"
-            if git diff --cached --quiet "${head}" -- "${paths[@]}"; then
+            if git diff --cached --quiet "${head}" -- "files/configs/cnode/${NETWORK}"; then
               propose=false
               pr="$(gh pr list --head "${PROPOSAL}" --base "${PINS_BRANCH}" --state open \
                 --json url --jq '.[0].url // empty' || true)"

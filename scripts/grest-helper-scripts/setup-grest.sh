@@ -223,7 +223,6 @@ SGVERSION=v1.5.0rc
       764824073)  KOIOS_SRV="api.koios.rest" ;;
       1) KOIOS_SRV="preprod.koios.rest" ;;
       2) KOIOS_SRV="preview.koios.rest" ;;
-      6) KOIOS_SRV="dijkstra.koios.rest" ;;
       *) KOIOS_SRV="" ;;
     esac
     # The API definition is the same on every network.
@@ -234,7 +233,6 @@ SGVERSION=v1.5.0rc
       764824073) META_FETCHER_NETWORK="mainnet" ;;
       1) META_FETCHER_NETWORK="preprod" ;;
       2) META_FETCHER_NETWORK="preview" ;;
-      6) META_FETCHER_NETWORK="dijkstra" ;;
       *) META_FETCHER_NETWORK="" ;;
     esac
   }
@@ -813,7 +811,7 @@ SGVERSION=v1.5.0rc
     # v1.5.0rc reads CIP-118 and BLS fields that only the Dijkstra-enabled db-sync has.
     if [[ "$(psql "${PGDATABASE}" -qtAX -c "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = 'public' AND ((table_name = 'tx' AND column_name = 'parent_tx_id') OR (table_name = 'pool_update' AND column_name = 'bls_key') OR (table_name = 'direct_deposit' AND column_name = 'tx_id'))" 2>/dev/null)" != "3" ]]; then
       printf "  \e[33mWARNING\e[0m: db-sync lacks the Dijkstra columns this release reads (tx.parent_tx_id, pool_update.bls_key, direct_deposit).\n"
-      printf "           Some RPC functions will fail to deploy or run; use the dijkstra-0-0 db-sync build.\n"
+      printf "           Some RPC functions will fail to deploy or run until db-sync is a release that has them.\n"
     fi
 
     printf "  Downloading DBSync RPC functions from Guild Operators GitHub store...\n"

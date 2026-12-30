@@ -45,10 +45,6 @@ dingo_deploy_privileged() {
   fi
 }
 
-dingo_deploy_is_prerelease_network() {
-  [[ "${NETWORK:-}" =~ ^(dijkstra|musashi)$ ]]
-}
-
 # True when Dingo runs on Guild's genesis files instead of on the copy inside its
 # binary: on the networks whose config names a Dijkstra genesis, which that copy
 # lacks and the node needs from the hard fork on. A Dingo database only opens with
@@ -61,13 +57,13 @@ dingo_deploy_uses_network_files() {
 
 # What such a network needs besides its genesis files: the checkpoints its config
 # names, and the keys Dingo's Mithril bootstrap verifies with. Dingo looks for both
-# beside the node configuration. Dijkstra and Musashi have neither.
+# beside the node configuration.
 dingo_deploy_network_extras() {
   local config
   config="$(dispatcher_source_path "files/configs/cnode/${NETWORK}/config.json")" || return 1
   ! jq -e '[.. | objects | .CheckpointsFile? | strings] | length > 0' "${config}" >/dev/null 2>&1 ||
     printf '%s\n' "files/configs/cnode/${NETWORK}/checkpoints.json"
-  dingo_deploy_is_prerelease_network || printf '%s\n' \
+  printf '%s\n' \
     "files/configs/dingo/${NETWORK}/genesis.vkey" \
     "files/configs/dingo/${NETWORK}/ancillary.vkey"
 }
@@ -78,9 +74,9 @@ dingo_deploy_validate_context() {
     return 1
   }
   case "${NETWORK:-}" in
-    mainnet|preprod|preview|dijkstra|musashi) ;;
+    mainnet|preprod|preview) ;;
     *)
-      dingo_deploy_fail "Experimental Dingo deployment supports only mainnet, preprod, preview, dijkstra or musashi (got '${NETWORK:-unset}')"
+      dingo_deploy_fail "Experimental Dingo deployment supports only mainnet, preprod or preview (got '${NETWORK:-unset}')"
       return 1
       ;;
   esac
@@ -498,10 +494,9 @@ dingo_deploy_install_config_file() {
 }
 
 # Install the repository's genesis files, the ones cnode uses too, and a node
-# configuration that names them, for dingo.yaml to point Dingo at. On Dijkstra
-# and Musashi the helper scripts read the slot and epoch timing from them.
-# Dingo's database keeps the hash of every genesis file and does not open with
-# another one, so files that changed wait until the database is gone.
+# configuration that names them, for dingo.yaml to point Dingo at. Dingo's
+# database keeps the hash of every genesis file and does not open with another
+# one, so files that changed wait until the database is gone.
 dingo_deploy_install_network_files() (
   dingo_deploy_uses_network_files || exit 0
   local files="${NODE_HOME}/files"
@@ -873,14 +868,9 @@ dingo_deploy_use_deployment_binary() {
 
 dingo_deploy_show_next_steps() {
   if ! dispatcher_directory_has_entries "${NODE_HOME}/db"; then
-    if dingo_deploy_is_prerelease_network; then
-      dingo_deploy_info \
-        "Nothing to bootstrap: Dingo syncs ${NETWORK} from genesis when it starts"
-    else
-      dingo_deploy_info \
-        "Bootstrap node state: ${NODE_HOME}/scripts/dingo.sh bootstrap"
-      dingo_deploy_warn_bootstrap_folders
-    fi
+    dingo_deploy_info \
+      "Bootstrap node state: ${NODE_HOME}/scripts/dingo.sh bootstrap"
+    dingo_deploy_warn_bootstrap_folders
   fi
   if ! dispatcher_systemd_unit_installed "${NODE_SERVICE}.service"; then
     dingo_deploy_info \

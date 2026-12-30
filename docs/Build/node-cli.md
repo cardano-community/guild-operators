@@ -69,9 +69,9 @@ install -m 0755 "$(cabal list-bin exe:cardano-submit-api)" \
 On each network, the guild scripts and CNTools use one cardano-cli release for
 every node type: the companion pinned as `companions["cardano-cli"]` in the
 [cnode release manifest](https://github.com/cardano-community/guild-operators/blob/master/files/node-implementations/cnode/release.json).
-CNTools refuses any other version. Preview and Musashi pin a newer cardano-cli, and
-preview a newer cardano-node, in their
-[own file](cnode.md#network-versions). For those, use the versions from that file here.
+CNTools refuses any other version. Preview pins a newer cardano-cli and cardano-node
+in its [own file](cnode.md#network-versions). For preview, use the versions from that
+file here.
 The cardano-cli in a cardano-node checkout's dependency plan is an older
 release, so build the pinned one from the cardano-cli repository:
 

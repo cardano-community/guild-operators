@@ -24,8 +24,7 @@ gRest is an open source implementation of a `query layer built over dbsync using
     An easy gateway proxy that automatically provides failover/basic DDoS protection, specify rules management for load balancing, setup multiple frontend/backends, provide easy means to have TLS enabled for public facing instances, etc. You may alter the settings for proxy layer as per your SecOps preferences. This component is optional (eg: if you prefer to expose your PostgREST server itself, you can do so using similar steps below).
 
 When the local PostgREST instance is down, HAProxy fails over to the public Koios
-instance for the same network: mainnet, preprod or preview. Other networks,
-such as Dijkstra, have none, so requests fail until the local instance is back.
+instance for the same network: mainnet, preprod or preview.
 
 ### Setup gRest services {: id="setup"}
 
@@ -103,7 +102,7 @@ The default ports used will make haproxy instance available at port 8053 or 8453
 
 !!! note "Pool metadata fetcher"
 
-    `-q` also installs `koios-pool-meta-fetcher`, the daemon that fills `grest.pool_offchain_metadata`. `pool_info`, `pool_list` and `pool_metadata` read that table instead of `public.off_chain_pool_data`. It runs as the `grest_owner` OS/DB user from `${CNODE_VNAME}-pool-meta-fetcher.service`, using `${CNODE_HOME}/priv/pool-meta-fetcher.yaml` (created on first run and not overwritten later). It is installed on mainnet, preprod, preview and dijkstra; until its first fetch cycle completes, the pool metadata fields are empty.
+    `-q` also installs `koios-pool-meta-fetcher`, the daemon that fills `grest.pool_offchain_metadata`. `pool_info`, `pool_list` and `pool_metadata` read that table instead of `public.off_chain_pool_data`. It runs as the `grest_owner` OS/DB user from `${CNODE_VNAME}-pool-meta-fetcher.service`, using `${CNODE_HOME}/priv/pool-meta-fetcher.yaml` (created on first run and not overwritten later). It is installed on mainnet, preprod and preview; until its first fetch cycle completes, the pool metadata fields are empty.
 
 ### Enable TLS on HAProxy {: id="tls"}
 

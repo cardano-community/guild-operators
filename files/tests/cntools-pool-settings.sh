@@ -2,7 +2,7 @@
 # CNTools pool settings checks: every reason a pool registration or update is
 # refused is named (the relay, the setting and how to fix it), the list is
 # empty exactly when the parameters are accepted, quoted relay IP addresses
-# from Koios (db-sync 13.8.0.0 and dijkstra-0-0, cardano-db-sync#2182) are
+# from Koios (db-sync 13.8.0.0, cardano-db-sync#2182) are
 # unquoted on arrival, and refused saved settings say why. Functions are
 # loaded from the libraries; no CLI, node or Koios is needed.
 # shellcheck disable=SC2034 # Library state is set here and read by the libraries.

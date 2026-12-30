@@ -25,10 +25,6 @@
 # Do NOT modify code below           #
 ######################################
 
-# Pre-release networks deploy from this branch unless a deployment has stored
-# its own, and their pin updates land here (PINS_BRANCH in pins.yml).
-GUILD_PRERELEASE_BRANCH="alpha"
-
 export LANG="C.UTF-8"
 export LC_ALL="${LANG}"
 GUILD_DEPLOY_SNAPSHOT_CAPABLE="Y"
@@ -480,8 +476,7 @@ dispatcher_usage() {
 	-t    Alternate top-level folder/service name (Default: selected implementation)
 	      Without -p and -t, the copy installed as <target>/scripts/guild-deploy.sh
 	      defaults to its own <target> and implementation
-	-b    Guild Operators repository branch (Default: stored deployment branch, then master;
-	      the pre-release networks dijkstra and musashi use their own default branch)
+	-b    Guild Operators repository branch (Default: stored deployment branch, then master)
 	-C    Check only: report what this run would do, including any binary move, and change nothing
 	-s    Selective install flags. All implementations:
 	        p  runtime OS prerequisites
@@ -710,9 +705,7 @@ dispatcher_preflight_json_payloads() {
 }
 
 # dispatcher_render_release_metadata <implementation> <destination>: write the
-# node type's release.json, with what the network's overlay pins differently. A
-# null entry removes a component the network has no build of. An overlay whose
-# node is "latest" replaces release.json's node archives with the release to follow.
+# node type's release.json, with what the network's overlay pins differently.
 dispatcher_render_release_metadata() {
   local manifests="files/node-implementations/$1" destination="$2"
   local release="" overlay="" status=0
@@ -720,13 +713,7 @@ dispatcher_render_release_metadata() {
   release="$(dispatcher_source_path "${manifests}/release.json")" || return 1
   overlay="$(dispatcher_source_path "${manifests}/networks/${NETWORK}.json")" || status=$?
   case "${status}" in
-    0)
-      jq -s '
-        (.[0] * .[1]) |
-        .companions |= with_entries(select(.value != null)) |
-        if .version == "latest" then del(.artifacts) else . end
-      ' "${release}" "${overlay}" > "${destination}"
-      ;;
+    0) jq -s '.[0] * .[1]' "${release}" "${overlay}" > "${destination}" ;;
     1) cat -- "${release}" > "${destination}" ;; # no overlay for this network
     *) return 1 ;;
   esac
@@ -2397,8 +2384,17 @@ dispatcher_install_cntools_launcher() (
 # The networks each implementation can be deployed on.
 dispatcher_network_supported() { # $1 = implementation, $2 = network
   case "$1:$2" in
-    cnode:mainnet|cnode:preprod|cnode:preview|cnode:dijkstra|cnode:musashi|dingo:mainnet|dingo:preprod|dingo:preview|dingo:dijkstra|dingo:musashi|amaru:mainnet|amaru:preprod|amaru:preview) return 0 ;;
+    cnode:mainnet|cnode:preprod|cnode:preview|dingo:mainnet|dingo:preprod|dingo:preview|amaru:mainnet|amaru:preprod|amaru:preview) return 0 ;;
     *) return 1 ;;
+  esac
+}
+
+# Stop on a testnet that was supported before, with a new or an existing target.
+dispatcher_refuse_removed_network() { # $1 = network
+  case "$1" in
+    dijkstra|musashi)
+      err_exit "The $1 testnet is no longer supported. Nothing was changed: an existing deployment stays as it is, but gets no more updates. For mainnet, preprod or preview, use a separate target directory."
+      ;;
   esac
 }
 
@@ -2412,6 +2408,7 @@ detect_legacy_network() {
     764824073) printf 'mainnet' ;;
     1) printf 'preprod' ;;
     2) printf 'preview' ;;
+    # Testnets that are no longer supported, recognised only to refuse them.
     6) printf 'dijkstra' ;;
     164) printf 'musashi' ;;
     *) return 1 ;;
@@ -2671,6 +2668,7 @@ dispatcher_set_defaults() {
     [[ -n "${stored_network}" && -n "${stored_branch}" && -n "${stored_repository}" ]] ||
       err_exit "Deployment manifest is missing authoritative target metadata: ${DEPLOYMENT_FILE}"
     [[ "${stored_implementation}" = "${NODE_IMPLEMENTATION}" ]] || err_exit "Target ${NODE_HOME} belongs to '${stored_implementation}', not '${NODE_IMPLEMENTATION}'. Choose another -t value."
+    dispatcher_refuse_removed_network "${stored_network}"
     dispatcher_network_supported "${stored_implementation}" "${stored_network}" ||
       err_exit "Unsupported network '${stored_network}' for '${stored_implementation}' in ${DEPLOYMENT_FILE}."
     [[ -n "${stored_service}" && "${stored_service}" = "${NODE_SERVICE}" ]] ||
@@ -2731,15 +2729,8 @@ dispatcher_set_defaults() {
       err_exit "The ${NODE_IMPLEMENTATION} profile requires a network: specify it with -n, for example -n preprod or -n preview."
     fi
   fi
-  if [[ -z "${BRANCH:-}" ]]; then
-    case "${NETWORK}" in
-      dijkstra|musashi)
-        BRANCH="${GUILD_PRERELEASE_BRANCH}"
-        log_info "${NETWORK} is a pre-release network, so it deploys from ${BRANCH}. Use -b to choose another branch."
-        ;;
-      *) BRANCH="master" ;;
-    esac
-  fi
+  dispatcher_refuse_removed_network "${NETWORK}"
+  BRANCH="${BRANCH:-master}"
   validate_branch_name "${BRANCH}" || err_exit "Invalid branch name '${BRANCH}'."
   validate_account_name "${G_ACCOUNT}" || err_exit "Invalid GitHub account '${G_ACCOUNT}'."
 
@@ -2999,13 +2990,7 @@ dispatcher_layout_check_cnode() {
   [[ -n "${cli_binary}" && -x "${cli_binary}" ]] &&
     cli_version="$(dispatcher_layout_tool_version "${cli_binary}")"
 
-  if [[ "${minimum_node}" = "latest" ]]; then
-    # The network follows the newest node release (Musashi), so no version is too old.
-    BINARY_LAYOUT_NOTES+=("cardano-node ${node_version:-unknown}; this network follows the newest release")
-    minimum_node="${node_version:-unknown}"
-  else
-    BINARY_LAYOUT_NOTES+=("cardano-node ${node_version:-unknown}, needs at least ${minimum_node}")
-  fi
+  BINARY_LAYOUT_NOTES+=("cardano-node ${node_version:-unknown}, needs at least ${minimum_node}")
   BINARY_LAYOUT_NOTES+=("cardano-cli ${cli_version:-not found}, needs at least ${minimum_cli}")
 
   # An override keeps winning after a download, so it cannot be fixed with -s d.
@@ -3789,7 +3774,7 @@ guild_deploy_main() {
   # Nothing on the target has changed up to this point. The branch that is
   # deployed decides which networks there are, so the running copy doesn't check.
   dispatcher_network_supported "${NODE_IMPLEMENTATION}" "${NETWORK}" ||
-    err_exit "Unknown network '${NETWORK}' for ${NODE_IMPLEMENTATION}. Check the name given with -n: mainnet, preprod or preview, and for cnode and dingo also dijkstra or musashi."
+    err_exit "Unknown network '${NETWORK}' for ${NODE_IMPLEMENTATION}. Check the name given with -n: mainnet, preprod or preview."
   dispatcher_binary_layout_preflight
   if [[ "${DEPLOY_CHECK_ONLY}" = "Y" ]]; then
     if [[ -n "$(dispatcher_layout_private_items)" ]]; then

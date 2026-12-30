@@ -260,7 +260,7 @@ upgrade.
 | Tool or step | Hosts |
 | --- | --- |
 | `guild-deploy.sh` | `raw.githubusercontent.com` (the first download of the script, raw files), `github.com` (the git clone of guild-operators on every run, release downloads), `api.github.com` (release lookups), `release-assets.githubusercontent.com` (where GitHub redirects release downloads), and your OS package mirrors |
-| `guild-deploy.sh -s d` | GitHub releases of the node and `cardano-cli` (cnode, Dingo, Amaru) and of the OpenTelemetry collector (Amaru); `share.koios.rest` (cnode: `cardano-address`, db-sync); `ci.iog.io` (db-sync on Dijkstra) |
+| `guild-deploy.sh -s d` | GitHub releases of the node and `cardano-cli` (cnode, Dingo, Amaru) and of the OpenTelemetry collector (Amaru); `share.koios.rest` (cnode: `cardano-address`, db-sync) |
 | `guild-deploy.sh -s m`, `-s c`, `-s o`, `-s x` | GitHub releases of Mithril, CNCLI, Ogmios and Cardano Signer |
 | `guild-deploy.sh -s w` | GitHub releases of `cardano-hw-cli`, `data.trezor.io` and `raw.githubusercontent.com` (device rules) |
 | `guild-deploy.sh -s r` | `raw.githubusercontent.com` (the openBlockPerf installer) |

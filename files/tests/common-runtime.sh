@@ -341,7 +341,7 @@ run_env_manifest_fail_closed_tests() (
   local invalid_case
   valid_manifest="$(cat "${manifest}")"
 
-  for invalid_case in malformed missing-schema future-schema deploying incomplete wrong-service bad-network; do
+  for invalid_case in malformed missing-schema future-schema deploying incomplete wrong-service bad-network removed-testnet; do
     case "${invalid_case}" in
       malformed)
         printf '%s\n' '{"schemaVersion": 1, broken-json' > "${manifest}"
@@ -364,6 +364,9 @@ run_env_manifest_fail_closed_tests() (
       bad-network)
         jq '.network = "unsupported-network"' <<< "${valid_manifest}" > "${manifest}"
         ;;
+      removed-testnet)
+        jq '.network = "dijkstra"' <<< "${valid_manifest}" > "${manifest}"
+        ;;
     esac
 
     if (
@@ -373,9 +376,12 @@ run_env_manifest_fail_closed_tests() (
       USESYSVARS="N"
       # shellcheck source=/dev/null
       . "${node_root}/scripts/env" definitions
-    ) >/dev/null 2>&1; then
+    ) > "${TEST_ROOT}/env-refusal" 2>&1; then
       fail "common env accepted ${invalid_case} deployment metadata"
     fi
+    [[ "${invalid_case}" != "removed-testnet" ]] ||
+      grep -qF "The dijkstra testnet is no longer supported" "${TEST_ROOT}/env-refusal" ||
+      fail "common env did not say that the testnet is no longer supported"
   done
   printf '%s\n' "${valid_manifest}" > "${manifest}"
 )

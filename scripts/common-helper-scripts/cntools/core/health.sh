@@ -50,20 +50,6 @@ cntools_health_reference_slot() {
       transition_epoch=0
       byron_epoch_length=4320
       ;;
-    dijkstra|musashi)
-      # These networks start again at a respin, so their start is the
-      # deployment's genesis. Without one, the start of the chain each had on
-      # 2026-12-18 (Dijkstra's began 2026-10-18, Musashi's 2026-12-18).
-      byron_start=1792281600
-      [[ "${network}" != musashi ]] || byron_start=1797552000
-      if [[ -n "${CNTOOLS_SHELLEY_GENESIS:-}" && -f "${CNTOOLS_SHELLEY_GENESIS}" && ! -L "${CNTOOLS_SHELLEY_GENESIS}" ]]; then
-        byron_start="$(jq -er '.systemStart | sub("[.][0-9]+Z$"; "Z") | fromdateiso8601 | floor' \
-          "${CNTOOLS_SHELLEY_GENESIS}" 2>/dev/null)" || return 1
-        [[ "${byron_start}" =~ ^[0-9]+$ ]] || return 1
-      fi
-      transition_epoch=0
-      byron_epoch_length=4320
-      ;;
     *) return 1 ;;
   esac
 
@@ -112,8 +98,6 @@ cntools_epoch_start_slot_into() {
     mainnet) _epoch_transition=208; _epoch_byron=21600; _epoch_shelley=432000 ;;
     preprod) _epoch_transition=4; _epoch_byron=21600; _epoch_shelley=432000 ;;
     preview) _epoch_transition=0; _epoch_byron=4320; _epoch_shelley=86400 ;;
-    dijkstra) _epoch_transition=0; _epoch_byron=4320; _epoch_shelley=86400 ;;
-    musashi) _epoch_transition=0; _epoch_byron=4320; _epoch_shelley=21600 ;;
     *) return 1 ;;
   esac
   if [[ -n "${CNTOOLS_SHELLEY_GENESIS:-}" && -f "${CNTOOLS_SHELLEY_GENESIS}" && ! -L "${CNTOOLS_SHELLEY_GENESIS}" ]]; then

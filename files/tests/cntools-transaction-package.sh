@@ -3,8 +3,8 @@
 # version. jq 1.8 changed the precedence of "... as $x |" bindings (#1950), which
 # made every package fail to load and let malformed ones through on creation.
 # Run with a different jq first in PATH to check that version. Packages of every
-# network CNTools builds for are accepted (Dijkstra and Musashi were refused in
-# 14.0 to 14.2.0), and a refused package names the parts that were rejected.
+# network CNTools builds for are accepted, and a refused package names the parts
+# that were rejected.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
@@ -68,6 +68,7 @@ variant signed-missing-witness '.signing.witnesses = [$wa] | .signedTransaction 
 variant wrong-schema '.schema = "org.example.other"'
 variant extra-key '.unexpected = true'
 variant bad-network '.network = {magic: 7, name: "preprod"}'
+variant preview '.network = {magic: 2, name: "preview"}'
 variant dijkstra '.network = {magic: 6, name: "dijkstra"}'
 variant musashi '.network = {magic: 164, name: "musashi"}'
 variant mainnet '.network = {magic: null, name: "mainnet"}'
@@ -101,10 +102,11 @@ for allow in N Y; do
   expect wrong-schema "${allow}" invalid
   expect extra-key "${allow}" invalid
   expect bad-network "${allow}" invalid
-  # Every network CNTools builds for, Dijkstra and Musashi included.
-  expect dijkstra "${allow}" valid
-  expect musashi "${allow}" valid
   expect mainnet "${allow}" valid
+  expect preview "${allow}" valid
+  # Testnets that are no longer supported.
+  expect dijkstra "${allow}" invalid
+  expect musashi "${allow}" invalid
   expect unknown-network "${allow}" invalid
   expect two-documents "${allow}" invalid
   expect not-json "${allow}" invalid
@@ -119,7 +121,8 @@ problems() { # $1 = package, $2 = Y or N, $3 = expected parts
     fail "$1 with $2: rejected parts '${CNTOOLS_TRANSACTION_PACKAGE_PROBLEMS}', expected '$3'"
 }
 problems unsigned N ''
-problems dijkstra N ''
+problems preview N ''
+problems dijkstra N 'network dijkstra'
 problems bad-network N 'network preprod'
 problems unknown-network Y 'network testnet'
 problems wrong-schema N 'schema'
@@ -134,7 +137,7 @@ problems missing-file N 'file missing, unreadable, oversized or unsafe'
 
 # One network table gives the magic and the CLI arguments.
 for case in "mainnet|null|--mainnet" "preprod|1|--testnet-magic 1" \
-            "preview|2|--testnet-magic 2" "dijkstra|6|--testnet-magic 6" "musashi|164|--testnet-magic 164"; do
+            "preview|2|--testnet-magic 2"; do
   IFS='|' read -r name magic arguments <<< "${case}"
   [[ "$(cntools_transaction_network_magic "${name}")" == "${magic}" ]] || fail "magic of ${name}"
   cli_network=(); cntools_transaction_network_arguments_into cli_network "${name}" || fail "arguments of ${name}"
@@ -144,14 +147,14 @@ cntools_transaction_network_magic testnet >/dev/null && fail "an unknown network
 cntools_transaction_network_arguments_into cli_network testnet && fail "an unknown network has CLI arguments"
 CNTOOLS_NETWORK='' cntools_transaction_network_magic >/dev/null && fail "no network has a magic"
 
-# The Sign list shows packages of every network, Dijkstra included.
+# The Sign list shows the packages of the network in use.
 CNTOOLS_ROOT="${TEST_ROOT}/root"; mkdir -p "${CNTOOLS_ROOT}/.transactions/pool-modify"
 chmod 700 "${CNTOOLS_ROOT}" "${CNTOOLS_ROOT}/.transactions" "${CNTOOLS_ROOT}/.transactions/pool-modify"
-cp "${TEST_ROOT}/dijkstra.json" "${CNTOOLS_ROOT}/.transactions/pool-modify/package.json"
-CNTOOLS_NETWORK=dijkstra cntools_transaction_picker_catalog sign || fail "the Sign list could not be built"
-[[ "${#CNTOOLS_TRANSACTION_PICKER_FILES[@]}" == 1 ]] || fail "a Dijkstra package is not in the Sign list"
+cp "${TEST_ROOT}/preview.json" "${CNTOOLS_ROOT}/.transactions/pool-modify/package.json"
+CNTOOLS_NETWORK=preview cntools_transaction_picker_catalog sign || fail "the Sign list could not be built"
+[[ "${#CNTOOLS_TRANSACTION_PICKER_FILES[@]}" == 1 ]] || fail "a preview package is not in the Sign list"
 CNTOOLS_NETWORK=preprod cntools_transaction_picker_catalog sign || fail "the Sign list could not be built"
-[[ "${#CNTOOLS_TRANSACTION_PICKER_FILES[@]}" == 0 ]] || fail "a Dijkstra package is listed on preprod"
+[[ "${#CNTOOLS_TRANSACTION_PICKER_FILES[@]}" == 0 ]] || fail "a preview package is listed on preprod"
 
 if (( failures > 0 )); then
   printf '%s cntools transaction package check(s) failed with %s\n' "${failures}" "$(jq --version)" >&2

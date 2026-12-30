@@ -340,11 +340,7 @@ deployment_set_branch() (
     .schemaVersion == 1 and
     .deploymentStatus == "deployed" and
     (.implementation == "cnode" or .implementation == "dingo" or .implementation == "amaru") and
-    (
-      .network == "mainnet" or .network == "preprod" or .network == "preview" or
-      ((.implementation == "cnode" or .implementation == "dingo") and
-        (.network == "dijkstra" or .network == "musashi"))
-    ) and
+    (.network == "mainnet" or .network == "preprod" or .network == "preview") and
     (.branch | type == "string" and length > 0) and
     (.repository | type == "string" and test("^[A-Za-z0-9_.-]+/guild-operators$")) and
     (.serviceName | type == "string" and test("^[A-Za-z0-9_.@-]+$")) and

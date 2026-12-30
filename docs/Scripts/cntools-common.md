@@ -753,8 +753,8 @@ The Dijkstra hard fork is protocol version 12. Networks before it, such as
 mainnet, preprod and preview today, behave exactly as described above.
 Dijkstra-only features turn on only when the protocol parameters CNTools reads
 for a transaction report protocol 12 or later. CNTools runs only the Cardano CLI
-release its network's deployment installs: 11.9.0.0 on preview and Musashi, and
-11.8.0.0 on the other networks.
+release its network's deployment installs: 11.9.0.0 on preview, and 11.8.0.0 on the
+other networks.
 
 **Transaction era.** A node in the Dijkstra era still accepts Conway-era
 transactions, and hardware wallets sign only those. So CNTools builds every
@@ -783,17 +783,16 @@ refuses that registration, because it would remove the key.
 BLS keys made with cardano-cli 11.8 or earlier have a format that newer nodes
 refuse. Move `bls.skey` and `bls.vkey` out of the pool folder, and CNTools creates
 a new pair. For the same reason CNTools registers no BLS keys where it runs
-cardano-cli 11.8, such as on the Dijkstra testnet: the pool gets none, and the
-review says so. When the pool already has one on chain, CNTools refuses the
-registration, because it would remove the key.
+cardano-cli 11.8: the pool gets none, and the review says so. When the pool already
+has one on chain, CNTools refuses the registration, because it would remove the key.
 
 **Pool data from the node.** cardano-cli 11.9 reads pools with a node query that
-came with cardano-node 12.0. Dingo v0.103.0 answers it on Musashi only, so with
-Dingo on preview CNTools reads pools from Koios.
+came with cardano-node 12.0. Dingo v0.103.0 does not answer it on preview, so with
+Dingo there CNTools reads pools from Koios.
 
-**Minimum margin.** Protocol 12 adds `minPoolMargin`, 1.5 % on dijkstranet. The
-margin prompt names the minimum, the review marks a margin below it, and CNTools
-does not build the registration.
+**Minimum margin.** Protocol 12 adds `minPoolMargin`. The margin prompt names the
+minimum, the review marks a margin below it, and CNTools does not build the
+registration.
 
 **Governance queries.** A node answers DRep and governance queries only in the
 era its ledger is in. CNTools reads that era from the node before each query, so

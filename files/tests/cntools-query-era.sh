@@ -84,7 +84,7 @@ esac
 STUB
 chmod +x "${CNTOOLS_CLI}"
 CNTOOLS_SOCKET="${TEST_ROOT}/node.socket" CNTOOLS_TMP_DIR="${TEST_ROOT}" CNTOOLS_MODE=local
-CNTOOLS_LOCAL_CLI_CAPABLE=true CNTOOLS_KOIOS_ENABLED=N CNTOOLS_NETWORK=dijkstra
+CNTOOLS_LOCAL_CLI_CAPABLE=true CNTOOLS_KOIOS_ENABLED=N CNTOOLS_NETWORK=preview
 calls() { paste -sd, - < "${CALLS}"; }
 mkdir "${TEST_ROOT}/wallet" && printf '{}\n' > "${TEST_ROOT}/wallet/drep.vkey"
 

@@ -36,7 +36,7 @@ assert_eq "$(constants '' '' mainnet)" "129600/62" "mainnet without a genesis fi
 assert_eq "$(constants '' "${WORK}/missing.json" preview)" "129600/62" "an unreadable genesis path"
 printf '{"slotsPerKESPeriod":3600,"maxKESEvolutions":120}\n' > "${WORK}/shelley-genesis.json"
 assert_eq "$(constants '' "${WORK}/shelley-genesis.json" preprod)" "/" "a genesis file wins"
-assert_eq "$(constants '' '' dijkstra)" "/" "a network outside the table"
+assert_eq "$(constants '' '' testnet)" "/" "a network outside the table"
 assert_eq "$(constants 7200 '' preprod)" "7200/62" "an env SLOTS_PER_KES_PERIOD is kept"
 
 # ── one value from the node's metrics ────────────────────────────────────────

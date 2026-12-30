@@ -123,7 +123,7 @@ cntools_pool_registration_query_state_into() {
   if [[ "${CNTOOLS_WALLET_REGISTER_BACKEND}" != local ]]; then
     cntools_pool_inspect_koios "${CNTOOLS_POOL_REG_INDEX}" || return 1
   elif ! cntools_pool_inspect_local "${CNTOOLS_POOL_REG_INDEX}"; then
-    # Dingo answers the pool query on Musashi only.
+    # Dingo does not answer cardano-cli 11.9's pool query on preview.
     [[ "${CNTOOLS_KOIOS_ENABLED:-N}" == Y && "${CNTOOLS_KOIOS_API:-}" =~ ^https://[^[:space:]]+$ ]] || return 1
     cntools_transaction_log WARN 'Local pool query unavailable; asking Koios'
     cntools_pool_inspect_koios "${CNTOOLS_POOL_REG_INDEX}" || return 1

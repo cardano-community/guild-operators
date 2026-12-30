@@ -3,10 +3,9 @@
 !!! danger "Experimental support"
     Dingo is under heavy active development and upstream states that it is not
     yet ready for mainnet block production. The Guild Operators profile runs
-    relays and block producers on the testnets `preprod`, `preview`, `dijkstra`
-    and `musashi`, and relays only on `mainnet`. Try it on a testnet first;
-    running it on mainnet is at your own responsibility. Never use it with keys
-    controlling real funds.
+    relays and block producers on the testnets `preprod` and `preview`, and
+    relays only on `mainnet`. Try it on a testnet first; running it on mainnet is
+    at your own responsibility. Never use it with keys controlling real funds.
 
 !!! warning "Coming from an earlier Dingo deployment"
     The profile tracks the newest Dingo release. Dingo v0.95.0 and later convert
@@ -95,13 +94,13 @@ exactly one uploaded artifact for the current architecture, and that artifact
 must publish a valid GitHub SHA-256 digest. Its repository, tag, filename,
 download URL, size, and digest are validated together before download.
 
-The Dingo CLI pin is 11.8.0.0, and 11.9.0.0 on preview and Musashi, set in
+The Dingo CLI pin is 11.8.0.0, and 11.9.0.0 on preview, set in
 `files/node-implementations/dingo/networks/`. On each network it is the same release
 the cnode and Amaru profiles pin, and the only one CNTools accepts there. Dingo's own
 container image ships 11.4.0.0, so use the companion `-s d` installs. Current Dingo
 releases answer `cardano-cli query tip`, `query pool-state` and the governance queries
 from it, except on preview: `query pool-state` in 11.9 uses a newer node query that
-Dingo v0.103.0 answers on Musashi only, so on preview CNTools reads pools from Koios.
+Dingo v0.103.0 does not answer there, so on preview CNTools reads pools from Koios.
 Dingo does not provide a separate operator CLI: its Unix socket implements Ouroboros
 node-to-client and is designed for `cardano-cli` and other standard Cardano clients.
 
@@ -120,7 +119,7 @@ The default layout below assumes `/opt/cardano/dingo`:
 ├── .deployment.json
 ├── db/                    # blocks, ledger and its UTxO set with checkpoints
 ├── files/
-│   ├── cardano-config.json     # preview, dijkstra and musashi, with the genesis files
+│   ├── cardano-config.json     # preview, with the genesis files
 │   ├── dingo-release.json
 │   └── dingo.yaml
 ├── logs/
@@ -149,10 +148,9 @@ Dingo embeds the Cardano configuration, genesis files, and topology for known
 networks in its executable. On mainnet and preprod Guild Operators therefore
 self-hosts only the Dingo runtime YAML/environment overlay and rolling release
 policy; it does not duplicate the embedded Cardano JSON files.
-[Preview](#preview-dijkstra) and [Dijkstra and Musashi](#dijkstra-and-musashi) are
-different: there the deployment installs the network's genesis files and node
-configuration into `files/`, the same ones cardano-node gets, and `cardanoConfig` in
-`dingo.yaml` points Dingo at them.
+[Preview](#preview-dijkstra) is different: there the deployment installs the
+network's genesis files and node configuration into `files/`, the same ones
+cardano-node gets, and `cardanoConfig` in `dingo.yaml` points Dingo at them.
 
 The supplied YAML uses a conservative relay default:
 
@@ -206,25 +204,6 @@ with the same database.
 Dingo's database keeps the hash of every genesis file and only opens with the same
 files. Preprod and mainnet have no fork date yet, so they stay on the configuration
 inside Dingo until their Dijkstra genesis is final.
-
-### Dijkstra and Musashi
-
-`-n dijkstra` and `-n musashi` deploy the two
-[pre-release testnets](cnode.md#dijkstra-and-musashi-testnets):
-
-```bash
-bash <(curl -sSfL https://raw.githubusercontent.com/cardano-community/guild-operators/alpha/scripts/cnode-helper-scripts/guild-deploy.sh) \
-  -b alpha -i dingo -n musashi -t dingo_musashi -s pd
-```
-
-These networks are restarted now and then with new genesis files, and a Dingo
-release still has the old ones inside. After such a restart a refresh warns and keeps
-the old files, because the database belongs to the old network. To move to the new
-one, stop the node, delete the contents of `db/` and refresh with `-s f`.
-
-There are no Mithril snapshots for these networks. Dingo syncs from genesis when
-it starts: about 20 minutes on Dijkstra, and most of a day on Musashi, which also
-needs the most room (see [Bootstrap and service](#bootstrap-and-service)).
 
 ### Leios voting
 
@@ -384,13 +363,11 @@ of 1 GiB or 10% of the filesystem, and the whole download must finish within
 | `preview` | Mithril | 4.9 GiB | 21 GiB | 16 minutes |
 | `preprod` | Mithril | 6.1 GiB | 27 GiB | 43 minutes |
 | `mainnet` | Mithril | 13.4 GiB | 236 GiB | 1 hour 28 minutes |
-| `dijkstra` | Genesis | 1.2 GiB | 0.4 GiB | 21 minutes |
-| `musashi` | Genesis | 16.4 GiB | 75 GiB | 17 hours |
 
-They are from Dingo v0.95.0, and v0.92.0 for Musashi, whose chain has restarted
-since. The databases grow, and the UTxO set is copied to a checkpoint every
-epoch, with the last two kept, so plan for well over these sizes. When there is no
-room for a checkpoint Dingo skips it, and gLiveView shows `Ckpt skips`.
+They are from Dingo v0.95.0. The databases grow, and the UTxO set is copied to a
+checkpoint every epoch, with the last two kept, so plan for well over these sizes.
+When there is no room for a checkpoint Dingo skips it, and gLiveView shows
+`Ckpt skips`.
 
 Dingo sets itself no memory limit. On a small host, `GOMEMLIMIT` in `dingo.env`,
 for example `GOMEMLIMIT="6GiB"`, makes it collect garbage earlier instead of
