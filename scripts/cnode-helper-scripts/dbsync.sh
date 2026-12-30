@@ -70,13 +70,13 @@ check_defaults() {
 
 check_config_sanity() {
   BYGENHASH=$("${CCLI}" byron genesis print-genesis-hash --genesis-json "${BYRON_GENESIS_JSON}" 2>/dev/null)
-  BYGENHASHCFG=$(jq '(.Configuration.Protocol // .).ByronGenesisHash' <"${CONFIG}" 2>/dev/null)
+  BYGENHASHCFG=$(jq -r '(.Configuration.Protocol // .).ByronGenesisHash' <"${CONFIG}" 2>/dev/null)
   SHGENHASH=$("${CCLI}" hash genesis-file --genesis "${GENESIS_JSON}" 2>/dev/null)
-  SHGENHASHCFG=$(jq '(.Configuration.Protocol // .).ShelleyGenesisHash' <"${CONFIG}" 2>/dev/null)
+  SHGENHASHCFG=$(jq -r '(.Configuration.Protocol // .).ShelleyGenesisHash' <"${CONFIG}" 2>/dev/null)
   ALGENHASH=$("${CCLI}" hash genesis-file --genesis "${ALONZO_GENESIS_JSON}" 2>/dev/null)
-  ALGENHASHCFG=$(jq '(.Configuration.Protocol // .).AlonzoGenesisHash' <"${CONFIG}" 2>/dev/null)
+  ALGENHASHCFG=$(jq -r '(.Configuration.Protocol // .).AlonzoGenesisHash' <"${CONFIG}" 2>/dev/null)
   CWGENHASH=$("${CCLI}" hash genesis-file --genesis "${CONWAY_GENESIS_JSON}" 2>/dev/null)
-  CWGENHASHCFG=$(jq '(.Configuration.Protocol // .).ConwayGenesisHash' <"${CONFIG}" 2>/dev/null)
+  CWGENHASHCFG=$(jq -r '(.Configuration.Protocol // .).ConwayGenesisHash' <"${CONFIG}" 2>/dev/null)
   # Genesis hashes live at the top level (legacy config format) or under .Configuration.Protocol (new nested format)
   # If hash are missing/do not match, add that to the end of config. We could have sorted it based on logic, but that would mess up sdiff comparison outputs
   if [[ "${BYGENHASH}" != "${BYGENHASHCFG}" ]] || [[ "${SHGENHASH}" != "${SHGENHASHCFG}" ]] || [[ "${ALGENHASH}" != "${ALGENHASHCFG}" ]] || [[ "${CWGENHASH}" != "${CWGENHASHCFG}" ]]; then

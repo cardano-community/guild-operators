@@ -426,6 +426,12 @@ for script in cnode.sh dbsync.sh; do
     fi
     check_config_sanity
     [[ "$(jq -cS . "${CONFIG}")" == "$(jq -cS . "${TEST_ROOT}/expected.json")" ]] || fail "${script}: genesis hashes in a ${spec} config: $(jq -c . "${CONFIG}")"
+    # With the right hashes in place the file is not written again: gLiveView takes
+    # a config.json that is newer than the node for a change that needs a restart.
+    # A rewrite puts a new file in its place, so it would lose the second name.
+    ln -f "${CONFIG}" "${TEST_ROOT}/same-config"
+    check_config_sanity
+    [[ "${CONFIG}" -ef "${TEST_ROOT}/same-config" ]] || fail "${script}: rewrote a ${spec} config that has the right genesis hashes"
   done
 done
 
