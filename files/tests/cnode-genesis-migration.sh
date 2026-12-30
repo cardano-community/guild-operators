@@ -130,6 +130,7 @@ jq -e 'has("pendingConfigUpdate") | not' "${DEPLOYMENT_FILE}" >/dev/null || fail
 [[ "$(jq -r '.ConsensusMode' "${config}")" == "GenesisMode" ]] || fail "mainnet config is not in GenesisMode"
 [[ "$(jq -r '.CheckpointsFile' "${config}")" == "${FILES}/checkpoints.json" ]] || fail "mainnet config does not use the checkpoints"
 [[ "$(jq -r '.MempoolCapacityBytesOverride' "${config}")" == "12345" ]] || fail "the operator's own setting was lost"
+jq -e 'has("PeerSharing") | not' "${config}" >/dev/null || fail "peer sharing was set on a relay that reads ledger peers"
 [[ "$(jq -c '.LedgerDB.Snapshots' "${config}")" == '{"NumOfDiskSnapshots":2,"SlotOffset":0,"SnapshotInterval":43200}' ]] ||
   fail "LedgerDB snapshot options did not move into LedgerDB.Snapshots"
 jq -e '.LedgerDB | has("NumOfDiskSnapshots", "SnapshotInterval", "SlotOffset") | not' "${config}" >/dev/null ||
@@ -193,6 +194,25 @@ jq -e 'has("bootstrapPeers") | not' "${topology}" >/dev/null || fail "a block pr
 [[ "$(jq '.localRoots | length' "${topology}")" == "2" ]] || fail "a block producer's relays changed"
 jq -e 'has("CheckpointsFile") | not' "${FILES}/config.json" >/dev/null || fail "preprod has no checkpoints to use"
 [[ ! -e "${FILES}/checkpoints.json" ]] || fail "preprod got a checkpoints file"
+
+# With ledger peers off, a node without pool keys syncs only when peer sharing is
+# off too. -s u turns it off in either config layout and keeps the operator's own
+# value; a plain refresh does not ask for it, because pool keys turn it off as well.
+for spec in preprod:.PeerSharing dijkstra:.Configuration.Network.PeerSharing; do
+  network="${spec%%:*}" key="${spec#*:}"
+  old_deployment "${network}"
+  jq '.useLedgerAfterSlot = -1' "${FILES}/topology.json" > "${FILES}/next" && mv "${FILES}/next" "${FILES}/topology.json"
+  refresh u
+  jq -e "${key} == false" "${config}" >/dev/null || fail "${network}: -s u left peer sharing on with ledger peers off"
+  jq "${key} = true" "${config}" > "${FILES}/next" && mv "${FILES}/next" "${config}"
+  stage "${network}"
+  refresh u
+  jq -e "${key} == true" "${config}" >/dev/null || fail "${network}: -s u replaced the operator's PeerSharing"
+  jq "del(${key})" "${config}" > "${FILES}/next" && mv "${FILES}/next" "${config}"
+  stage "${network}"
+  refresh
+  [[ -z "${PROFILE_PENDING_CONFIG_FILES}" ]] || fail "${network}: a config without PeerSharing is pending"
+done
 
 # A block producer without local roots has nobody to sync from: leave it and say so.
 old_deployment preprod

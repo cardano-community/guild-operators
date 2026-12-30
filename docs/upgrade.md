@@ -235,7 +235,9 @@ place, keeping everything else you set:
 - `config.json`: GenesisMode; on mainnet and preview the network's
   `checkpoints.json`; the LedgerDB snapshot options moved into a
   `LedgerDB.Snapshots` block; on Dijkstra and Musashi the trust threshold the
-  network's peer snapshot can meet.
+  network's peer snapshot can meet. With ledger peers off (`useLedgerAfterSlot`
+  -1), `"PeerSharing": false` unless you set it yourself, because a private relay
+  would otherwise not sync.
 - `topology.json`: `bootstrapPeers` removed. A relay layout gets
   `peerSnapshotFile` and the `useLedgerAfterSlot` that goes with the snapshot.
   A block producer layout (`useLedgerAfterSlot` -1) gets every local root

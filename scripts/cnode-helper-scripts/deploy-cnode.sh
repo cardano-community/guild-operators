@@ -1449,9 +1449,12 @@ cnode_deploy_same_json() {
 # Bring an operator's config.json to what this release ships, keeping
 # everything else they set: GenesisMode, the shipped checkpoints and trust
 # threshold, and the LedgerDB snapshot options in their LedgerDB.Snapshots
-# block. $1 = operator's config, $2 = shipped config, $3 = output.
+# block. With ledger peers off, a node without pool keys shares peers by default
+# and would wait in PreSyncing, so -s u turns that off unless the operator set
+# it. A plain refresh leaves it out: block producers with keys need no change.
+# $1 = operator's config, $2 = shipped config, $3 = output.
 cnode_deploy_migrate_genesis_config() {
-  local current="$1" shipped="$2" output="$3"
+  local current="$1" shipped="$2" output="$3" no_sharing="false"
 
   jq -e 'type == "object"' "${current}" >/dev/null 2>&1 || return 1
 
@@ -1460,7 +1463,11 @@ cnode_deploy_migrate_genesis_config() {
     cp -f -- "${current}" "${output}"
     return 0
   }
-  jq --slurpfile shipped "${shipped}" '
+  if [[ ${CNODE_DEPLOY_UPDATE_CONFIG} == 'Y' ]] &&
+     jq -e '((.useLedgerAfterSlot | numbers) // 0) < 0' topology.json >/dev/null 2>&1; then
+    no_sharing="true"
+  fi
+  jq --slurpfile shipped "${shipped}" --argjson no_sharing "${no_sharing}" '
     $shipped[0] as $s |
     def shipped_paths($key): [$s | paths | select(.[-1] == $key)];
     def follow($key):
@@ -1472,6 +1479,8 @@ cnode_deploy_migrate_genesis_config() {
     (if (shipped_paths("CheckpointsFile") | length) > 0 then follow("CheckpointsFile")
      else walk(if type == "object" then del(.CheckpointsFile) else . end) end) |
     walk(if type == "object" then del(.CheckpointsFileHash) else . end) |
+    (if $no_sharing then (if has("Configuration") then .Configuration.Network else . end) |=
+       (if .PeerSharing == null then .PeerSharing = false else . end) else . end) |
     if (.LedgerDB | type) == "object" and (.LedgerDB | has("Snapshots") | not) and
        ([.LedgerDB | has("NumOfDiskSnapshots", "SnapshotInterval", "SlotOffset")] | any) then
       .LedgerDB = (.LedgerDB | with_entries(select(.key | IN("NumOfDiskSnapshots", "SnapshotInterval", "SlotOffset") | not)))

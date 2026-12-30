@@ -239,9 +239,9 @@ like this:
 This keeps the block producer on its own relays while disabling public and
 ledger peers. It remains a P2P topology. In GenesisMode such a node syncs only
 when every local root is `trustable` and peer sharing is off, which it is by
-default for a node started with pool keys. `cnode.sh` marks every local root
-of this layout trustable before the node starts, and keeps a backup of the
-topology when it does.
+default for a node started with pool keys. `cnode.sh` warns before the node
+starts when that is not so. `guild-deploy.sh -s u` fixes it and keeps a backup,
+but leaves a `PeerSharing` value you set yourself.
 
 For the complete schema and operational guidance, see the
 [official P2P networking documentation](https://docs.cardano.org/about-cardano/explore-more/cardano-network/p2p-networking).
