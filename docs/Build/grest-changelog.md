@@ -5,25 +5,32 @@
 
 ## [1.5.0-rc] - For all networks.
 
-Release candidate for the Dijkstra era. It adds direct deposit and BLS key data, replaces db-sync's off-chain pool metadata fetcher with `koios-pool-meta-fetcher`, and rewrites `/tx_info` to decode the stored transaction CBOR. Existing response fields are kept.
+Release candidate for the Dijkstra era. It adds direct deposit and BLS key data, replaces db-sync's off-chain pool metadata fetcher with `koios-pool-meta-fetcher`, and rewrites `/tx_info` to decode the stored transaction CBOR. Existing response fields are kept. It also includes the fixes and performance work from v1.4.3 that do not depend on Dijkstra, and requires cardano-db-sync 13.9.0.0.
 
 ## New endpoints added:
 - `/account_direct_deposits` - Direct deposit history for given stake addresses
 - `/pool_bls_coverage` - BLS key coverage of active stake for given pools
 
 ### Data Input/Output Changes:
-- Output - `/account_info` - Add `direct_deposit`; direct deposits are counted in the account balance and `rewards_available` is kept
-- Output - `/account_txs`, `/account_update_history` - Include direct deposits
+- Output - `/account_info`, `/account_info_cached` - Add `withdrawable_balance` (rewards, MIRs, proposal refunds and direct deposits less withdrawals) and `direct_deposit`; direct deposits are counted in the account balance and `rewards_available` is kept as a deprecated alias for `withdrawable_balance`; `total_balance` includes proposal refunds, and cached accounts return proposal refunds as `proposal_refund` instead of treasury payouts
+- Output - `/account_txs` - Include direct deposits and transactions that only withdraw rewards for the stake address
+- Output - `/account_update_history` - Include direct deposits
 - Output - `/pool_info`, `/pool_registrations`, `/pool_updates` - Add `bls_key`, `bls_key_pop` and the current registration's `deposit`
 - Output - `/pool_list`, `/pool_info`, `/pool_metadata` - Off-chain metadata now comes from `grest.pool_offchain_metadata`, filled by `koios-pool-meta-fetcher`
 - Output - `/tx_info` - Add Dijkstra deposits, balance intervals, `guards`, `required_guards`, BLS keys and `parent_tx_hash`; the transaction body is decoded from `tx_cbor` with pg_cardano
 - Output - `/tx_cbor`, `/block_txs`, `/block_tx_info` - Add `parent_tx_hash`/sub-transaction fields
+- Output - `/tx_cbor`, `/block_tx_cbor`, `/block_tx_info` - Add `valid_contract` [#414]
 - Output - `/blocks`, `/block_info` - Add `has_leios_cert` and `sub_tx_count`
+- Output - `/blocks`, `/block_info`, `/epoch_block_protocols` - `proto_minor` is the full header value, including the CIP-0203 software tag, instead of db-sync's truncated 16-bit value (e.g. mainnet epoch 673: `-16319` becomes `16449`)
 - Output - `/epoch_params`, `/param_updates` - Add Dijkstra, Leios and Peras protocol parameters
-- Output - `/genesis` - Add `dijkstragenesis`
+- Output - `/param_updates` - Add the Conway protocol parameters
+- Output - `/genesis` - Add `conwaygenesis` and `dijkstragenesis`
+- Output - `/plutus_script_list` - Include Plutus V3 and later scripts
+- Output - `/address_outputs` - `_after_block_height` is inclusive; the block lookup uses `block_no` [#430] [#432]
+- Output - `/script_redeemers` - Flatten the response to return redeemer objects directly instead of nesting them under `script_hash` and `redeemers`
 
 ### Deprecations:
-- None
+- `/account_info`, `/account_info_cached` - `rewards_available` is deprecated in favour of `withdrawable_balance`, which holds the same figure; `rewards_available` will be removed in a later release
 
 ### Retirements:
 - None
@@ -32,34 +39,6 @@ Release candidate for the Dijkstra era. It adds direct deposit and BLS key data,
 - Add `koios-pool-meta-fetcher` and `grest.pool_offchain_metadata`; the pool endpoints no longer read `public.off_chain_pool_data`
 - Support db-sync's Dijkstra tables (CIP-118 sub-transactions, direct deposits, BLS keys), which require the `dijkstra-0-0` db-sync build
 - Rewrite `/tx_info` around pg_cardano 1.3.0's transaction decoder [#431]
-
-[#431]: https://github.com/cardano-community/koios-artifacts/pull/431
-
-## [1.4.3] - For all networks.
-
-Patch release over v1.4.2. It fixes the `*_txs` block lookup and the `address_outputs` boundary, adds `valid_contract` to the CBOR endpoints, and includes the fixes and performance work that do not depend on Dijkstra. It requires cardano-db-sync 13.9.0.0.
-
-## New endpoints added:
-- None
-
-### Data Input/Output Changes:
-- Output - `/account_info` - `total_balance` includes proposal refunds, and cached accounts return proposal refunds as `proposal_refund` instead of treasury payouts
-- Output - `/account_txs` - Include transactions that only withdraw rewards for the stake address
-- Output - `/param_updates` - Add the Conway protocol parameters
-- Output - `/genesis` - Add `conwaygenesis`
-- Output - `/plutus_script_list` - Include Plutus V3 and later scripts
-- Output - `/blocks`, `/block_info`, `/epoch_block_protocols` - `proto_minor` is the full header value, including the CIP-0203 software tag, instead of db-sync's truncated 16-bit value (e.g. mainnet epoch 673: `-16319` becomes `16449`)
-- Output - `/tx_cbor`, `/block_tx_cbor`, `/block_tx_info` - Add `valid_contract` [#414]
-- Output - `/address_outputs` - `_after_block_height` is inclusive; the block lookup uses `block_no` [#430] [#432]
-- Output - `/script_redeemers` - Flatten the response to return redeemer objects directly instead of nesting them under `script_hash` and `redeemers`
-
-### Deprecations:
-- None
-
-### Retirements:
-- None
-
-### Chores:
 - Fix the block lookup in `account_txs`, `address_txs`, `credential_txs` and `address_outputs`, and optimise `asset_txs` [#430]
 - Add indexes for `tx_out`, voting procedures, DRep/committee registrations, redeemers and `delegation_vote`, and drop `idx_tx_out_address_id` [#430]
 - Add `idx_redeemer_script_hash` index on `redeemer`
@@ -75,6 +54,7 @@ Patch release over v1.4.2. It fixes the `*_txs` block lookup and the `address_ou
 [#414]: https://github.com/cardano-community/koios-artifacts/issues/414
 [#426]: https://github.com/cardano-community/koios-artifacts/pull/426
 [#430]: https://github.com/cardano-community/koios-artifacts/issues/430
+[#431]: https://github.com/cardano-community/koios-artifacts/pull/431
 [#432]: https://github.com/cardano-community/koios-artifacts/pull/432
 
 ## [1.3.2] - For all networks.
