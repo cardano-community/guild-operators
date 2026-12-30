@@ -8,7 +8,7 @@
       
       
       
-        <link rel="canonical" href="https://cardano-community.github.io/guild-operators/Scripts/blockperf/">
+        <link rel="canonical" href="https://cardano-community.github.io/guild-operators/Build/cnode/">
       
       
       
@@ -21,7 +21,7 @@
     
     
       
-        <title>Blockperf - Guild Operators</title>
+        <title>cnode deployment profile - Guild Operators</title>
       
     
     
@@ -84,7 +84,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#block-propagation-traces" class="md-skip">
+        <a href="#cnode-deployment-profile" class="md-skip">
           Skip to content
         </a>
       
@@ -119,7 +119,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Blockperf
+              cnode deployment profile
             
           </span>
         </div>
@@ -410,7 +410,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Build/node-cli/" class="md-nav__link">
+      <a href="../node-cli/" class="md-nav__link">
         
   
   
@@ -438,7 +438,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Build/dbsync/" class="md-nav__link">
+      <a href="../dbsync/" class="md-nav__link">
         
   
   
@@ -466,7 +466,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Build/grest/" class="md-nav__link">
+      <a href="../grest/" class="md-nav__link">
         
   
   
@@ -494,7 +494,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../Build/offchain-metadata-tools/" class="md-nav__link">
+      <a href="../offchain-metadata-tools/" class="md-nav__link">
         
   
   
@@ -586,7 +586,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../env/" class="md-nav__link">
+      <a href="../../Scripts/env/" class="md-nav__link">
         
   
   
@@ -615,8 +615,6 @@
   
     
     
-      
-        
       
         
       
@@ -724,7 +722,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../cntools/" class="md-nav__link">
+      <a href="../../Scripts/cntools/" class="md-nav__link">
         
   
   
@@ -752,7 +750,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../cntools-common/" class="md-nav__link">
+      <a href="../../Scripts/cntools-common/" class="md-nav__link">
         
   
   
@@ -780,7 +778,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../cntools-changelog/" class="md-nav__link">
+      <a href="../../Scripts/cntools-changelog/" class="md-nav__link">
         
   
   
@@ -816,7 +814,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../gliveview/" class="md-nav__link">
+      <a href="../../Scripts/gliveview/" class="md-nav__link">
         
   
   
@@ -824,34 +822,6 @@
     
   
     gLiveView
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../topologyupdater/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Topology Updater
   
 
     
@@ -880,7 +850,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../cncli/" class="md-nav__link">
+      <a href="../../Scripts/cncli/" class="md-nav__link">
         
   
   
@@ -993,7 +963,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../mithril-client/" class="md-nav__link">
+      <a href="../../Scripts/mithril-client/" class="md-nav__link">
         
   
   
@@ -1021,7 +991,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../mithril-signer/" class="md-nav__link">
+      <a href="../../Scripts/mithril-signer/" class="md-nav__link">
         
   
   
@@ -1049,7 +1019,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../mithril-relay/" class="md-nav__link">
+      <a href="../../Scripts/mithril-relay/" class="md-nav__link">
         
   
   
@@ -1421,6 +1391,8 @@
   
   
   
+    
+  
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
@@ -1429,10 +1401,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#block-propagation-traces" class="md-nav__link">
+  <a href="#profile-contract" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Block propagation traces
+        Profile contract
       
     </span>
   </a>
@@ -1440,10 +1412,38 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#installation" class="md-nav__link">
+  <a href="#release-metadata" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Installation
+        Release metadata
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Release metadata">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#concrete-and-latest-versions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Concrete and latest versions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration-layout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuration layout
       
     </span>
   </a>
@@ -1451,35 +1451,63 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#run-as-service" class="md-nav__link">
+  <a href="#installed-layout" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Run as service
+        Installed layout
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Installed layout">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#network-versions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Networks with their own versions
       
     </span>
   </a>
   
 </li>
-      
-        <li class="md-nav__item">
-  <a href="#console-view" class="md-nav__link">
+        
+          <li class="md-nav__item">
+  <a href="#preview-dijkstra" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Console view
+        Preview and the Dijkstra hard fork
       
     </span>
   </a>
   
 </li>
-      
-        <li class="md-nav__item">
-  <a href="#collaborative-web-view" class="md-nav__link">
+        
+          <li class="md-nav__item">
+  <a href="#network-files" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Collaborative web view
+        Network files from the Cardano book
       
     </span>
   </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dijkstra-and-musashi-testnets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dijkstra and Musashi testnets
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1503,60 +1531,486 @@
   
 
 
-  <h1>Blockperf</h1>
-
-<div class="admonition info">
-<p class="admonition-title">Reminder !!</p>
-<p>Ensure the <a href="../../basics/#pre-requisites">Pre-Requisites</a> are in place before you proceed.</p>
-</div>
-<p><code>blockPerf.sh</code> is a script to monitor the network propagation of new blocks as seen by the local cardano-node.  </p>
-<h4 id="block-propagation-traces">Block propagation traces<a class="headerlink" href="#block-propagation-traces" title="Permanent link">⚓︎</a></h4>
-<p>Although blockPerf can also run on the block producer, it makes the most sense to run it on the upstream relays. There it waits for each new block announced to the relay over the network by its remote peers. </p>
-<p>It looks for the delay times that result</p>
-<ul>
-<li>from the theoretical slot time of the block generator</li>
-<li>until the block <em>header</em> was offered to the local node</li>
-<li>the node <em>requested</em> the block </li>
-<li>the node <em>downloaded</em> the block</li>
-<li>the node has <em>verified and adopted</em> the block</li>
-</ul>
-<p>You can view this data locally as a console stream, or run it as a systemd service in background. </p>
-<p>BlockPerf also sends this data to the TopologyUpdater server, so that there is a possibility to compare this data (similar to sendtip to pooltool). As a contributing operator you get the possibility to see how your own relays compare to other nodes regarding receive quality, delay times and thus performance. </p>
-<p>There is no connection or constraint between the TopologyUpdater Relay subscription and the BlockPerf analysis. BlockPerf is even designed to work outside the cnTools suite. </p>
-<p>The results of these data are a good basis to make optimizations and to evaluate which changes were useful or might by required to improve the performance compared to other relay nodes.</p>
-<h4 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">⚓︎</a></h4>
-<p>The script is best run as a background process. This can be accomplished in many ways but the preferred method is to run it as a systemd service. A terminal multiplexer like tmux or screen could also be used but not covered here.</p>
-<h4 id="run-as-service">Run as service<a class="headerlink" href="#run-as-service" title="Permanent link">⚓︎</a></h4>
-<p>Use the <code>deploy-as-systemd.sh</code> script to create a systemd unit file.
-In this setup the script is started in "service" mode. Error/Warn level log output is handled by journald. <code>journalctl -f -u cnode-tu-blockperf.service</code> can be used to check service output (follow mode). </p>
-<p>Outside the cnTools environment call <code>blockPerf.sh -d</code> to install it as a systemd service. </p>
-<h4 id="console-view">Console view<a class="headerlink" href="#console-view" title="Permanent link">⚓︎</a></h4>
-<p>If you run blockPerf local in the console (<code>scripts/blockPerf.sh</code>) , immediately after the appearance of a new block it shows where it came from, how many slots away from the previous block it was, and how many milliseconds the individual steps took.</p>
-<div class="highlight"><pre><span></span><code>Block:.... 6860534
- Slot..... 52833850 (+59s)
- ......... 2022-02-09 09:49:01
- Header... 2022-02-09 09:49:02,780 (+1780 ms)
- Request.. 2022-02-09 09:49:02,780 (+0 ms)
- Block.... 2022-02-09 09:49:02,830 (+50 ms)
- Adopted.. 2022-02-09 09:49:02,900 (+70 ms)
- Size..... 79976 bytes
- delay.... 1.819971868 sec
- From..... 104.xxx.xxx.61:3001
-
-Block:.... 6860535
- Slot..... 52833857 (+7s)
- ......... 2022-02-09 09:49:08
- Header... 2022-02-09 09:49:08,960 (+960 ms)
- Request.. 2022-02-09 09:49:08,970 (+10 ms)
- Block.... 2022-02-09 09:49:09,020 (+50 ms)
- Adopted.. 2022-02-09 09:49:09,090 (+70 ms)
- Size..... 64950 bytes
- delay.... 1.028341023 sec
- From..... 34.xxx.xxx.15:4001
+<h1 id="cnode-deployment-profile">cnode deployment profile<a class="headerlink" href="#cnode-deployment-profile" title="Permanent link">⚓︎</a></h1>
+<p>The <code>cnode</code> profile deploys Intersect's <code>cardano-node</code> implementation and
+remains the default when <code>guild-deploy.sh -i</code> is omitted:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">GUILD_DEPLOY</span><span class="o">=</span>https://raw.githubusercontent.com/cardano-community/guild-operators/master/scripts/cnode-helper-scripts/guild-deploy.sh
+bash<span class="w"> </span>&lt;<span class="o">(</span>curl<span class="w"> </span>-sSfL<span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">GUILD_DEPLOY</span><span class="si">}</span><span class="s2">&quot;</span><span class="o">)</span><span class="w"> </span>-n<span class="w"> </span>mainnet<span class="w"> </span>-s<span class="w"> </span>pd
+bash<span class="w"> </span>&lt;<span class="o">(</span>curl<span class="w"> </span>-sSfL<span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">GUILD_DEPLOY</span><span class="si">}</span><span class="s2">&quot;</span><span class="o">)</span><span class="w"> </span>-i<span class="w"> </span>cnode<span class="w"> </span>-n<span class="w"> </span>preview<span class="w"> </span>-s<span class="w"> </span>pd
 </code></pre></div>
-<h4 id="collaborative-web-view">Collaborative web view<a class="headerlink" href="#collaborative-web-view" title="Permanent link">⚓︎</a></h4>
-<p>A further aim of the blockPerf project is to use the data that individual nodes send to the central TopologyUpdater database to produce graphical visualisations and evaluations that provide the participating node operators with useful insights into their performance compared to all others.</p>
-<p><img alt="Core" src="https://raw.githubusercontent.com/cardano-community/guild-operators/images/blockperf_commonview.png" title="Gantt diagramm: different Nodes block propagation times" /></p>
+<p>Later refreshes run the deployment's own copy, for example
+<code>/opt/cardano/cnode/scripts/guild-deploy.sh -s d</code>.</p>
+<p>It supports <code>mainnet</code>, <code>preprod</code>, <code>preview</code>, and the
+<a href="#dijkstra-and-musashi-testnets"><code>dijkstra</code> and <code>musashi</code> testnets</a>.
+When <code>-t</code> is omitted, the deployment root and service name default to <code>cnode</code>.</p>
+<h2 id="profile-contract">Profile contract<a class="headerlink" href="#profile-contract" title="Permanent link">⚓︎</a></h2>
+<p><code>guild-deploy.sh</code> owns all common deployment inputs, including repository,
+branch, implementation, network, target path, service name, node port, download
+timeouts, and selective flags. <code>deploy-cnode.sh</code> is an internal source-only
+profile; it has no editable user-variable section and must not be run directly.</p>
+<p>The common flags <code>p</code>, <code>d</code>, <code>f</code>, <code>s</code>, <code>u</code>, <code>w</code>, and <code>x</code> have the same meaning for
+every implementation:</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Common action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>p</code></td>
+<td>Install runtime packages</td>
+</tr>
+<tr>
+<td><code>d</code></td>
+<td>Download and verify the selected implementation binaries</td>
+</tr>
+<tr>
+<td><code>f</code></td>
+<td>Force replacement of cnode network files; topology, node, and db-sync configs are backed up</td>
+</tr>
+<tr>
+<td><code>s</code></td>
+<td>Force helper-script replacement, including every script and common <code>env</code> user-variable section</td>
+</tr>
+<tr>
+<td><code>u</code></td>
+<td>Update the kept topology and node config in place for this release, keeping your own settings; both are backed up</td>
+</tr>
+<tr>
+<td><code>w</code></td>
+<td>Install the pinned Cardano Hardware CLI and host device rules</td>
+</tr>
+<tr>
+<td><code>x</code></td>
+<td>Install the newest Cardano Signer release, 1.24.0 or newer</td>
+</tr>
+</tbody>
+</table>
+<p>cnode additionally supports:</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>cnode action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>b</code></td>
+<td>Install the Haskell build toolchain</td>
+</tr>
+<tr>
+<td><code>l</code></td>
+<td>Build the required libsodium fork</td>
+</tr>
+<tr>
+<td><code>m</code></td>
+<td>Install Mithril signer and client</td>
+</tr>
+<tr>
+<td><code>c</code></td>
+<td>Install CNCLI</td>
+</tr>
+<tr>
+<td><code>o</code></td>
+<td>Install Ogmios</td>
+</tr>
+<tr>
+<td><code>r</code></td>
+<td>Install openBlockPerf</td>
+</tr>
+</tbody>
+</table>
+<p>The openBlockPerf installer mode follows the state of
+<code>/opt/cardano/openblockperf</code>. An installation with its virtualenv, config and
+<code>openblockperf.service</code> gets a package update. An interrupted installation is
+reinstalled. A host without either gets a fresh install. The installer gets
+the instance's <code>files/config.json</code> as the node config. If the node runs with
+a config elsewhere, set <code>NODE_CONFIG_PATH=/path/to/config.json</code> when running
+<code>guild-deploy.sh</code>.</p>
+<p>The profile refreshes <code>submitapi.json</code> on every deployment run. Without <code>f</code>,
+it preserves existing node, topology, db-sync, and genesis files when the
+required base configuration is already present.</p>
+<p>The cnode-only <code>CNODE_SKIP_DBSYNC_DOWNLOAD=Y</code> dispatcher setting lets controlled
+container builds omit the optional db-sync binary from <code>-s d</code>. The historical
+<code>SKIP_DBSYNC_DOWNLOAD</code> name is accepted temporarily during migration.</p>
+<p>The common <code>GUILD_SKIP_HARDWARE_WALLET_RULES=Y</code> setting lets controlled
+container builds install Cardano Hardware CLI with <code>-s w</code> without attempting
+to install or reload udev rules inside the container. Hardware-device
+permissions must instead be configured on the container host. The former
+<code>CNODE_SKIP_HARDWARE_WALLET_RULES</code> name is accepted temporarily during the
+move to the common installer.</p>
+<h2 id="release-metadata">Release metadata<a class="headerlink" href="#release-metadata" title="Permanent link">⚓︎</a></h2>
+<p>All versioned software components and their primary download or installation
+artifacts selected by the cnode deployment profile are recorded in one compact
+manifest:</p>
+<div class="highlight"><pre><span></span><code>files/node-implementations/cnode/release.json
+</code></pre></div>
+<p>The manifest intentionally contains only fields consumed by deployment or
+source builds. The primary <code>cardano-node</code> entry uses a concrete
+<code>version</code>/<code>artifacts</code> structure. Dingo and Amaru use separate rolling GitHub
+release contracts described in their own deployment guides. Independently
+released cnode software is grouped by how the deployment consumes it:</p>
+<table>
+<thead>
+<tr>
+<th>Section</th>
+<th>Components</th>
+<th>Manifest shape</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Primary entry</td>
+<td>cardano-node, cardano-submit-api, bech32 archive</td>
+<td>Concrete <code>version</code> and architecture-keyed <code>artifacts</code></td>
+</tr>
+<tr>
+<td><code>companions</code></td>
+<td>cardano-cli, cardano-address, cardano-db-sync</td>
+<td>Concrete <code>version</code> and architecture-keyed <code>artifacts</code></td>
+</tr>
+<tr>
+<td><code>tools</code></td>
+<td>CNCLI, Ogmios, Mithril, Catalyst Toolbox, GHCup</td>
+<td>Concrete artifacts or a <code>latest</code> GitHub selector</td>
+</tr>
+<tr>
+<td><code>managedInstallers</code></td>
+<td>openBlockPerf package and installer</td>
+<td>Latest or concrete package version; concrete installer</td>
+</tr>
+<tr>
+<td><code>build</code></td>
+<td>GHC, Cabal, libsodium, secp256k1, BLST</td>
+<td>Toolchain version strings and immutable source commits</td>
+</tr>
+</tbody>
+</table>
+<p>Cardano Hardware CLI, the Ledger/Trezor rules and Cardano Signer are
+node-independent CNTools dependencies, so their versions live in the common
+<code>files/node-implementations/common/release.json</code> manifest. Each executable is
+still installed per deployment.</p>
+<h3 id="concrete-and-latest-versions">Concrete and latest versions<a class="headerlink" href="#concrete-and-latest-versions" title="Permanent link">⚓︎</a></h3>
+<p>The primary entry, every companion, and every pinned tool declares a concrete
+<code>version</code> plus an <code>artifacts</code> map. Each architecture entry contains only its
+download <code>url</code> and <code>sha256</code>.
+Artifact filenames are derived from the URL or the GitHub API response.
+Release-page links, timestamps, checksum provenance, and other upstream
+metadata are not duplicated because deployment does not consume them.</p>
+<p>A rolling direct-binary tool instead declares <code>version: "latest"</code>, its
+<code>github</code> owner/repository, and architecture-specific <code>assets</code> regular
+expressions. Its optional <code>channel</code> defaults to <code>stable</code>; <code>channel: "any"</code>
+takes the first release GitHub lists, prereleases included; <code>channel: "numbered"</code>
+takes the highest version number, prereleases included, and skips rolling builds
+whose tag isn't a version. An optional <code>minimumVersion</code> prevents resolution
+below the audited floor. When requested, deployment must select exactly one
+matching release asset and verify the SHA-256 digest published by GitHub.
+Failure at any step stops installation.</p>
+<p>Latest entries do not retain concrete fallback artifacts. To pin one later,
+replace <code>version: "latest"</code> with the exact version, remove <code>github</code>, <code>assets</code>
+and <code>channel</code>, and add an architecture-keyed <code>artifacts</code> map:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;tools&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;cncli&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">&quot;version&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;6.7.0&quot;</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;minimumVersion&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;6.5.1&quot;</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;artifacts&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">&quot;linux-x86_64&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">&quot;url&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;https://example.invalid/cncli-6.7.0.tar.gz&quot;</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">&quot;sha256&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;&lt;reviewed-sha256&gt;&quot;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>The example URL and digest are placeholders and intentionally fail manifest
+validation until replaced with the reviewed artifact values.</p>
+<p>The <code>minimumVersion</code> field may remain on a pinned tool. Pinned tools replace
+<code>github</code>, <code>assets</code>, and <code>channel</code> with their reviewed artifact map.</p>
+<p>The currently tracked tools are:</p>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Channel</th>
+<th>Architectures</th>
+<th>Audited version/floor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CNCLI</td>
+<td>Stable</td>
+<td>x86_64</td>
+<td>6.5.1</td>
+</tr>
+<tr>
+<td>Cardano Hardware CLI</td>
+<td>Pinned</td>
+<td>x86_64, aarch64</td>
+<td>1.21.0-beta.1 (exact)</td>
+</tr>
+<tr>
+<td>Ogmios</td>
+<td>Any</td>
+<td>x86_64, aarch64</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Cardano Signer</td>
+<td>Stable</td>
+<td>x86_64, aarch64</td>
+<td>1.24.0</td>
+</tr>
+<tr>
+<td>Mithril</td>
+<td>Stable</td>
+<td>x86_64, aarch64</td>
+<td>—</td>
+</tr>
+<tr>
+<td>openBlockPerf</td>
+<td>Stable PyPI package</td>
+<td>Python/Linux</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>Cardano Hardware CLI and Cardano Signer come from the common manifest, so
+Dingo and Amaru deployments install the same releases with <code>-s w</code> and <code>-s x</code>.
+Cardano Signer follows its newest stable release, never older than the floor
+CNTools needs for its Catalyst (CIP-36) and Calidus (CIP-88) actions.</p>
+<p>Catalyst Toolbox remains a pinned x86_64 artifact for a future CNTools action.
+The CNTools 14 interface skeleton does not currently consume it. Its previous
+unversioned Koios download is represented by a concrete version, URL, and
+verified SHA-256 digest in the same manifest.</p>
+<p>GHCup is also pinned, architecture-selected, and checksum-verified. The source
+build no longer executes the mutable <code>get-ghcup</code> bootstrap or upgrades GHCup
+outside the manifest. GHC and Cabal retain their own pinned versions, while all
+three C-library source dependencies use immutable 40-character commits.
+Hardware CLI deployment likewise verifies the pinned Ledger installer and
+Trezor rules before writing either file under <code>/etc/udev/rules.d</code>.</p>
+<p>openBlockPerf remains responsible for constructing its virtual environment and
+installing Python dependencies. Guild Operators downloads only the concrete,
+checksum-verified installer recorded in <code>managedInstallers</code>. With package
+<code>version: "latest"</code>, deployment lets that installer request the latest stable
+<code>openblockperf</code> package from PyPI. Replacing it with a concrete package version
+passes that version to the same verified installer. Its immutable URL and
+SHA-256 pin the installer in both cases; the verified script reports its own
+version, so that value is not duplicated in the manifest.</p>
+<p><code>schemaVersion: 1</code> is the current compact, exact contract. Legacy metadata and
+unrecognized fields are rejected rather than treated as an additive schema.</p>
+<p>The profile installs a validated copy as:</p>
+<div class="highlight"><pre><span></span><code>${NODE_HOME}/files/cnode-release.json
+</code></pre></div>
+<p>The installed file is an atomically replaced, validated copy of the repository
+manifest. It is not an inventory or history of dynamically installed
+versions. Concrete artifacts are read directly from it.
+For a selected latest direct-binary tool, the profile reads its resolver and
+architecture selector, queries GitHub once, and keeps the resolved tag, URL,
+and digest only for that installation run. A later invocation resolves latest
+again. The openBlockPerf package is the explicit exception: its verified
+installer delegates the latest stable package lookup and package transport to
+PyPI/pip.</p>
+<p><code>-s d</code> selects node, CLI, address, and optional db-sync artifacts from this
+file. The other cnode-specific selective flags consume their corresponding
+<code>tools</code> entries, and <code>-s r</code> consumes <code>managedInstallers.openblockperf</code>. A
+future functional CNTools Catalyst action may consume the pinned Catalyst
+Toolbox entry.
+Direct downloads performed by Guild Operators are SHA-256 verified before
+installation. The manifest therefore replaces scattered constants and
+separate version text files as the cnode deployment source of truth.</p>
+<p>The <code>build.toolchain</code> values for GHC and Cabal are plain version strings.
+<code>build.sourceDependencies</code> records repository URLs, display versions, and
+immutable commit refs. A cardano-node checkout's own cardano-cli is older than
+the companion pin, so a source build installs cardano-cli from its own
+repository at <code>companions["cardano-cli"]</code> (see
+<a href="../node-cli/#build-cardano-cli">Build Cardano CLI</a>).
+These build fields are consumed only by source-build flags and do not change a
+binary-only deployment. Node and CLI compatibility
+thresholds are not part of this compact manifest.</p>
+<p>Version constants owned by a helper script itself, common monitoring or gREST
+packages, operating-system packages, and transitive dependencies selected
+inside an upstream package manager remain outside this cnode manifest. They
+should move into an appropriate manifest section if centralized later rather
+than being mislabeled as node companions.</p>
+<h2 id="configuration-layout">Configuration layout<a class="headerlink" href="#configuration-layout" title="Permanent link">⚓︎</a></h2>
+<p>The canonical repository configuration is implementation-scoped:</p>
+<div class="highlight"><pre><span></span><code>files/configs/cnode/
+├── mainnet/
+├── preprod/
+└── preview/
+</code></pre></div>
+<p>Installed filenames remain unchanged under <code>${NODE_HOME}/files</code>, so existing
+cnode launchers and helper scripts continue to work. Repository branches and
+tags created before this restructuring retain their former
+<code>files/configs/&lt;network&gt;</code> paths; the current code uses only the
+implementation-scoped path.</p>
+<p>To deploy one of those historical layouts, download <code>guild-deploy.sh</code> from the
+same tag and pass that tag with <code>-b</code>, for example:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-sfS<span class="w"> </span>-o<span class="w"> </span>guild-deploy.sh<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>https://raw.githubusercontent.com/cardano-community/guild-operators/node-10.1.4/scripts/cnode-helper-scripts/guild-deploy.sh
+chmod<span class="w"> </span><span class="m">700</span><span class="w"> </span>guild-deploy.sh
+./guild-deploy.sh<span class="w"> </span>-b<span class="w"> </span>node-10.1.4<span class="w"> </span>-n<span class="w"> </span>mainnet<span class="w"> </span>-t<span class="w"> </span>cnode<span class="w"> </span>-p<span class="w"> </span>/opt/cardano
+</code></pre></div>
+<p>The tag is the complete compatibility boundary; current releases do not retain
+duplicate copies of historical repository paths.</p>
+<h2 id="installed-layout">Installed layout<a class="headerlink" href="#installed-layout" title="Permanent link">⚓︎</a></h2>
+<p>The default target remains <code>/opt/cardano/cnode</code>:</p>
+<div class="highlight"><pre><span></span><code>/opt/cardano/cnode/
+├── .deployment.json
+├── db/
+├── files/
+│   ├── cnode-release.json
+│   ├── config.json
+│   ├── topology.json
+│   ├── peer-snapshot.json   # replaced on every refresh
+│   ├── checkpoints.json     # mainnet and preview; replaced on every refresh
+│   ├── dbsync.json
+│   ├── submitapi.json
+│   └── *-genesis.json
+├── guild-db/
+├── logs/
+├── mithril/
+├── priv/
+├── scripts/
+│   ├── adapters/cnode.adapter
+│   ├── lib/
+│   ├── cnode.sh
+│   ├── env
+│   └── compatible helper scripts
+└── sockets/
+    └── node.socket
+</code></pre></div>
+<p>The initial <code>NODE_PORT</code> value is written to the newly installed common <code>env</code>.
+Later deployments preserve the operator's existing <code>CNODE_PORT</code> setting unless
+the common environment is explicitly replaced with <code>-s s</code>.</p>
+<p>The current manifest was verified against the official
+<a href="https://github.com/IntersectMBO/cardano-node/releases/tag/11.2.4">cardano-node 11.2.4 release</a>
+and
+<a href="https://github.com/IntersectMBO/cardano-cli/releases/tag/cardano-cli-11.8.0.0">cardano-cli 11.8.0.0 release</a>,
+using their published GitHub release-asset digests. So were the
+<a href="https://github.com/IntersectMBO/cardano-cli/releases/tag/cardano-cli-11.9.0.0">cardano-cli 11.9.0.0 release</a>
+and preview's cardano-node 12 pre-release, which only some networks install.
+The companion Koios bundles, pinned Catalyst Toolbox and GHCup binaries,
+openBlockPerf installer, and hardware-wallet support files were fully
+downloaded and hashed. Every latest direct-tool installation requires the
+digest published with its selected GitHub release asset.</p>
+<h3 id="network-versions">Networks with their own versions<a class="headerlink" href="#network-versions" title="Permanent link">⚓︎</a></h3>
+<p>A network that needs other versions than <code>release.json</code> pins has a file of its own,
+<code>files/node-implementations/cnode/networks/&lt;network&gt;.json</code>, which only overrides
+entries in <code>release.json</code>. Dingo and Amaru have the same for their cardano-cli.</p>
+<table>
+<thead>
+<tr>
+<th>Network</th>
+<th>Magic</th>
+<th>cardano-node</th>
+<th>cardano-cli</th>
+<th>cardano-db-sync</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://book.world.dev.cardano.org/env-preview.html">preview</a></td>
+<td>2</td>
+<td>A node 12 pre-release</td>
+<td>11.9.0.0</td>
+<td>A pre-release for the Dijkstra era</td>
+</tr>
+<tr>
+<td><a href="https://book.world.dev.cardano.org/adv-dijkstra.html">dijkstra</a></td>
+<td>6</td>
+<td>11.2.4, the shared pin</td>
+<td>11.8.0.0, the shared pin</td>
+<td>None published</td>
+</tr>
+<tr>
+<td><a href="https://book.world.dev.cardano.org/adv-musashi.html">musashi</a></td>
+<td>164</td>
+<td>The newest <a href="https://github.com/input-output-hk/ouroboros-leios/releases">Leios release</a></td>
+<td>11.9.0.0</td>
+<td>None published</td>
+</tr>
+</tbody>
+</table>
+<p>Mainnet and preprod install what <code>release.json</code> pins.</p>
+<h3 id="preview-dijkstra">Preview and the Dijkstra hard fork<a class="headerlink" href="#preview-dijkstra" title="Permanent link">⚓︎</a></h3>
+<p>Preview is the first public network that is ready to fork to the Dijkstra era
+(protocol 12): the Cardano book publishes a Dijkstra genesis for it and asks for
+cardano-node 12. That node does not start unless <code>config.json</code> names a Dijkstra
+genesis. A new deployment has one. An existing preview deployment gets it with
+<code>-s u</code>, together with the new binaries:</p>
+<div class="highlight"><pre><span></span><code>./guild-deploy.sh<span class="w"> </span>-s<span class="w"> </span>du<span class="w"> </span>-n<span class="w"> </span>preview
+</code></pre></div>
+<p>Without <code>-s u</code> or <code>-s f</code>, <code>guild-deploy.sh</code> stops before it installs the new
+node. After the upgrade the node builds its ledger state from the start of the
+chain once, which takes a while, before it follows the chain again.</p>
+<p>Ogmios 7.0.0 can't read Dijkstra-era blocks. It works on preview until the hard
+fork.</p>
+<h3 id="network-files">Network files from the Cardano book<a class="headerlink" href="#network-files" title="Permanent link">⚓︎</a></h3>
+<p>A scheduled job, <code>pins.yml</code>, compares Guild's files for mainnet, preprod and preview
+with the <a href="https://book.world.dev.cardano.org/environments.html">Cardano book</a> every
+six hours, and proposes a pull request for a person to merge when they differ:</p>
+<ul>
+<li>The peer snapshot, <code>useLedgerAfterSlot</code> and the checkpoints. A deployment gets the
+  snapshot and checkpoints with its next refresh.</li>
+<li>The genesis files, compared and copied byte for byte, because nodes and Dingo's
+  database check their hash. The title of the pull request then says that the genesis
+  changed. Nodes with different genesis files can end up on different chains, and a
+  plain refresh keeps the genesis files a deployment has, so operators have to be told.</li>
+</ul>
+<p>When the book's config names a genesis file that Guild's doesn't have yet, such as the
+first Dijkstra genesis for preprod or mainnet, the job opens an issue instead: it also
+needs an entry in <code>config.json</code> and a cardano-node that reads it.</p>
+<h3 id="dijkstra-and-musashi-testnets">Dijkstra and Musashi testnets<a class="headerlink" href="#dijkstra-and-musashi-testnets" title="Permanent link">⚓︎</a></h3>
+<p><code>-n dijkstra</code> and <code>-n musashi</code> are for testing the upcoming Dijkstra hard fork and
+the Ouroboros Leios prototype.</p>
+<p>Dijkstra stays on cardano-node 11.2.4, because node 12 can't read that network's
+genesis files, and on cardano-cli 11.8, because node 11.2 doesn't answer the pool
+query of 11.9.</p>
+<p>Musashi's Leios builds roll about weekly, so its node is not pinned: <code>-s d</code>
+installs the newest Leios release each time, checked against the SHA-256 digest
+GitHub publishes for it. The release tag, such as <code>rc-2026w49a</code>, shows in the
+deployment output, and the binary reports its version, such as 11.3.0.164. A
+release that needs a respin only works once the network has respun and your
+deployment has the new config files, so read the release notes before you
+update.</p>
+<p>The Leios archive holds only the node and an older
+CLI, which isn't installed, so on Musashi <code>bech32</code> and
+<code>cardano-submit-api</code> come from cardano-node 11.2.4. No Koios endpoint is configured
+for either network, so CNTools works from the local node unless you set
+<code>KOIOS_API</code>. The Mithril helpers don't support these networks.</p>
+<p>Both networks are in the Dijkstra era (protocol 12). A block producer there can
+register a BLS key with its pool, which places it in the pool set the Leios
+voting committee is drawn from. <strong>Pool → Register / Modify</strong> in CNTools creates and
+registers it on Musashi, but not on Dijkstra, whose cardano-cli 11.8 writes an older key
+format (see <a href="../../Scripts/cntools-common/#dijkstra-era">Dijkstra era</a>). When
+<code>bls.skey</code> is in the folder of <code>POOL_NAME</code>, <code>cnode.sh</code> starts the node with
+<code>--shelley-bls-key</code>, if the node release has that option.</p>
+<p>These networks deploy from <code>alpha</code> unless you pass <code>-b</code>. Their config files
+change often, so a scheduled job, <code>pins.yml</code>, watches what each network requires and
+proposes a pull request for a person to merge: it updates the config, genesis files and
+peer snapshot with <code>files/tools/update-network-pins.sh</code>. If <code>MinNodeVersion</code> in the book's
+Dijkstra config asks for a newer node than the shared pin, it also gives Dijkstra a node
+pin of its own until the shared pin has caught up. It then checks the result on a
+real node. A changed genesis is flagged as a respin. You
+get an update by redeploying, and nothing changes on its own. A db-sync build for
+either network has to be pinned by hand once upstream publishes one. You can also run the tool
+by hand:</p>
+<div class="highlight"><pre><span></span><code>files/tools/update-network-pins.sh<span class="w"> </span>musashi
+</code></pre></div>
+<p>Each deployment has its own binaries in <code>${NODE_HOME}/bin</code>, so one OS user can
+run these networks next to an existing deployment. Give each one its own <code>-t</code>
+name and ports. To use a network's binaries at a prompt, run
+<code>source ${NODE_HOME}/scripts/activate</code>, as
+<a href="../../basics/#several-deployments">Several deployments under one user</a> describes.</p>
+<p>For building node binaries from source and operating the launcher, see
+<a href="../node-cli/">cardano-node and cardano-cli</a>.</p>
 
 
 

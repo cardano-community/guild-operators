@@ -84,7 +84,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#build-instructions" class="md-skip">
+        <a href="#build" class="md-skip">
           Skip to content
         </a>
       
@@ -620,8 +620,6 @@
       
         
       
-        
-      
     
     
     
@@ -824,34 +822,6 @@
     
   
     gLiveView
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../Scripts/topologyupdater/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Topology Updater
   
 
     
@@ -1429,10 +1399,32 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#build-instructions" class="md-nav__link">
+  <a href="#build" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Build Instructions
+        Build
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#start-against-a-cnode-deployment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Start against a cnode deployment
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verify" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verify
       
     </span>
   </a>
@@ -1461,86 +1453,61 @@
 
   <h1>Wallet</h1>
 
-<p>!&gt; - An average pool operator may not require <code>cardano-wallet</code> at all. Please verify if it is required for your use as mentioned <a href="../../build/#components">here</a>.</p>
-<blockquote>
-<p>Ensure the <a href="../../basics/#pre-requisites">Pre-Requisites</a> are in place before you proceed.</p>
-</blockquote>
-<h4 docsify-ignore="docsify-ignore" id="build-instructions">Build Instructions<a class="headerlink" href="#build-instructions" title="Permanent link">⚓︎</a></h4>
-<p>Follow instructions below for building the cardano-wallet binary:</p>
-<h5 id="clone-the-repository">Clone the repository<a class="headerlink" href="#clone-the-repository" title="Permanent link">⚓︎</a></h5>
-<p>Execute the below to clone the <code>cardano-wallet</code> repository to <code>$HOME/git</code> folder on your system:</p>
-<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>~/git
+<div class="admonition warning">
+<p class="admonition-title">Optional external component</p>
+<p>An average pool operator does not need <code>cardano-wallet</code>; check the
+<a href="../../build/#components">component overview</a>. Guild Operators does not
+select or verify a wallet release in the cnode release manifest and does
+not deploy it for Dingo or Amaru. Review compatibility with the installed
+cardano-node release yourself.</p>
+</div>
+<p>cardano-wallet is maintained by the Cardano Foundation and is currently in
+maintenance-only mode. Prefer a binary from the
+<a href="https://github.com/cardano-foundation/cardano-wallet/releases">upstream releases</a>
+when one matches your node. The instructions below follow the project's
+current Nix build workflow; the Guild <code>cabal-build-all.sh</code> helper is not a
+supported wallet build path.</p>
+<h2 id="build">Build<a class="headerlink" href="#build" title="Permanent link">⚓︎</a></h2>
+<p>Install and configure the version of
+<a href="https://cardano-foundation.github.io/cardano-wallet/contributor/what/building.html">Nix required upstream</a>,
+then clone the repository and select a reviewed tag or immutable commit:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$HOME</span><span class="s2">/git&quot;</span>
 git<span class="w"> </span>clone<span class="w"> </span>https://github.com/cardano-foundation/cardano-wallet
 <span class="nb">cd</span><span class="w"> </span>cardano-wallet
+git<span class="w"> </span>fetch<span class="w"> </span>--tags<span class="w"> </span>--force<span class="w"> </span>--prune<span class="w"> </span>origin
+<span class="nv">WALLET_REF</span><span class="o">=</span><span class="s1">&#39;&lt;reviewed tag or commit&gt;&#39;</span>
+git<span class="w"> </span>checkout<span class="w"> </span>--detach<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$WALLET_REF</span><span class="s2">&quot;</span>
+nix<span class="w"> </span>build
+mkdir<span class="w"> </span>-p<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$HOME</span><span class="s2">/.local/bin&quot;</span>
+install<span class="w"> </span>-m<span class="w"> </span><span class="m">0755</span><span class="w"> </span>result/bin/cardano-wallet<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s2">&quot;</span><span class="nv">$HOME</span><span class="s2">/.local/bin/cardano-wallet&quot;</span>
 </code></pre></div>
-<h5 id="build-cardano-wallet">Build Cardano Wallet<a class="headerlink" href="#build-cardano-wallet" title="Permanent link">⚓︎</a></h5>
-<p>You can use the instructions below to build the latest release of <a href="https://github.com/cardano-foundation/cardano-wallet">cardano-wallet</a>.</p>
-<p>!&gt; - Note that the latest release of <code>cardano-wallet</code> may not work with the latest release of <code>cardano-node</code>. Please check the compatibility of each <code>cardano-wallet</code> release yourself in the official docs, e.g. <a href="https://github.com/cardano-foundation/cardano-wallet/releases/latest">https://github.com/cardano-foundation/cardano-wallet/releases/latest</a>.</p>
-<div class="highlight"><pre><span></span><code>git<span class="w"> </span>fetch<span class="w"> </span>--tags<span class="w"> </span>--all
-git<span class="w"> </span>pull
-<span class="c1"># Replace tag against checkout if you do not want to build the latest released version</span>
-git<span class="w"> </span>checkout<span class="w"> </span><span class="k">$(</span>curl<span class="w"> </span>-s<span class="w"> </span>https://api.github.com/repos/cardano-foundation/cardano-wallet/releases/latest<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-r<span class="w"> </span>.tag_name<span class="k">)</span>
-<span class="nv">$CNODE_HOME</span>/scripts/cabal-build-all.sh
+<p>Do not substitute an unreviewed moving branch for <code>WALLET_REF</code> on an
+operational host.</p>
+<h2 id="start-against-a-cnode-deployment">Start against a cnode deployment<a class="headerlink" href="#start-against-a-cnode-deployment" title="Permanent link">⚓︎</a></h2>
+<p>The wallet requires a running, fully synchronized cardano-node and its
+node-to-client socket. For mainnet:</p>
+<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$CNODE_HOME</span><span class="s2">/priv/wallet&quot;</span>
+cardano-wallet<span class="w"> </span>serve<span class="w"> </span>--port<span class="w"> </span><span class="m">8090</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--node-socket<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$CNODE_HOME</span><span class="s2">/sockets/node.socket&quot;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--mainnet<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--database<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$CNODE_HOME</span><span class="s2">/priv/wallet&quot;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--token-metadata-server<span class="w"> </span>https://tokens.cardano.org
 </code></pre></div>
-<p>The above would copy the binaries into <code>~/.local/bin</code> folder.</p>
-<h5 id="start-the-wallet">Start the wallet<a class="headerlink" href="#start-the-wallet" title="Permanent link">⚓︎</a></h5>
-<p>You can run the below to connect to a <code>cardano-node</code> instance that is expected to be already running and the wallet will start syncing.
-<div class="highlight"><pre><span></span><code>cardano-wallet<span class="w"> </span>serve<span class="w"> </span>/
-<span class="w">    </span>--node-socket<span class="w"> </span><span class="nv">$CNODE_HOME</span>/sockets/node.socket<span class="w"> </span>/
-<span class="w">    </span>--mainnet<span class="w"> </span>/<span class="w"> </span><span class="c1"># if using the testnet flag you also need to specify the testnet shelley-genesis.json file</span>
-<span class="w">    </span>--database<span class="w"> </span><span class="nv">$CNODE_HOME</span>/priv/wallet
-</code></pre></div></p>
-<h5 id="verify-the-wallet-is-handling-requests">Verify the wallet is handling requests<a class="headerlink" href="#verify-the-wallet-is-handling-requests" title="Permanent link">⚓︎</a></h5>
-<p><div class="highlight"><pre><span></span><code>cardano-wallet<span class="w"> </span>network<span class="w"> </span>information
+<p>For preview or preprod, replace <code>--mainnet</code> with
+<code>--testnet "$CNODE_HOME/files/byron-genesis.json"</code> and use the testnet token
+metadata service documented for the selected wallet release.</p>
+<h2 id="verify">Verify<a class="headerlink" href="#verify" title="Permanent link">⚓︎</a></h2>
+<p>Query the local HTTP API and wait for <code>sync_progress.status</code> to become
+<code>ready</code>:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsS<span class="w"> </span>http://127.0.0.1:8090/v2/network/information<span class="w"> </span><span class="p">|</span>
+<span class="w">  </span>jq<span class="w"> </span><span class="s1">&#39;.sync_progress&#39;</span>
 </code></pre></div>
-Expected output should be similar to the following
-<div class="highlight"><pre><span></span><code><span class="err">Ok.</span>
-<span class="p">{</span>
-<span class="w">    </span><span class="nt">&quot;network_tip&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="nt">&quot;time&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2021-06-01T17:31:05Z&quot;</span><span class="p">,</span>
-<span class="w">        </span><span class="nt">&quot;epoch_number&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">269</span><span class="p">,</span>
-<span class="w">        </span><span class="nt">&quot;absolute_slot_number&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">31002374</span><span class="p">,</span>
-<span class="w">        </span><span class="nt">&quot;slot_number&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">157574</span>
-<span class="w">    </span><span class="p">},</span>
-<span class="w">    </span><span class="nt">&quot;node_era&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;mary&quot;</span><span class="p">,</span>
-<span class="w">    </span><span class="nt">&quot;node_tip&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="nt">&quot;height&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">            </span><span class="nt">&quot;quantity&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">5795127</span><span class="p">,</span>
-<span class="w">            </span><span class="nt">&quot;unit&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;block&quot;</span>
-<span class="w">        </span><span class="p">},</span>
-<span class="w">        </span><span class="nt">&quot;time&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2021-06-01T17:31:00Z&quot;</span><span class="p">,</span>
-<span class="w">        </span><span class="nt">&quot;epoch_number&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">269</span><span class="p">,</span>
-<span class="w">        </span><span class="nt">&quot;absolute_slot_number&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">31002369</span><span class="p">,</span>
-<span class="w">        </span><span class="nt">&quot;slot_number&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">157569</span>
-<span class="w">    </span><span class="p">},</span>
-<span class="w">    </span><span class="nt">&quot;sync_progress&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ready&quot;</span>
-<span class="w">    </span><span class="p">},</span>
-<span class="w">    </span><span class="nt">&quot;next_epoch&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="nt">&quot;epoch_start_time&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2021-06-04T21:44:51Z&quot;</span><span class="p">,</span>
-<span class="w">        </span><span class="nt">&quot;epoch_number&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">270</span>
-<span class="w">    </span><span class="p">}</span>
-<span class="p">}</span>
-</code></pre></div></p>
-<h5 id="creatingrestoring-wallet">Creating/Restoring Wallet<a class="headerlink" href="#creatingrestoring-wallet" title="Permanent link">⚓︎</a></h5>
-<p>If you're creating a new wallet, you'd first want to generate a mnemonic for use (see below):</p>
-<p><div class="highlight"><pre><span></span><code>cardano-wallet<span class="w"> </span>recovery-phrase<span class="w"> </span>generate
-<span class="c1"># false brother typical saddle settle phrase foster sauce ask sunset firm gate service render burger</span>
-</code></pre></div>
-You can use the above mnemonic to then restore a wallet as per below:
-<div class="highlight"><pre><span></span><code>cardano-wallet<span class="w"> </span>wallet<span class="w"> </span>create<span class="w"> </span>from-recovery-phrase<span class="w"> </span>MyWalletName
-</code></pre></div></p>
-<h5 id="expected-output">Expected output:<a class="headerlink" href="#expected-output" title="Permanent link">⚓︎</a></h5>
-<div class="highlight"><pre><span></span><code>Please enter a 15–24 word recovery phrase: false brother typical saddle settle phrase foster sauce ask sunset firm gate service render burger
-(Enter a blank line if you do not wish to use a second factor.)
-Please enter a 9–12 word second factor:
-Please enter a passphrase: **********
-Enter the passphrase a second time: **********
-Ok.
-{
-    ...
-}
-</code></pre></div>
+<p>Wallet creation and recovery handle spendable funds and secret recovery
+phrases. Follow the
+<a href="https://cardano-foundation.github.io/cardano-wallet/">official cardano-wallet documentation</a>
+for the selected release, never paste a real recovery phrase into shell
+history, and never fund a published example phrase.</p>
 
 
 

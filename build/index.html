@@ -222,10 +222,10 @@
 </a>
 </li>
 <li class="md-nav__item">
-<a class="md-nav__link" href="#description-for-components-built-by-community">
+<a class="md-nav__link" href="#component-descriptions">
 <span class="md-ellipsis">
       
-        Description for components built by community
+        Component descriptions
       
     </span>
 </a>
@@ -410,18 +410,6 @@
     
   
     gLiveView
-  
-
-    
-  </span>
-</a>
-</li>
-<li class="md-nav__item">
-<a class="md-nav__link" href="../Scripts/topologyupdater/">
-<span class="md-ellipsis">
-    
-  
-    Topology Updater
   
 
     
@@ -680,10 +668,10 @@
 </a>
 </li>
 <li class="md-nav__item">
-<a class="md-nav__link" href="#description-for-components-built-by-community">
+<a class="md-nav__link" href="#component-descriptions">
 <span class="md-ellipsis">
       
-        Description for components built by community
+        Component descriptions
       
     </span>
 </a>
@@ -696,9 +684,24 @@
 <div class="md-content" data-md-component="content">
 <article class="md-content__inner md-typeset">
 <h1>Overview</h1>
-<p>The documentation here uses instructions from <a href="https://github.com/intersectmbo">Intersect MBO repositories</a> as foundation, with additional info which we can contribute to where appropriate. Note that not everyone needs to build each component. You can refer to <a href="https://docs.cardano.org/explore-cardano/cardano-architecture">architecture</a> to understand and qualify which of the components built by IO you want to run.</p>
+<p>The documentation here uses instructions from
+<a href="https://github.com/intersectmbo">Intersect MBO repositories</a> as a foundation,
+with Guild-specific deployment guidance where appropriate. Not every operator
+needs every component. Refer to the current
+<a href="https://docs.cardano.org/about-cardano/explore-more/cardano-architecture">Cardano architecture</a>
+to decide which services your deployment needs.</p>
 <h4 id="components">Components<a class="headerlink" href="#components" title="Permanent link">⚓︎</a></h4>
-<p>For most Pool Operators, simply building <a href="../Build/node-cli/">cardano-node</a> should be enough. Use the below to decide whether you need other components:</p>
+<p>For most Pool Operators, the default <a href="../Build/cnode/">cnode deployment</a> is
+enough; source-build instructions remain under
+<a href="../Build/node-cli/">cardano-node and cardano-cli</a>. Use the below to decide
+whether you need other components:</p>
+<p>Dingo and Amaru use their own experimental deployment profiles (on the
+testnets, and as mainnet relays);
+see the <a href="../Build/node-implementations/">node implementation guide</a>. Unless a
+component description explicitly says otherwise, the surrounding tools on
+this page are currently deployed only with <code>cnode</code>. gLiveView is supported
+across all three profiles, and Dingo additionally deploys CNTools for
+experimental wallet and pool workflows.</p>
 <div class="mermaid">graph TB
   A([Interact with HD Wallets<br/>locally])
   B([Explore blockchain<br/>locally])
@@ -733,27 +736,46 @@ Q --x Z
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Important</p>
-<p>We strongly prefer use of gRest over GraphQL components due to performance, security, simplicity, control and most importantly - consistency benefits. Please refer to <a href="https://docs.cardano.org">official documentations</a> if you're interested in <code>GraphQL</code> or <code>Cardano-Rest</code> components instead.</p>
+<p>Guild Operators manages gRest, not GraphQL or Cardano REST. Consult each
+upstream project's current documentation before adding an unmanaged query
+service.</p>
 </div>
 <div class="admonition info">
 <p class="admonition-title">Note</p>
-<p>The instructions are intentionally limited to stack/cabal** to avoid wait times/availability of nix/docker files on a rapidly developing codebase - this also helps us prevent managing multiple versions of instructions.</p>
+<p>Each component page uses the build system supported by its upstream
+project. Prefer the verified deployment binaries where Guild Operators
+manages them.</p>
 </div>
-<h4 id="description-for-components-built-by-community">Description for components built by community<a class="headerlink" href="#description-for-components-built-by-community" title="Permanent link">⚓︎</a></h4>
+<h4 id="component-descriptions">Component descriptions<a class="headerlink" href="#component-descriptions" title="Permanent link">⚓︎</a></h4>
+<h5 id="cardano-wallet">Cardano Wallet<a class="headerlink" href="#cardano-wallet" title="Permanent link">⚓︎</a></h5>
+<p>An optional HTTP wallet service that connects to a local cardano-node socket.
+Guild Operators does not deploy or version-pin it, and the current integration
+guide is cnode-specific. See the
+<a href="../Build/wallet/">external component guide</a> and verify node compatibility
+against the selected upstream wallet release.</p>
 <h5 id="cntools">CNTools<a class="headerlink" href="#cntools" title="Permanent link">⚓︎</a></h5>
-<p>A swiss army knife for pool operators, primarily built by <a href="https://github.com/scitz0">Ola</a>, to simplify typical operations regarding their wallet keys and pool management. You can read more about it <a href="../Scripts/cntools/">here</a></p>
+<p>A terminal tool for wallet, stake pool, transaction and governance management, primarily built by <a href="https://github.com/scitz0">Ola</a>. It is deployed with cnode, Dingo and Amaru. Local-node actions require a compatible configured backend; Koios light mode and offline signing are also available. See the <a href="../Scripts/cntools/">CNTools guide</a>.</p>
 <h5 id="gliveview">gLiveView<a class="headerlink" href="#gliveview" title="Permanent link">⚓︎</a></h5>
-<p>A local node monitoring tool, primarily built by <a href="https://github.com/scitz0">Ola</a>, to use in addition to remote monitoring tools like Prometheus/Grafana, Zabbix or IOG's RTView. This is especially useful when moving to a systemd deployment - if you haven't done so already - as it offers an intuitive UI to monitor the node status. You can read more about it <a href="../Scripts/gliveview/">here</a></p>
-<h5 id="topology-updater">Topology Updater<a class="headerlink" href="#topology-updater" title="Permanent link">⚓︎</a></h5>
-<p>A temporary node-to-node discovery solution, run by <a href="https://github.com/gufmar">Markus</a>, that was started initially to bridge the gap created while awaiting completion of P2P on cardano network, but has since become an important lifeline to the network health - to allow everyone to activate their relay nodes without having to postpone and wait for manual topology completion requests. You can read more about it <a href="../Scripts/topologyupdater/">here</a></p>
+<p>A local terminal dashboard, primarily built by
+<a href="https://github.com/scitz0">Ola</a>, that complements remote monitoring systems
+such as Prometheus/Grafana or Zabbix. It is deployed with cnode, Dingo, and
+Amaru. A normalized adapter interface identifies the implementation in the
+header and hides fields that its node does not export. Dingo is read through
+native Prometheus; Amaru uses a managed, host-safe form of its upstream
+OpenTelemetry-to-Prometheus bridge. See the
+<a href="../Scripts/gliveview/">gLiveView guide</a>.</p>
 <h5 id="koiosgrest">Koios/gRest<a class="headerlink" href="#koiosgrest" title="Permanent link">⚓︎</a></h5>
-<p>A full-featured local query layer node to explore blockchain data (via dbsync) using standardised pre-built queries served via API as per standard from <a href="https://koios.rest">Koios</a> - for which user can opt to participate in elastic query layer. You can read more about build steps <a href="../Build/grest/">here</a> and reference API endpoints <a href="https://api.koios.rest">here</a></p>
+<p>A full-featured local query layer node to explore blockchain data (via dbsync) using standardised pre-built queries served via API as per standard from <a href="https://koios.rest">Koios</a> - for which user can opt to participate in elastic query layer. The Guild deployment is currently <code>cnode</code>-only. You can read more about build steps <a href="../Build/grest/">here</a> and reference API endpoints <a href="https://api.koios.rest">here</a></p>
 <h5 id="ogmios">Ogmios<a class="headerlink" href="#ogmios" title="Permanent link">⚓︎</a></h5>
-<p>A lightweight bridge interface for cardano-node. It offers a WebSockets API that enables local clients to speak Ouroboros' mini-protocols via JSON/RPC. You can read more about it <a href="https://ogmios.dev">here</a></p>
+<p>A lightweight bridge interface for cardano-node. It offers a WebSockets API that enables local clients to speak Ouroboros' mini-protocols via JSON/RPC. Guild Operators currently deploys it only with <code>cnode</code>. You can read more about it <a href="https://ogmios.dev">here</a></p>
 <h5 id="cncli">CNCLI<a class="headerlink" href="#cncli" title="Permanent link">⚓︎</a></h5>
-<p>A CLI tool written in Rust by <a href="https://github.com/AndrewWestberg">Andrew Westberg</a> for low-level communication with cardano-node. It is commonly used by SPOs to check their leader logs (integrates with CNTools as well as gLiveView) or to send their pool's health information to <a href="https://pooltool.io">https://pooltool.io</a>. You can read more about it <a href="https://github.com/cardano-community/cncli">here</a></p>
+<p>A CLI tool written in Rust by <a href="https://github.com/AndrewWestberg">Andrew Westberg</a> for low-level communication with cardano-node. Guild Operators currently deploys it only with <code>cnode</code>. It is commonly used by SPOs to check their leader logs (integrates with CNTools as well as gLiveView) or to send their pool's health information to <a href="https://pooltool.io">https://pooltool.io</a>. You can read more about it <a href="https://github.com/cardano-community/cncli">here</a></p>
 <h5 id="cardano-signer">Cardano Signer<a class="headerlink" href="#cardano-signer" title="Permanent link">⚓︎</a></h5>
 <p>A tool written by <a href="https://github.com/gitmachtl/">Martin</a> to sign/verify data (hex, text or binary) using cryptographic keys to generate data as per <a href="https://cips.cardano.org/cips/cip8/">CIP-8</a> or <a href="https://cips.cardano.org/cips/cip36/">CIP-36</a> standards. You can read more about it <a href="https://github.com/gitmachtl/cardano-signer">here</a></p>
+<h5 id="off-chain-metadata-tools">Off-chain metadata tools<a class="headerlink" href="#off-chain-metadata-tools" title="Permanent link">⚓︎</a></h5>
+<p>An optional, independently versioned upstream toolset for creating and
+submitting asset metadata. Guild Operators does not deploy or version-pin it;
+see the <a href="../Build/offchain-metadata-tools/">external component guide</a>.</p>
 </article>
 </div>
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>

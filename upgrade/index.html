@@ -84,7 +84,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#steps-for-upgrading" class="md-skip">
+        <a href="#from-master" class="md-skip">
           Skip to content
         </a>
       
@@ -620,8 +620,6 @@
       
         
       
-        
-      
     
     
     
@@ -824,34 +822,6 @@
     
   
     gLiveView
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../Scripts/topologyupdater/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Topology Updater
   
 
     
@@ -1429,10 +1399,253 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#steps-for-upgrading" class="md-nav__link">
+  <a href="#from-master" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Steps for Upgrading
+        Upgrading from master
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Upgrading from master">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#before-you-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Before you start
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#1-check-what-the-upgrade-would-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Check what the upgrade would do
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-deploy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Deploy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-move-the-configuration-to-ouroboros-genesis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Move the configuration to Ouroboros Genesis
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-restart-the-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Restart the node
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-check-the-other-services" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Check the other services
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6-commands-you-type-yourself" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Commands you type yourself
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#7-cntools-and-gliveview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. CNTools and gLiveView
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-is-gone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is gone
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#unintended" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Going back
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#not-upgraded" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deployments not upgraded yet
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#genesis-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Moving to Ouroboros Genesis
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#per-deployment-binaries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Moving to per-deployment binaries
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Moving to per-deployment binaries">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-the-deployment-does-for-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the deployment does for you
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-it-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When it stops
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#commands-typed-by-hand" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Commands typed by hand
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#units-that-still-use-the-old-path" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Units that still use the old path
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#to-undo-a-copy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        To undo a copy
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#services" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Services
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#branches-and-pins" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Branches and pins
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#later-upgrades" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Later upgrades
       
     </span>
   </a>
@@ -1444,17 +1657,6 @@
     <span class="md-ellipsis">
       
         Troubleshooting
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#unintended" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Unintended update-in-place
       
     </span>
   </a>
@@ -1494,78 +1696,419 @@
 
   <h1>Upgrade</h1>
 
-<h3 id="steps-for-upgrading">Steps for Upgrading<a class="headerlink" href="#steps-for-upgrading" title="Permanent link">⚓︎</a></h3>
-<div class="admonition danger">
-<p class="admonition-title">Change in config &amp; logging starting node 10.5.x</p>
-<p>Starting node 10.4.x, new cardano-tracer infrastructure was introduced for node , the use of this was disabled by default and thus - not as visible to users who may have missed the announcement. However, the legacy config/logging format has been said to be deprecated and could be retired in 10.7.x. Thus - we have shifted to minimum viable equivalent for newer config format.
-We are excluding setting up of cardano-tracer, as we feel it's an overkill for an average SPO. Please consult <a href="https://github.com/intersectmbo/cardano-node/blob/master/cardano-tracer/docs/cardano-tracer.md">official documentation</a> if you'd like to run cardano-tracer.</p>
-<p>What this means, as a SPO:</p>
-<ul>
-<li>You will no longer have EKG monitoring, there is equivalent SimplePrometheus backend available in node, which should suffice monitoring setup requirements.</li>
-<li>The logging will not be sent to JSON file formats, but instead be available to stdout - we have updated all our references to include monitoring logs via journald (which allows electing JSON formats should one want to).</li>
-<li>Since not only the log locations but also the formats of the logging have changed, we have to temporarily disable blockperf/logmonitor for now, as developers of corresponding tools will need to start from scratch reading newer log formats. This should not impact an average SPO not using those tools.</li>
-<li>A side-effect change that got introduced is also to update logging for submitapi and dbsync configs to use stdout (thus, journald) instead of log files.</li>
-</ul>
-<p>Lastly, given the changes above, we <strong>strongly</strong> recommend you to make sure you go through upgrade steps for your setup in a non-mainnet environment first!!</p>
-</div>
-<p>While this guide is last updated when adding support for node 10.5.3, it is meant to serve as a generic reference point for typical upgrades.</p>
-<ul>
-<li>Download the latest <code>guild-deploy.sh</code> (always double check syntax of the script with <code>guild-deploy.sh -h</code>). The scripts modified with user content (<code>env</code>, <code>gLiveView.sh</code>, <code>topologyUpdater.sh</code>, <code>cnode.sh</code>, etc) will be backed up before overwriting. More static files (genesis, submitapi, etc or some of the scripts themselves) will not be backed up, as they're not expected to be modified.</li>
-</ul>
+<p>This page is for operators upgrading a deployment they already have. It starts
+with the steps, in order, for a deployment made from <code>master</code> before this
+release: CNTools 13, binaries in <code>~/.local/bin</code> and services set up by
+<code>deploy-as-systemd.sh</code>. The sections after the steps explain each change in
+more detail, and <a href="#later-upgrades">Later upgrades</a> covers refreshes once you are
+on the new layout.</p>
 <div class="admonition warning">
-<p class="admonition-title">Remember</p>
-<p>You are expected to provide appropriate environment-specific parameters (eg: custom top level folder [-p], alternate name for top level folder [-t], network flag [-n], any additional components you use, etc) to the examples that pertain to your use case.</p>
+<p class="admonition-title">Not upgraded yet? Accept the <code>env</code> update</p>
+<p>Older helper scripts check for updates when they start. On a deployment
+that hasn't been upgraded, gLiveView, CNTools and the other scripts ask to
+update <code>env</code> once this release is out. Answer yes: the scripts keep working
+as before and show a notice with the upgrade command, but get no more
+updates. See <a href="#not-upgraded">Deployments not upgraded yet</a>.</p>
 </div>
+<h3 id="from-master">Upgrading from master<a class="headerlink" href="#from-master" title="Permanent link">⚓︎</a></h3>
+<p>The examples use a mainnet cnode deployment in <code>/opt/cardano/cnode</code>. Use your
+own <code>-n</code>, <code>-t</code> and <code>-p</code> values and your own folder in the paths.</p>
+<h4 id="before-you-start">Before you start<a class="headerlink" href="#before-you-start" title="Permanent link">⚓︎</a></h4>
 <ul>
-<li>
-<p>Depending on node release, you may be able to simply perform an update-in-place of scripts and node, or for some cases, you may need to overwrite configs as well. Some Examples below:</p>
+<li>Upgrade one relay first, and check it before you move on to the other relays
+  and the block producer.</li>
+<li>This release runs cardano-node 11.2.4 and cardano-cli 11.8.0.0. <code>master</code>
+  installed 11.0.1 and 11.0.0.0, so the first run installs the new versions
+  with <code>-s d</code>. The new node may replay the ledger when it restarts, which can
+  take several hours.</li>
+<li>A preview deployment gets a cardano-node 12 pre-release and cardano-cli 11.9.0.0
+  instead, and needs <code>-s u</code> with the first run: see
+  <a href="../Build/cnode/#preview-dijkstra">Preview and the Dijkstra hard fork</a>.</li>
+<li>Run the commands as the OS user that owns the deployment, not as root. That
+  user needs <code>sudo</code>.</li>
+<li>CNTools 14 needs Bash 4.4 or newer and a UTF-8 terminal.</li>
+<li>Back up <code>priv</code> (wallets, pools and keys), and note any changes you made by
+  hand to <code>config.json</code>, <code>topology.json</code> or systemd units.</li>
+</ul>
+<h4 id="1-check-what-the-upgrade-would-do">1. Check what the upgrade would do<a class="headerlink" href="#1-check-what-the-upgrade-would-do" title="Permanent link">⚓︎</a></h4>
+<p>Run the new <code>guild-deploy.sh</code> straight from GitHub, because an older copy can't
+do this upgrade. <code>-C</code> reports what the run would do and changes nothing:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">GUILD_DEPLOY</span><span class="o">=</span>https://raw.githubusercontent.com/cardano-community/guild-operators/master/scripts/cnode-helper-scripts/guild-deploy.sh
+bash<span class="w"> </span>&lt;<span class="o">(</span>curl<span class="w"> </span>-sSfL<span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">GUILD_DEPLOY</span><span class="si">}</span><span class="s2">&quot;</span><span class="o">)</span><span class="w"> </span>-C<span class="w"> </span>-s<span class="w"> </span>pd<span class="w"> </span>-n<span class="w"> </span>mainnet<span class="w"> </span>-t<span class="w"> </span>cnode<span class="w"> </span>-p<span class="w"> </span>/opt/cardano
+</code></pre></div>
+<p>It shows the versions it found, what will happen to your binaries, and anything
+that would stop the run (see <a href="#when-it-stops">When it stops</a>).</p>
+<div class="admonition note">
+<p class="admonition-title">Testing alpha before it reaches master</p>
+<p>Until this release is on <code>master</code>, take <code>guild-deploy.sh</code> from <code>alpha</code> and
+add <code>-b alpha</code> to the commands in steps 1 and 2. The copy on <code>master</code>
+doesn't know the new layout.</p>
+<div class="highlight"><pre><span></span><code><span class="nv">GUILD_DEPLOY</span><span class="o">=</span>https://raw.githubusercontent.com/cardano-community/guild-operators/alpha/scripts/cnode-helper-scripts/guild-deploy.sh
+</code></pre></div>
+<p>The deployment then records <code>alpha</code>, so later refreshes stay on it. Pass
+<code>-b master</code> to move it back once the release is out.</p>
+</div>
+<h4 id="2-deploy">2. Deploy<a class="headerlink" href="#2-deploy" title="Permanent link">⚓︎</a></h4>
+<div class="highlight"><pre><span></span><code>bash<span class="w"> </span>&lt;<span class="o">(</span>curl<span class="w"> </span>-sSfL<span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">GUILD_DEPLOY</span><span class="si">}</span><span class="s2">&quot;</span><span class="o">)</span><span class="w"> </span>-s<span class="w"> </span>pd<span class="w"> </span>-n<span class="w"> </span>mainnet<span class="w"> </span>-t<span class="w"> </span>cnode<span class="w"> </span>-p<span class="w"> </span>/opt/cardano
+</code></pre></div>
+<p><code>p</code> installs the OS packages this release needs, and <code>d</code> the pinned node and
+CLI. Add the letters for anything else you run: <code>m</code> for the Mithril signer and
+client, <code>c</code> for CNCLI, <code>o</code> for Ogmios and <code>w</code> for <code>cardano-hw-cli</code>. <code>l</code> is now
+only needed to build from source. <code>guild-deploy.sh -h</code> lists every flag.</p>
+<p>The run:</p>
 <ul>
-<li>Consider you're upgrading from 10.1.4 to 10.5.3, where config formats have changed. In this case, you'd want to overwrite your config files as well. You should follow changelog in node release notes to verify if you'd need to overwrite configs. Note that every time you do this, you may need to re-add your customisations - if any - to the relevant config files (typically - almost always, you'd have to update the topology.json when overwriting configs). There are backups created of original file in <code>"${CNODE_HOME}"/files</code> folder if you'd like to compare/reuse previous version.</li>
+<li>installs the binaries in the deployment's own <code>/opt/cardano/cnode/bin</code> and
+  leaves <code>~/.local/bin</code> as it is (<a href="#per-deployment-binaries">details</a>)</li>
+<li>refreshes the helper scripts, keeping the user variables you set in them, and
+  moves the files this release no longer uses (<code>cntools.library</code>,
+  <code>deploy-as-systemd.sh</code>, <code>topologyUpdater.sh</code>) into <code>scripts/archive</code></li>
+<li>removes Topology Updater's systemd units, if you had them</li>
+<li>removes group and other write access under <code>priv</code>, which CNTools now requires</li>
+<li>writes <code>/opt/cardano/cnode/.deployment.json</code> with the network, folder and
+  branch (<a href="#branches-and-pins">details</a>)</li>
+<li>keeps your <code>config.json</code> and <code>topology.json</code>; step 3 updates them</li>
 </ul>
-<p><div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$HOME</span><span class="s2">/tmp&quot;</span><span class="p">;</span><span class="nb">cd</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$HOME</span><span class="s2">/tmp&quot;</span>
-curl<span class="w"> </span>-sfS<span class="w"> </span>-o<span class="w"> </span>guild-deploy.sh<span class="w"> </span>https://raw.githubusercontent.com/cardano-community/guild-operators/master/scripts/cnode-helper-scripts/guild-deploy.sh<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>chmod<span class="w"> </span><span class="m">700</span><span class="w"> </span>guild-deploy.sh
-./guild-deploy.sh<span class="w"> </span>-s<span class="w"> </span>dlfm<span class="w"> </span>-b<span class="w"> </span>master<span class="w"> </span>-n<span class="w"> </span>mainnet<span class="w"> </span>-t<span class="w"> </span>cnode<span class="w"> </span>-p<span class="w"> </span>/opt/cardano
+<p>The running node isn't touched. From now on the deployment's own copy,
+<code>/opt/cardano/cnode/scripts/guild-deploy.sh</code>, does every refresh, and it
+remembers <code>-n</code>, <code>-t</code>, <code>-p</code> and <code>-b</code>.</p>
+<h4 id="3-move-the-configuration-to-ouroboros-genesis">3. Move the configuration to Ouroboros Genesis<a class="headerlink" href="#3-move-the-configuration-to-ouroboros-genesis" title="Permanent link">⚓︎</a></h4>
+<p>Mainnet, preprod and preview now run Ouroboros Genesis, because the public
+bootstrap peers that nodes sync from are being shut down. Until the
+configuration is updated, the deployer, <code>cnode.sh</code> and gLiveView warn about it.
+Update it in place, with backups:</p>
+<div class="highlight"><pre><span></span><code>/opt/cardano/cnode/scripts/guild-deploy.sh<span class="w"> </span>-s<span class="w"> </span>u
 </code></pre></div>
-- A hopefully more common scenario would be where you dont need config changes (eg: 10.1.3 to 10.1.4), typical run of the guild-deploy script in this case would be to perform update in place of current scripts on mainnet and update binaries. In this scenario, no config files or user variables in scripts are overwritten. This is typically relevant on minor patch releases of node upgrade:</p>
-<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$HOME</span><span class="s2">/tmp&quot;</span><span class="p">;</span><span class="nb">cd</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$HOME</span><span class="s2">/tmp&quot;</span>
-curl<span class="w"> </span>-sfS<span class="w"> </span>-o<span class="w"> </span>guild-deploy.sh<span class="w"> </span>https://raw.githubusercontent.com/cardano-community/guild-operators/master/scripts/cnode-helper-scripts/guild-deploy.sh<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>chmod<span class="w"> </span><span class="m">700</span><span class="w"> </span>guild-deploy.sh
-./guild-deploy.sh<span class="w"> </span>-s<span class="w"> </span>dlm<span class="w"> </span>-b<span class="w"> </span>master<span class="w"> </span>-n<span class="w"> </span>mainnet<span class="w"> </span>-t<span class="w"> </span>cnode<span class="w"> </span>-p<span class="w"> </span>/opt/cardano
+<p><a href="#genesis-mode">Moving to Ouroboros Genesis</a> lists exactly what changes and how
+to check the switch.</p>
+<h4 id="4-restart-the-node">4. Restart the node<a class="headerlink" href="#4-restart-the-node" title="Permanent link">⚓︎</a></h4>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>cnode
 </code></pre></div>
-</li>
+<p>Watch it with <code>/opt/cardano/cnode/scripts/gLiveView.sh</code>, which shows ledger
+replay progress. Your existing <code>cnode.service</code> keeps working, because it starts
+<code>scripts/cnode.sh</code> as before.</p>
+<h4 id="5-check-the-other-services">5. Check the other services<a class="headerlink" href="#5-check-the-other-services" title="Permanent link">⚓︎</a></h4>
+<ul>
+<li>The run lists units that still start binaries from <code>~/.local/bin</code>, with the
+  command that moves each one, such as <code>mithril-signer.sh -d</code> for the Mithril
+  signer.</li>
+<li><code>deploy-as-systemd.sh</code> is gone. Each script now installs and manages its own
+  unit; see <a href="#services">Services</a>.</li>
+<li>Restart the other services you run (db-sync, the submit API, Ogmios, CNCLI,
+  the Mithril signer) when it suits you, so they pick up the new binaries and
+  scripts.</li>
 </ul>
+<h4 id="6-commands-you-type-yourself">6. Commands you type yourself<a class="headerlink" href="#6-commands-you-type-yourself" title="Permanent link">⚓︎</a></h4>
+<p>Scripts and services find the deployment's binaries on their own. In a shell,
+select the deployment first. This also sets the socket and network:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">source</span><span class="w"> </span>/opt/cardano/cnode/scripts/activate
+cardano-cli<span class="w"> </span>version
+</code></pre></div>
+<p>The run lists the old copies in <code>~/.local/bin</code> that this deployment no longer
+uses, and prints the command to remove them once no other deployment of the
+same user needs them.</p>
+<h4 id="7-cntools-and-gliveview">7. CNTools and gLiveView<a class="headerlink" href="#7-cntools-and-gliveview" title="Permanent link">⚓︎</a></h4>
+<ul>
+<li><strong>CNTools 14</strong> is a new application under the same name. Start it with
+  <code>./cntools.sh</code> in the scripts folder. The first start offers to install
+  Charm Gum 2.0.2, which it needs, and fzf, which is optional, and asks whether
+  you want Quick or Detailed flows. Wallets, pools and keys in <code>priv</code> are used
+  as they are. Its settings and saved transactions are kept in
+  <code>scripts/cntools/</code>, its work files in <code>/opt/cardano/cnode/.cntools/</code>. On an
+  offline machine, install Gum before it goes offline. See the
+  <a href="../Scripts/cntools/">CNTools guide</a>.</li>
+<li><strong>gLiveView 2.0</strong> is one script for cardano-node, Dingo and Amaru. <code>?</code> shows
+  the keys and help, and <code>!</code> opens the Notices page, which lists anything the
+  deployment still needs. See the <a href="../Scripts/gliveview/">gLiveView guide</a>.</li>
+</ul>
+<h4 id="what-is-gone">What is gone<a class="headerlink" href="#what-is-gone" title="Permanent link">⚓︎</a></h4>
+<table>
+<thead>
+<tr>
+<th>Before</th>
+<th>Now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>deploy-as-systemd.sh</code></td>
+<td>each script's <code>-d</code> or <code>systemd install\|remove\|status</code>; see <a href="#services">Services</a></td>
+</tr>
+<tr>
+<td>CNTools 13 and <code>cntools.library</code></td>
+<td>CNTools 14 in <code>scripts/cntools/</code>, started with <code>cntools.sh</code></td>
+</tr>
+<tr>
+<td>Topology Updater</td>
+<td>removed, as P2P finds its own peers; the refresh archives the script and removes its units</td>
+</tr>
+<tr>
+<td><code>blockPerf.sh</code> and <code>logMonitor.sh</code></td>
+<td>removed, as they could not read the current node tracing; the refresh archives them and removes their units. openBlockPerf (<code>-s r</code>) measures block propagation, and <code>cncli.sh validate</code> records block results</td>
+</tr>
+<tr>
+<td>binaries shared in <code>~/.local/bin</code></td>
+<td>each deployment's own <code>bin</code></td>
+</tr>
+<tr>
+<td><code>POOL_DIR</code> in <code>env</code></td>
+<td>the pool folder is always <code>${POOL_FOLDER}/${POOL_NAME}</code></td>
+</tr>
+<tr>
+<td><code>scripts/.env_branch</code></td>
+<td>the branch is stored in <code>.deployment.json</code></td>
+</tr>
+<tr>
+<td><code>guild-deploy.sh -u</code></td>
+<td>no longer needed, and ignored</td>
+</tr>
+</tbody>
+</table>
+<h4 id="unintended">Going back<a class="headerlink" href="#unintended" title="Permanent link">⚓︎</a></h4>
+<p>An upgraded deployment keeps no copies of files at their old paths. To return
+to the old layout, take <code>guild-deploy.sh</code> from the tag of the release you came
+from and pass the same tag with <code>-b</code>. Don't mix scripts from the old and new
+layouts.
+Available tags are listed
+<a href="https://github.com/cardano-community/guild-operators/tags">on GitHub</a>. Check
+the node release notes before you start an older node on a database a newer one
+has used.</p>
+<p>If a refresh replaced a file you wanted to keep, the previous copy is in
+<code>/opt/cardano/cnode/scripts/archive</code>.</p>
+<h3 id="not-upgraded">Deployments not upgraded yet<a class="headerlink" href="#not-upgraded" title="Permanent link">⚓︎</a></h3>
+<p>Older scripts look for their updates in <code>scripts/cnode-helper-scripts/</code> on
+their branch. This release keeps a few files there only for them:</p>
+<ul>
+<li><code>env</code> is the last <code>env</code> of the earlier layout with two additions. The update
+  checks of the other scripts compare them with the last release of that layout
+  (commit <code>149eb495</code> on <code>master</code>) instead of the branch, and a notice says how
+  to upgrade. <code>env</code> itself and the Koios scripts in <code>grest-helper-scripts</code> still
+  follow the branch.</li>
+<li><code>gLiveView.sh</code>, <code>cntools.sh</code> and <code>cntools.library</code> only put back the copy you
+  had, as below.</li>
+</ul>
+<p>On such a deployment:</p>
+<ul>
+<li>gLiveView, CNTools and the other scripts ask
+  <code>env script update(s) detected, do you want to download the latest version?</code>.
+  Answer yes. Your settings in <code>env</code> are kept and the previous copy goes to
+  <code>scripts/archive</code>. The scripts then run as before and print the notice, which
+  waits for a key once a day on a terminal.</li>
+<li>If you answer no, gLiveView and CNTools offer gLiveView 2.0 or CNTools 14,
+  which need the new layout. Answering yes to that prints the notice, puts your
+  current copy back from <code>scripts/archive</code> and starts it. Answering no starts
+  your current copy. Either way you are asked again at the next start.</li>
+<li>CNCLI, blockPerf and the Mithril scripts can still take the new version of
+  themselves, when you let them or when <code>BATCH_AUTO_UPDATE=Y</code> is set. They then
+  put the previous copy back from <code>scripts/archive</code> and run it.</li>
+<li>The node, db-sync, the submit API, Ogmios and the CNCLI services keep running.</li>
+<li>Topology Updater, which this release removes, stops at its update check until
+  <code>env</code> has been updated.</li>
+</ul>
+<p><code>UPDATE_CHECK="N"</code> in <code>scripts/env</code> turns the update checks off, and the notice
+with them.</p>
+<h3 id="genesis-mode">Moving to Ouroboros Genesis<a class="headerlink" href="#genesis-mode" title="Permanent link">⚓︎</a></h3>
+<p>The public bootstrap peers that nodes in PraosMode sync from are being shut
+down. Mainnet, preprod, preview, Dijkstra and Musashi therefore run Ouroboros
+Genesis (<code>"ConsensusMode": "GenesisMode"</code>). A syncing node connects to many of
+the largest pools listed in the network's peer snapshot and compares their
+chains, instead of trusting a few bootstrap hosts.</p>
+<p>A refresh keeps an existing cnode deployment's <code>config.json</code> and
+<code>topology.json</code> as they are and warns that they still need this release's
+changes. gLiveView shows the same as a warning in its side rail and on its
+Notices page (<code>!</code>), and <code>cnode.sh</code> logs it each time the node starts; the node
+still starts, also under systemd. Refresh with <code>-s u</code> to move both over in
+place, keeping everything else you set:</p>
+<div class="highlight"><pre><span></span><code>/opt/cardano/cnode/scripts/guild-deploy.sh<span class="w"> </span>-s<span class="w"> </span>u
+</code></pre></div>
+<p><code>-s u</code> makes these changes:</p>
+<ul>
+<li><code>config.json</code>: GenesisMode; on mainnet and preview the network's
+  <code>checkpoints.json</code>; the LedgerDB snapshot options moved into a
+  <code>LedgerDB.Snapshots</code> block; on Dijkstra and Musashi the trust threshold the
+  network's peer snapshot can meet. With ledger peers off (<code>useLedgerAfterSlot</code>
+  -1), <code>"PeerSharing": false</code> unless you set it yourself, because a private relay
+  would otherwise not sync.</li>
+<li><code>topology.json</code>: <code>bootstrapPeers</code> removed. A relay layout gets
+  <code>peerSnapshotFile</code> and the <code>useLedgerAfterSlot</code> that goes with the snapshot.
+  A block producer layout (<code>useLedgerAfterSlot</code> -1) gets every local root
+  marked <code>trustable</code>, because in GenesisMode it syncs only from trusted local
+  roots. Peers are never added or removed.</li>
+<li><code>peer-snapshot.json</code> and <code>checkpoints.json</code> are replaced on every refresh;
+  they are network data, not settings.</li>
+</ul>
+<p>The previous files stay next to them as <code>config.json_bkp&lt;time&gt;</code> and
+<code>topology.json_bkp&lt;time&gt;</code>. <code>-s f</code> replaces both with the shipped files instead,
+with the same backups, so your own settings have to be added back by hand.
+If a block producer gets its pool keys or its relay-only topology later,
+<code>cnode.sh</code> warns before the node starts when a local root is not trustable;
+run <code>-s u</code> again to fix it.</p>
+<p>Check the switch with <code>gLiveView.sh</code>, or with the node's metrics: the
+<code>cardano_node_metrics_GSM_state_int</code> value is 0 while the node waits for
+enough big ledger peers, 1 while it syncs and 2 once it has caught up.</p>
+<p>An Amaru deployment gets the same peer snapshot in <code>files/peer-snapshot.json</code>
+on every refresh. With <code>-s u</code> its <code>amaru.env</code> is brought up to this release: the
+retired bootstrap peer is removed from <code>AMARU_PEER</code> and <code>AMARU_PEERS_SNAPSHOT</code>
+added, peer limits copied from an earlier template go back to Amaru's own, block
+arrivals are logged again, and two more ledger snapshots are kept. Settings you
+chose yourself stay. A refresh without <code>-s u</code> lists what it would change.</p>
+<p>A Dingo deployment on preview needs <code>-s u</code> and a restart before the hard fork on
+2026-12-28, so that it has a Dijkstra genesis; see
+<a href="../Build/dingo/#preview-dijkstra">Preview and the Dijkstra era</a>. On the other
+networks Dingo needs no configuration change.</p>
+<h3 id="per-deployment-binaries">Moving to per-deployment binaries<a class="headerlink" href="#per-deployment-binaries" title="Permanent link">⚓︎</a></h3>
+<p>Each deployment now keeps its binaries in its own <code>${NODE_HOME}/bin</code>, instead of
+sharing <code>~/.local/bin</code> with every other deployment of the OS user. Deploying one
+network can no longer change what another one runs, including <code>gum</code> and
+<code>cardano-hw-cli</code>. The move happens in step 2 of
+<a href="#from-master">Upgrading from master</a>.</p>
+<h4 id="what-the-deployment-does-for-you">What the deployment does for you<a class="headerlink" href="#what-the-deployment-does-for-you" title="Permanent link">⚓︎</a></h4>
+<p>Tools you already have, such as <code>cncli</code>, are copied into <code>bin</code> unchanged. If
+you leave out <code>-s d</code> and your versions are already new enough, all your
+binaries are copied unchanged and no restart is needed. <code>~/.local/bin</code> is never
+changed. The run lists any old copies this deployment no longer uses, and when
+it's safe to remove them.</p>
+<p>It also removes group and other write access from the folders and files under
+<code>priv</code>, because CNTools now refuses to work with them otherwise. Read access is
+left as it is.</p>
+<h4 id="when-it-stops">When it stops<a class="headerlink" href="#when-it-stops" title="Permanent link">⚓︎</a></h4>
+<p>It checks first, and a stop leaves the deployment exactly as it was. It stops,
+and says what to do, when:</p>
+<ul>
+<li>your node or CLI is older than the new scripts need and you left out <code>-s d</code>.
+  New scripts on an old node would work until the next restart, and then the
+  node wouldn't start</li>
+<li><code>CNODEBIN</code> or <code>CCLI</code> in <code>env</code> points at a binary that's too old</li>
+<li>the deployment has a chain database, but this OS user has no <code>cardano-node</code></li>
+<li>the target isn't writable, is low on disk, or can't run programs (a <code>noexec</code>
+  mount)</li>
+<li>a Dingo or Amaru deployment still has its binaries in <code>~/.local/bin</code> and you
+  left out <code>-s d</code></li>
+</ul>
+<h4 id="commands-typed-by-hand">Commands typed by hand<a class="headerlink" href="#commands-typed-by-hand" title="Permanent link">⚓︎</a></h4>
+<p>Guild scripts and services find their binaries without any change. For
+commands you type yourself, select the deployment in that shell. This also sets
+the socket and network, and sourcing another deployment's copy switches to it,
+as <a href="../basics/#several-deployments">Several deployments under one user</a>
+describes:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">source</span><span class="w"> </span>/opt/cardano/cnode/scripts/activate
+</code></pre></div>
+<p>Without it, a migrated user's plain <code>cardano-cli</code> still runs the old copy in
+<code>~/.local/bin</code> until you remove it. A new deployment has no copy there, so the
+command isn't found.</p>
+<h4 id="units-that-still-use-the-old-path">Units that still use the old path<a class="headerlink" href="#units-that-still-use-the-old-path" title="Permanent link">⚓︎</a></h4>
+<p>The run lists any that do. For example, an existing Mithril signer keeps
+running from <code>~/.local/bin</code> until you regenerate its unit and environment with
+<code>mithril-signer.sh -d</code>.</p>
+<h4 id="to-undo-a-copy">To undo a copy<a class="headerlink" href="#to-undo-a-copy" title="Permanent link">⚓︎</a></h4>
+<p>Rename the folder and the deployment returns to the shared files. This doesn't
+apply after <code>-s d</code>, because the old binaries would be below the new minimum:</p>
+<div class="highlight"><pre><span></span><code>mv<span class="w"> </span>/opt/cardano/cnode/bin<span class="w"> </span>/opt/cardano/cnode/bin.disabled
+</code></pre></div>
+<h3 id="services">Services<a class="headerlink" href="#services" title="Permanent link">⚓︎</a></h3>
+<p><code>deploy-as-systemd.sh</code> is gone. Each script installs and manages its own unit:</p>
+<ul>
+<li><code>cnode.sh -d</code> (or <code>cnode.sh systemd install</code>) installs <code>cnode.service</code>, and
+  <code>cnode.sh systemd remove|status|reload</code> manage it. <code>reload</code> sends SIGHUP to
+  the running node.</li>
+<li>db-sync, the submit API, Ogmios and the Mithril signer have
+  <code>&lt;script&gt; systemd install|remove|status</code>, and CNCLI has <code>cncli.sh -d [scope]</code>.</li>
+</ul>
+<p>The <a href="../Build/node-implementations/#component-owned-systemd-units">component-owned unit table</a>
+lists them all. Installing a unit enables it but doesn't start the node.</p>
+<p>Units made by the old script keep working. Running a script's <code>-d</code> replaces its
+unit with one that carries an ownership marker, so one deployment's scripts
+never remove another deployment's unit with the same name. Check a unit you
+changed by hand before you replace it.</p>
+<h3 id="branches-and-pins">Branches and pins<a class="headerlink" href="#branches-and-pins" title="Permanent link">⚓︎</a></h3>
+<p><code>.deployment.json</code> in the deployment folder records the implementation,
+network, folder, branch and service name. Later runs read it, so <code>-n</code>, <code>-t</code>,
+<code>-p</code> and <code>-b</code> are only needed the first time, and a new <code>-b</code> is stored. The old
+<code>scripts/.env_branch</code> is read once and archived.</p>
+<p>Scripts never choose another branch on their own. <code>guild-deploy.sh</code> falls back
+to <code>master</code> only when Git confirms that the recorded branch or tag no longer
+exists; set <code>GUILD_DEPLOY_STRICT_REF=Y</code> to stop instead. Clone or verification
+errors always stop the run.</p>
+<p>Versions are pinned in <code>files/node-implementations/cnode/release.json</code>, and
+every <code>-s d</code> download is checked against its SHA-256 checksum. Network
+configurations come from <code>files/configs/cnode/&lt;network&gt;/</code>. The same deployer
+installs Dingo and Amaru with <code>-i dingo</code> or <code>-i amaru</code>; see
+<a href="../Build/node-implementations/">Node implementations</a>.</p>
+<p>Older tags keep the old layout. To deploy one, take <code>guild-deploy.sh</code> from that
+tag and pass the same tag with <code>-b</code>, for example <code>-b node-10.1.4</code>.</p>
+<h3 id="later-upgrades">Later upgrades<a class="headerlink" href="#later-upgrades" title="Permanent link">⚓︎</a></h3>
+<p>Once a deployment is on this layout, refresh it with its own copy. With no
+flags it refreshes the scripts and keeps your binaries, configuration and user
+variables:</p>
+<div class="highlight"><pre><span></span><code>/opt/cardano/cnode/scripts/guild-deploy.sh
+</code></pre></div>
+<ul>
+<li>Add <code>-s d</code> when a release changes the pinned node or CLI, then restart the
+  node.</li>
+<li>Add <code>-s u</code> when a release changes the configuration; the run says so.
+  <code>-s f</code> replaces <code>config.json</code> and <code>topology.json</code> with the shipped files
+  instead (backups are kept), and you add your own changes back.</li>
+<li><code>-s s</code> also overwrites the user variables in the helper scripts. Without it
+  they are kept, and the previous copies go to <code>scripts/archive</code>.</li>
+<li>Add <code>-b &lt;branch&gt;</code> to move the deployment to another branch.</li>
+</ul>
+<p>Check the upstream release notes before a node upgrade.</p>
 <div class="admonition warning">
 <p class="admonition-title">Beware</p>
-<p>When upgrading node, depending on node versions (especially for major release) - you'd likely have to wait for node to revalidate/replay ledger. This can take a few hours. Please always plan ahead, do it first on a relay to ensure you've got "${CNODE_HOME}/db" folder ready to copy over (while source and target node have been shutdown) - prior to starting on upgrade on new machine. If mithril for target node version is ready, you can also use <a href="../Scripts/mithril-client/">mithril-client</a> to download snapshot instead of replaying, which may save you some time</p>
+<p>A cnode upgrade, especially across a major version, may revalidate or
+replay the ledger and take several hours. Test on a relay first and plan
+any database transfer while both source and target nodes are stopped. When
+a compatible snapshot is available, the
+<a href="../Scripts/mithril-client/">Mithril client</a> can reduce replay time.</p>
 </div>
-<ul>
-<li>Once guild-deploy script has been run, source your bashrc file again (or restart session), and ensure <code>"${HOME}"/.local/bin</code> is part of your <code>$PATH</code> environment variable. If your shell does not auto-run bashrc, you may want to set it a call to "${HOME}"/.bashrc in your <code>.profile</code></li>
-</ul>
-<div class="highlight"><pre><span></span><code><span class="nb">source</span><span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">HOME</span><span class="si">}</span><span class="s2">&quot;</span>/.bashrc
-<span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">PATH</span><span class="si">}</span><span class="s2">&quot;</span>
-</code></pre></div>
 <h3 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">⚓︎</a></h3>
 <ul>
 <li>
-<p>We've found users often confuse between <code>$PATH</code> variable resolution between multiple shell sessions, systemd, etc. While if you only used this guide, the binaries should be in <code>"${HOME}/.local/bin"</code>, you may have manually downloaded to another location before. To avoid this, you can edit the following files and uncomment and set the following variables to the appropriate paths as per your deployment (eg: <code>CCLI="${HOME}"/.local/bin/cardano-cli</code> if following above):</p>
+<p>Binaries can be found in more than one place, for example in shell sessions
+  and in systemd, especially if you downloaded some by hand before. Scripts use
+  the deployment's <code>${CNODE_HOME}/bin</code>. To point them at a specific binary,
+  uncomment and set these variables:</p>
 <ul>
-<li>env : CCLI, CNCLI, CNODEBIN</li>
-<li>[If applicable] dbsync.sh: DBSYNCBIN</li>
-<li>[If applicable] submitapi.sh: SUBMITAPIBIN</li>
-<li>[If applicable] ogmios.sh: OGMIOSBIN</li>
+<li><code>env</code>: <code>CCLI</code>, <code>CNCLI</code>, <code>CNODEBIN</code></li>
+<li><code>dbsync.sh</code>: <code>DBSYNCBIN</code> (if you use it)</li>
+<li><code>submitapi.sh</code>: <code>SUBMITAPIBIN</code> (if you use it)</li>
+<li><code>ogmios.sh</code>: <code>OGMIOSBIN</code> (if you use it)</li>
 </ul>
 </li>
 <li>
-<p>The above should take care of tools and services. However, you might still have duplicate binaries in your <code>$PATH</code> (previous artifacts, re-build using old scripts, etc) - it is best that you remove any old binary files from alternate folders. You can do so by executing the below:</p>
+<p>Old copies elsewhere in your <code>$PATH</code> can still run when you type a command.
+  List them, and remove the ones nothing uses any more:</p>
 </li>
 </ul>
 <div class="highlight"><pre><span></span><code>whereis<span class="w"> </span>bech32<span class="w"> </span>cardano-address<span class="w"> </span>cardano-cli<span class="w"> </span>cardano-db-sync<span class="w"> </span>cardano-hw-cli<span class="w"> </span>cardano-node<span class="w"> </span>cardano-submit-api<span class="w"> </span>cncli<span class="w"> </span>ogmios
 </code></pre></div>
-<p>For some cases - you might have no values (eg: you may not use <code>cardano-db-sync</code>, <code>cncli</code>, <code>ogmios</code> and/or <code>cardano-hw-cli</code>. You need not take any actions for the binaries you do not use.</p>
 <ul>
-<li>If you are having trouble connecting to node post upgrade from gLiveView, typically the first issue you'd want to eliminate is  whether you missed that node might need ledger replay/revalidation (which could take hours as indicated earlier on the page). You can check the node status via <code>sudo systemctl status cnode</code>. If the node shows as up, you can monitor logs via <code>sudo journalctl -xeu cnode.service -f</code>. If you're unable to start node using systemd itself, use the same command above and scroll back until you see a startup attempt with reason (typically this could be a couple of pages back).</li>
+<li>If gLiveView cannot connect after an upgrade, first distinguish a missing
+  node process from an unavailable metrics endpoint. Set <code>DEPLOYMENT_HOME</code> to
+  the affected cnode, Dingo, or Amaru root and inspect the implementation and
+  service recorded in its manifest:</li>
 </ul>
-<h3 id="unintended">Unintended update-in-place<a class="headerlink" href="#unintended" title="Permanent link">⚓︎</a></h3>
-<p>Let's say you accidentally did an update of the files that you didnt intend to and want to revert all your scripts to previous state. While you have the backups of the scripts created while doing in-place update, you can always make use of branch flag that most scripts that perform update-in-place provide (eg: for gLiveView.sh that you want to restore to 10.1.4 state), this would be <code>-b node-10.1.4</code>. The available tags that can be used can be visited <a href="https://github.com/cardano-community/guild-operators/tags">here</a>.</p>
+<div class="highlight"><pre><span></span><code><span class="nv">DEPLOYMENT_HOME</span><span class="o">=</span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">NODE_HOME</span><span class="k">:-</span><span class="si">${</span><span class="nv">CNODE_HOME</span><span class="p">:?set NODE_HOME to the deployment root</span><span class="si">}}</span><span class="s2">&quot;</span>
+<span class="nv">NODE_IMPLEMENTATION</span><span class="o">=</span><span class="s2">&quot;</span><span class="k">$(</span>jq<span class="w"> </span>-er<span class="w"> </span><span class="s1">&#39;.implementation&#39;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">DEPLOYMENT_HOME</span><span class="si">}</span><span class="s2">/.deployment.json&quot;</span><span class="k">)</span><span class="s2">&quot;</span>
+<span class="nv">NODE_SERVICE</span><span class="o">=</span><span class="s2">&quot;</span><span class="k">$(</span>jq<span class="w"> </span>-er<span class="w"> </span><span class="s1">&#39;.serviceName&#39;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">DEPLOYMENT_HOME</span><span class="si">}</span><span class="s2">/.deployment.json&quot;</span><span class="k">)</span><span class="s2">&quot;</span>
+
+<span class="k">case</span><span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">NODE_IMPLEMENTATION</span><span class="si">}</span><span class="s2">&quot;</span><span class="w"> </span><span class="k">in</span>
+<span class="w">  </span>cnode<span class="o">)</span><span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">DEPLOYMENT_HOME</span><span class="si">}</span><span class="s2">/scripts/cnode.sh&quot;</span><span class="w"> </span>systemd<span class="w"> </span>status<span class="w"> </span><span class="p">;;</span>
+<span class="w">  </span>dingo<span class="p">|</span>amaru<span class="o">)</span><span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">DEPLOYMENT_HOME</span><span class="si">}</span><span class="s2">/scripts/</span><span class="si">${</span><span class="nv">NODE_IMPLEMENTATION</span><span class="si">}</span><span class="s2">.sh&quot;</span><span class="w"> </span>status<span class="w"> </span><span class="p">;;</span>
+<span class="k">esac</span>
+sudo<span class="w"> </span>journalctl<span class="w"> </span>-fu<span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">NODE_SERVICE</span><span class="si">}</span><span class="s2">.service&quot;</span>
+</code></pre></div>
+<p>Dingo's default metrics endpoint is
+  <code>http://127.0.0.1:12798/metrics</code>. Amaru's managed collector exposes
+  <code>http://127.0.0.1:8889/metrics</code>; its launcher status includes the companion
+  <code>${NODE_SERVICE}-metrics.service</code>, whose journal can be followed with:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>journalctl<span class="w"> </span>-fu<span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">NODE_SERVICE</span><span class="si">}</span><span class="s2">-metrics.service&quot;</span>
+</code></pre></div>
+<p>cnode obtains its Prometheus address from its node configuration. A node
+  that is replaying or revalidating the ledger may take time before all normal
+  metrics are available. gLiveView hides individual unsupported metrics, but
+  it requires a live process and a successful metrics scrape.</p>
 <h3 id="support">Support/Improvements<a class="headerlink" href="#support" title="Permanent link">⚓︎</a></h3>
 <p>Hope the guide above helps you with the migration, but again - we could've missed some edge cases. If so, please report via chat in <a href="https://t.me/CardanoKoios">Koios Discussions channel</a> or open an issue on github. Please DO NOT make edits to the script content based on forum/alternate guide/channels, while done with best intentions - there have been solutions put online that modify files unnecessarily instead of correcting configs and disabling updates, such actions will only cause trouble for future updates.</p>
 

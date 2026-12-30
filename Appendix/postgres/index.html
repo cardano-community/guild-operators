@@ -88,7 +88,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#install-postgresql-server" class="md-skip">
+        <a href="#postgresql-for-cardano-db-sync" class="md-skip">
           Skip to content
         </a>
       
@@ -624,8 +624,6 @@
       
         
       
-        
-      
     
     
     
@@ -828,34 +826,6 @@
     
   
     gLiveView
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../Scripts/topologyupdater/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Topology Updater
   
 
     
@@ -1333,6 +1303,8 @@
       <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
       
       
+        
+      
       
         <label class="md-nav__link md-nav__link--active" for="__toc">
           
@@ -1374,6 +1346,8 @@
 <nav class="md-nav md-nav--secondary" aria-label="Table of contents">
   
   
+  
+    
   
   
     <label class="md-nav__title" for="__toc">
@@ -1514,6 +1488,8 @@
   
   
   
+    
+  
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
@@ -1585,10 +1561,12 @@
   
 
 
-  <h1>Sample Postgres Setup</h1>
-
-<p>These deployment instructions used for reference while building <a href="../../Build/dbsync/">cardano-db-sync</a> tool, with the scope being ease of set up, and some tuning baselines for those who are new to Postgres DB.
-It is recommended to customise these as per your needs for Production builds.</p>
+<h1 id="postgresql-for-cardano-db-sync">PostgreSQL for cardano-db-sync<a class="headerlink" href="#postgresql-for-cardano-db-sync" title="Permanent link">⚓︎</a></h1>
+<p>These reference instructions provide a simple PostgreSQL 18 setup and tuning
+baseline for the Guild <a href="../../Build/dbsync/">cardano-db-sync</a> workflow. They are
+not part of the Dingo or Amaru deployment profiles. Adapt the package version,
+paths, access controls, backups, and tuning to your operating system and
+production requirements.</p>
 <div class="admonition important">
 <p class="admonition-title">Important</p>
 <p>You'd find it pretty useful to set up ZFS on your system prior to setting up Postgres, to help with your IOPs throughput requirements. You can find sample install instructions <a href="https://openzfs.github.io/openzfs-docs/Getting%20Started/Debian/index.html">here</a>. You can set up your entire root mount to be on ZFS, or you can opt to mount a file as ZFS on "${CNODE_HOME}"</p>
@@ -1601,7 +1579,7 @@ It is recommended to customise these as per your needs for Production builds.</p
 
 <span class="k">if</span><span class="w"> </span><span class="o">[</span><span class="w"> </span>-z<span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">OS_ID</span><span class="p">##*debian*</span><span class="si">}</span><span class="s2">&quot;</span><span class="w"> </span><span class="o">]</span><span class="p">;</span><span class="w"> </span><span class="k">then</span>
 <span class="w">  </span><span class="c1">#Debian/Ubuntu</span>
-<span class="w">  </span>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>curl<span class="w"> </span>ca-certificates<span class="w"> </span>-y
+<span class="w">  </span>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>curl<span class="w"> </span>ca-certificates<span class="w"> </span>lsb-release<span class="w"> </span>-y
 <span class="w">  </span>sudo<span class="w"> </span>install<span class="w"> </span>-d<span class="w"> </span>/usr/share/postgresql-common/pgdg
 <span class="w">  </span>sudo<span class="w"> </span>curl<span class="w"> </span>-s<span class="w"> </span>-o<span class="w"> </span>/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc<span class="w"> </span>--fail<span class="w"> </span>https://www.postgresql.org/media/keys/ACCC4CF8.asc
 <span class="w">  </span>sudo<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;echo &quot;deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main&quot; &gt; /etc/apt/sources.list.d/pgdg.list&#39;</span>
@@ -1718,6 +1696,13 @@ Typically, you might find a lot of common standard practices parameters availabl
 </tbody>
 </table>
 <p>In addition to above, due to the nature of usage by dbsync (synching from node and restart traversing back to last saved ledger-state snapshot), we leverage data retention on blockchain - as we're not affected by loss of volatile information upon a restart of instance. Thus, we can relax some of the data retention and protection against corruption related settings, as those are IOPs/CPU Load Average impacts that the instance does not need to spend. We'd recommend setting 3 of those below in your <code>/etc/postgresql/18/main/postgresql.conf</code>:</p>
+<div class="admonition danger">
+<p class="admonition-title">Use only for a rebuildable db-sync database</p>
+<p>These settings reduce PostgreSQL durability and disable replication/PITR
+capabilities. Do not apply them to a cluster that contains unrelated or
+authoritative data. Maintain tested backups and understand the recovery
+consequences before using them.</p>
+</div>
 <table>
 <thead>
 <tr>
@@ -1748,22 +1733,34 @@ Typically, you might find a lot of common standard practices parameters availabl
 sudo<span class="w"> </span>su<span class="w"> </span>postgres
 psql
 </code></pre></div>
-<p>Note the <user> returned as the output of <code>echo $(whoami)</code> command. Replace all instance of <user> in the documentation below.
-Execute the below in psql prompt. Replace <strong><username></strong> and <strong>PasswordYouWant</strong> with your OS user (output of <code>echo $(whoami)</code> command executed above) and a password you'd like to authenticate to Postgres with:</p>
-<p><div class="highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">ROLE</span><span class="w"> </span><span class="o">&lt;</span><span class="k">user</span><span class="o">&gt;</span><span class="w"> </span><span class="n">SUPERUSER</span><span class="w"> </span><span class="n">LOGIN</span><span class="p">;</span>
+<p>Note the <code>&lt;user&gt;</code> returned by <code>whoami</code> before changing to the <code>postgres</code>
+account. Replace <code>&lt;user&gt;</code> below with that exact OS user name:</p>
+<div class="highlight"><pre><span></span><code><span class="k">CREATE</span><span class="w"> </span><span class="k">ROLE</span><span class="w"> </span><span class="ss">&quot;&lt;user&gt;&quot;</span><span class="w"> </span><span class="n">SUPERUSER</span><span class="w"> </span><span class="k">CREATEDB</span><span class="w"> </span><span class="n">LOGIN</span><span class="p">;</span>
 <span class="err">\</span><span class="n">q</span>
 </code></pre></div>
-Type <code>exit</code> at shell to return to your user from postgres</p>
+<p>This local example relies on Debian/Ubuntu's default peer authentication for a
+matching OS and PostgreSQL role and therefore does not create a database
+password. Do not expose this superuser for remote login. If your PostgreSQL
+access policy requires password or network authentication, create a dedicated
+credential, restrict <code>pg_hba.conf</code> and firewall rules, and store the real
+password in the final field of <code>.pgpass</code>.</p>
+<p>Type <code>exit</code> at the shell to return to your original user.</p>
 <h4 id="verify-login-to-postgres-instance">Verify Login to postgres instance<a class="headerlink" href="#verify-login-to-postgres-instance" title="Permanent link">⚓︎</a></h4>
-<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">PGPASSFILE</span><span class="o">=</span><span class="nv">$CNODE_HOME</span>/priv/.pgpass
-<span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;/var/run/postgresql:5432:cexplorer:*:*&quot;</span><span class="w"> </span>&gt;<span class="w"> </span><span class="nv">$PGPASSFILE</span>
-chmod<span class="w"> </span><span class="m">0600</span><span class="w"> </span><span class="nv">$PGPASSFILE</span>
+<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">PGPASSFILE</span><span class="o">=</span><span class="s2">&quot;</span><span class="nv">$CNODE_HOME</span><span class="s2">/priv/.pgpass&quot;</span>
+<span class="nb">printf</span><span class="w"> </span><span class="s1">&#39;/var/run/postgresql:5432:cexplorer:%s:peer-auth-no-password\n&#39;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s2">&quot;</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">&quot;</span><span class="w"> </span>&gt;<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$PGPASSFILE</span><span class="s2">&quot;</span>
+chmod<span class="w"> </span><span class="m">0600</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$PGPASSFILE</span><span class="s2">&quot;</span>
 psql<span class="w"> </span>postgres
-<span class="c1"># psql (18.3)</span>
+<span class="c1"># psql (18.x)</span>
 <span class="c1"># Type &quot;help&quot; for help.</span>
 <span class="c1"># </span>
 <span class="c1"># postgres=#</span>
 </code></pre></div>
+<p>The placeholder final field is not used by local peer authentication. Replace
+it with the actual password when using a password-based policy. The
+<code>cardano-db-sync</code> setup script reads the host, port, database, and user from
+this file and creates the <code>cexplorer</code> database in the next step of the
+<a href="../../Build/dbsync/#prepare-db-for-sync">db-sync guide</a>.</p>
 
 
 

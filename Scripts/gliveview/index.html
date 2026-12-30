@@ -14,7 +14,7 @@
         <link rel="prev" href="../cntools-changelog/">
       
       
-        <link rel="next" href="../topologyupdater/">
+        <link rel="next" href="../cncli/">
       
       
         
@@ -86,6 +86,11 @@
     <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
     <label class="md-overlay" for="__drawer"></label>
     <div data-md-component="skip">
+      
+        
+        <a href="#metric-sources" class="md-skip">
+          Skip to content
+        </a>
       
     </div>
     <div data-md-component="announce">
@@ -623,8 +628,6 @@
       
         
       
-        
-      
     
     
     
@@ -826,6 +829,24 @@
       
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gLiveView
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="./" class="md-nav__link md-nav__link--active">
         
   
@@ -843,34 +864,405 @@
 
       </a>
       
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../topologyupdater/" class="md-nav__link">
         
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Topology Updater
-  
 
-    
-  </span>
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
   
   
-
-      </a>
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#metric-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Metric sources
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#start-gliveview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Start gLiveView
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pages-and-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pages and keys
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#terminal-sizes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Terminal sizes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#help" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Help
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#common-live-sections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Common live sections
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Common live sections">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rail
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#epoch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Epoch
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#chain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Chain
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#propagation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Propagation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#recent-blocks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recent blocks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#peers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Peers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#resources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resources
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#block-production" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Block production
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pool-and-epoch-history" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pool and epoch history
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mithril-signer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mithril signer
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#node-specific-metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Node-specific metrics
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Node-specific metrics">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cardano-node-cnode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cardano-node / cnode
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dingo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dingo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#amaru" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amaru
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#node-network-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Node &amp; network page
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notices" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notices
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Notices">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-node-that-lost-the-chain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A node that lost the chain
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#peer-analysis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Peer analysis
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Peer analysis">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#connection-use-peer-states-and-scores" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connection use, peer states and scores
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Connection use, peer states and scores">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cardano-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cardano-node
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#amaru_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amaru
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#filters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Filters
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#refresh-behavior" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Refresh behavior
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#user-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        User variables
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upstream-metric-references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upstream metric references
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
     </li>
   
 
@@ -1433,6 +1825,396 @@
   
   
   
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#metric-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Metric sources
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#start-gliveview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Start gLiveView
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pages-and-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pages and keys
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#terminal-sizes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Terminal sizes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#help" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Help
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#common-live-sections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Common live sections
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Common live sections">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rail" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rail
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#epoch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Epoch
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#chain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Chain
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#propagation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Propagation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#recent-blocks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recent blocks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#peers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Peers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#resources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resources
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#block-production" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Block production
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pool-and-epoch-history" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pool and epoch history
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#mithril-signer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mithril signer
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#node-specific-metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Node-specific metrics
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Node-specific metrics">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cardano-node-cnode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cardano-node / cnode
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dingo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dingo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#amaru" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amaru
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#node-network-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Node &amp; network page
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notices" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notices
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Notices">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-node-that-lost-the-chain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A node that lost the chain
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#peer-analysis" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Peer analysis
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Peer analysis">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#connection-use-peer-states-and-scores" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Connection use, peer states and scores
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Connection use, peer states and scores">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#cardano-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        cardano-node
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#amaru_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amaru
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#filters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Filters
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#refresh-behavior" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Refresh behavior
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#user-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        User variables
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upstream-metric-references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upstream metric references
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
 </nav>
                   </div>
                 </div>
@@ -1454,94 +2236,1660 @@
   <h1>gLiveView</h1>
 
 <div class="admonition info">
-<p class="admonition-title">Reminder !!</p>
-<p>Ensure the <a href="../../basics/#pre-requisites">Pre-Requisites</a> are in place before you proceed.</p>
+<p class="admonition-title">Prerequisites</p>
+<p>Complete the <a href="../../basics/#pre-requisites">Guild Operators prerequisites</a>
+before using gLiveView.</p>
 </div>
-<p><strong>Koios gLiveView</strong> is a local monitoring tool to use in addition to remote monitoring tools like Prometheus/Grafana, Zabbix or IOG's RTView. This is especially useful when moving to a systemd deployment - if you haven't done so already - as it offers an intuitive UI to monitor the node status.</p>
-<h5 id="configuration-startup">Configuration &amp; Startup<a class="headerlink" href="#configuration-startup" title="Permanent link">⚓︎</a></h5>
-<p>For most setups, it's enough to set <code>CNODE_PORT</code> in the <code>env</code> file. The rest of the variables should automatically be detected. If required, modify User Variables in <code>env</code> and <code>gLiveView.sh</code> to suit your environment (if the environment is customised). This should lead you to a stage where you can now start running <code>./gLiveView.sh</code> in the folder you downloaded the script (the default location would be <code>$CNODE_HOME/scripts</code>). Note that the script is smart enough to automatically detect when you're running as a Core or Relay and will show fields accordingly.</p>
-<p>The tool can be run in legacy mode with only standard ASCII characters for terminals with trouble displaying the box-drawing characters. Run <code>./gLiveView.sh -h</code> to show available command-line parameters or permanently set it directly in script.</p>
-<div class="admonition info">
-<p class="admonition-title">Note !!</p>
-<p>Keeping gLiveView to it's intent of being a dashboard and not a full-fledged monitoring tool, we intend to keep most relevant information for a node operator in a minimalistic dashboard, accordingly - gLiveView runs by default in compact mode. One can enable verbose mode by pressing 'v' to unhide additional fields.</p>
-</div>
-<p>A sample output from both core and relay together with peer analysis:</p>
-<div class="tabbed-set" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><label for="__tabbed_1_1">Core</label><div class="tabbed-content">
-<p><img alt="Core" src="https://raw.githubusercontent.com/cardano-community/guild-operators/images/glv-core.png" title=":size=35%" /></p>
-</div>
-<input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><label for="__tabbed_1_2">Relay</label><div class="tabbed-content">
-<p><img alt="Relay" src="https://raw.githubusercontent.com/cardano-community/guild-operators/images/glv-relay.png" title=":size=35%" /></p>
-</div>
-<input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><label for="__tabbed_1_3">Peer Analysis</label><div class="tabbed-content">
-<p><img alt="Peer-Analysis" src="https://raw.githubusercontent.com/cardano-community/guild-operators/images/glv-peers.png" title=":size=35%" /></p>
-</div>
-</div>
-<h6 id="upper-main-section">Upper main section<a class="headerlink" href="#upper-main-section" title="Permanent link">⚓︎</a></h6>
-<p>Displays live metrics from cardano-node gathered through the nodes Prometheus endpoint.</p>
+<p><strong>Koios gLiveView</strong> is a local terminal dashboard for <code>cardano-node</code>, Dingo,
+and Amaru. It complements durable remote monitoring such as
+Prometheus/Grafana or Zabbix; it is not a replacement for alerting or
+historical dashboards.</p>
+<p>The same <code>gLiveView.sh</code> is installed for every node implementation. It reads
+<code>${NODE_HOME}/.deployment.json</code>, loads the selected adapter, and names the
+implementation, its version, the network and the node's role at the top of the
+left-hand rail. The adapter translates native telemetry into a common metric
+contract and may add implementation-specific fields. A figure is shown only
+when the adapter marks the current sample as available, so an absent figure
+means "not exported or not available in this scrape", not zero.</p>
+<p>gLiveView is written in bash. <a href="https://github.com/charmbracelet/gum">gum</a>, the
+tool CNTools uses for its menus, draws the command list and the text prompts.
+Without gum the dashboard still runs; the command list is then left out and
+prompts are read on the last row.</p>
+<p>This guide deliberately uses reference tables instead of dashboard
+screenshots. A screenshot becomes inaccurate whenever a field, upstream
+metric or terminal size changes. The dashboard also explains itself: press
+<code>?</code> on any page.</p>
+<h2 id="metric-sources">Metric sources<a class="headerlink" href="#metric-sources" title="Permanent link">⚓︎</a></h2>
+<table>
+<thead>
+<tr>
+<th>Implementation</th>
+<th>Source read by gLiveView</th>
+<th>Default endpoint</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cnode</code> / cardano-node</td>
+<td>Native Prometheus endpoint configured by cardano-node</td>
+<td>Usually <code>http://127.0.0.1:12798/metrics</code></td>
+</tr>
+<tr>
+<td>Dingo</td>
+<td>Native Prometheus endpoint, including Dingo's cardano-node-compatible metric names</td>
+<td><code>http://127.0.0.1:12798/metrics</code></td>
+</tr>
+<tr>
+<td>Amaru</td>
+<td>Amaru OTLP telemetry exported through the locally managed OpenTelemetry Collector Prometheus bridge</td>
+<td>OTLP/gRPC <code>127.0.0.1:4317</code>; Prometheus <code>http://127.0.0.1:8889/metrics</code></td>
+</tr>
+</tbody>
+</table>
+<p>Amaru itself does not expose the Prometheus listener used by gLiveView.
+<code>amaru.sh -d</code> installs both the node unit and the companion
+<code>&lt;service-name&gt;-metrics.service</code>. The Guild collector configuration follows
+Amaru's reference bridge metric-name contract, expires stale series, and
+keeps its OTLP/gRPC receiver and Prometheus exporter on loopback.</p>
+<h2 id="start-gliveview">Start gLiveView<a class="headerlink" href="#start-gliveview" title="Permanent link">⚓︎</a></h2>
+<p>Run gLiveView at any time. While the node is stopped, failed or still starting,
+it says so, and follows the node until it reports its tip:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">NODE_HOME</span><span class="si">}</span><span class="s2">/scripts&quot;</span>
+./gLiveView.sh
+</code></pre></div>
+<p>The adapter normally discovers the implementation, process, network, socket,
+and metrics endpoint. For a customized cnode deployment, set <code>CNODE_PORT</code> or
+the relevant endpoint override in <code>env</code>. Dingo and Amaru use their
+implementation-specific deployment settings by default.</p>
+<p>The startup options are:</p>
+<div class="highlight"><pre><span></span><code>Usage: gLiveView.sh [-u] [-b &lt;branch name&gt;] [-t &lt;theme&gt;] [-c &lt;colours&gt;] [-d] [-v]
+
+-u    Skip the script update check
+-b    Persist a Guild Operators branch in .deployment.json
+-t    Colour theme: default or hydra-after-dark
+-c    Colour depth: truecolor, 256 or none
+-d    Show frame and collection times in the footer
+-v    Print the gLiveView version
+</code></pre></div>
+<p><code>-l</code>, which selected ASCII borders in gLiveView 1, is still accepted and has no
+effect.</p>
+<p>Colours are 24-bit when <code>COLORTERM</code> announces that the terminal supports them,
+and otherwise the closest colours of the 256-colour palette. <code>ssh</code> and <code>su</code> do
+not pass <code>COLORTERM</code> on, so over a remote session you usually get 256 colours
+unless you ask for <code>-c truecolor</code> or set <code>GLV_COLORS</code>. The theme follows the
+one chosen in CNTools unless <code>-t</code> or <code>GLV_THEME</code> says otherwise.</p>
+<h2 id="pages-and-keys">Pages and keys<a class="headerlink" href="#pages-and-keys" title="Permanent link">⚓︎</a></h2>
+<p>The rail on the left lists the pages. The footer always shows the keys that
+work where you are.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Page</th>
+<th>What it shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>1</code></td>
+<td>Overview</td>
+<td>Epoch, chain, propagation, peers, resources, block production on a producer, and the recent blocks</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>Chain</td>
+<td>Tip figures, traffic, how block delays are spread, the newest 100 blocks on the chain, and the full block list with the details of a selected block</td>
+</tr>
+<tr>
+<td><code>3</code></td>
+<td>Peers</td>
+<td>Peer and connection counts, round trips, and every connection of the node. See <a href="#peer-analysis">Peer analysis</a></td>
+</tr>
+<tr>
+<td><code>4</code></td>
+<td>Production</td>
+<td>Keys, this epoch's results, the pool as Koios sees it, the leader schedule and the pool's epoch history. A relay shows a note instead</td>
+</tr>
+<tr>
+<td><code>5</code></td>
+<td>System</td>
+<td>The host beside the node process, and the node's own metrics</td>
+</tr>
+<tr>
+<td><code>6</code></td>
+<td>Logs</td>
+<td>The node's journal, with pause, find and a level filter</td>
+</tr>
+<tr>
+<td><code>n</code></td>
+<td>Node &amp; network</td>
+<td>What is running, how it was started, the network constants and the protocol parameters</td>
+</tr>
+<tr>
+<td><code>!</code></td>
+<td>Notices</td>
+<td>What needs attention now, and every event since gLiveView started. See <a href="#notices">Notices</a></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>↑</code> <code>↓</code></td>
+<td>Previous and next page</td>
+</tr>
+<tr>
+<td><code>1</code>-<code>6</code>, <code>n</code>, <code>!</code></td>
+<td>Jump to a page</td>
+</tr>
+<tr>
+<td><code>Tab</code></td>
+<td>Put the focus on the page's list, where <code>↑</code> <code>↓</code> then scroll it a line at a time. A page with two lists, such as Production, gets the focus on each in turn. <code>Tab</code> from the last list, or <code>Esc</code>, gives the arrows back to the pages</td>
+</tr>
+<tr>
+<td><code>PgUp</code> <code>PgDn</code>, <code>Space</code></td>
+<td>Scroll the page's list half a screen</td>
+</tr>
+<tr>
+<td><code>g</code></td>
+<td>Back to the top of a list</td>
+</tr>
+<tr>
+<td><code>G</code></td>
+<td>To the end of the Chain page's block list or the epoch history</td>
+</tr>
+<tr>
+<td><code>?</code></td>
+<td>Help for the page, see <a href="#help">Help</a></td>
+</tr>
+<tr>
+<td><code>/</code></td>
+<td>Command list, with gum</td>
+</tr>
+<tr>
+<td><code>r</code></td>
+<td>Redraw the screen</td>
+</tr>
+<tr>
+<td><code>q</code></td>
+<td>Quit</td>
+</tr>
+</tbody>
+</table>
+<p>On the Chain page, with the focus on the block list, <code>↑</code> <code>↓</code> select a block
+instead of scrolling, and the selected block is described below the list.</p>
+<p>The Logs page adds <code>p</code> to pause and resume, <code>f</code> to find, <code>l</code> to cycle the
+level, <code>←</code> <code>→</code> to move long lines sideways and <code>G</code> to jump to the oldest line.
+The Notices page adds <code>x</code> to acknowledge its warnings and info.
+The find pattern is matched against the time, the source and the message,
+ignoring case; start it with <code>!</code> to hide the matching lines instead. The page
+holds the newest 1,000 lines of the journal of the node's systemd service.</p>
+<h2 id="terminal-sizes">Terminal sizes<a class="headerlink" href="#terminal-sizes" title="Permanent link">⚓︎</a></h2>
+<p>The layout follows the size of the terminal, and follows it again when the
+terminal is resized.</p>
+<table>
+<thead>
+<tr>
+<th>Columns</th>
+<th>Layout</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>150 and more</td>
+<td>Full rail, four tiles in a row, events beside the recent blocks</td>
+</tr>
+<tr>
+<td>110 to 149</td>
+<td>Full rail, tiles two by two</td>
+</tr>
+<tr>
+<td>80 to 109</td>
+<td>A narrow rail of page numbers and one stacked column</td>
+</tr>
+<tr>
+<td>34 to 79</td>
+<td>The rail's content alone: identity, epoch, vitals and the next block</td>
+</tr>
+<tr>
+<td>Fewer than 34, or fewer than 16 rows</td>
+<td>A request to enlarge the terminal</td>
+</tr>
+</tbody>
+</table>
+<p>On a short terminal the panels at the bottom of a page are left out first.</p>
+<h2 id="help">Help<a class="headerlink" href="#help" title="Permanent link">⚓︎</a></h2>
+<p>Press <code>?</code> on any page. The page stays as it is, one panel gets a double
+border, and a drawer under the page says what that panel's figures mean and
+what a good value looks like. Where gLiveView has a threshold, the drawer also
+judges the current value as <code>good</code>, <code>watch</code> or <code>act</code>. <code>←</code> <code>→</code> or <code>Tab</code> move to
+the next panel, <code>↑</code> <code>↓</code> scroll the text, and <code>?</code> or <code>Esc</code> close the help.</p>
+<p>After the last panel the drawer explains the rail: each vital, with its
+current value and verdict, and the next block countdown. Every panel's help
+covers each figure it shows, including the metrics a node reports about
+itself, such as Amaru's pipeline timings and Dingo's runtime and forging
+counters, the rows of the Node &amp; network page, and how to read the epoch
+history together: the leader slots that did not end as a block on chain, and
+the average luck over the epochs loaded so far.</p>
+<p>On a terminal with fewer than 30 rows, or fewer than 110 columns, there is no
+room for a drawer, and the help for the whole page is one scrollable text.</p>
+<h2 id="common-live-sections">Common live sections<a class="headerlink" href="#common-live-sections" title="Permanent link">⚓︎</a></h2>
+<p>The following labels form the shared dashboard vocabulary. Each
+implementation can expose a different subset.</p>
+<h3 id="rail">Rail<a class="headerlink" href="#rail" title="Permanent link">⚓︎</a></h3>
+<table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Logo</td>
+<td>The node implementation's logo under the title, in the full rail of terminals 110 columns and wider. It is the first thing the rail leaves out on a short terminal, and <code>SHOW_NODE_LOGO=N</code> hides it.</td>
+</tr>
+<tr>
+<td>Name</td>
+<td><code>NODE_NAME</code> when set, otherwise the name of the deployment folder.</td>
+</tr>
+<tr>
+<td>Attention</td>
+<td>Only while something needs attention: up to three errors (red, <code>✗</code>) and warnings not acknowledged (amber, <code>!</code>), errors first, and how many more the Notices page has. On a short terminal the warnings leave before the vitals and the errors after them. See <a href="#notices">Notices</a>.</td>
+</tr>
+<tr>
+<td>Role</td>
+<td>A badge under the name: <code>RELAY</code> on blue, or <code>BLOCK PRODUCER</code> on gold. The compact layout starts its top line with the same badge. cnode and Dingo derive producer mode from the live forging metric; Amaru from the operational-certificate gauges that only a block producer exports. Without colours the badge reads <code>[RELAY]</code> or <code>[BLOCK PRODUCER]</code>.</td>
+</tr>
+<tr>
+<td>Implementation and version</td>
+<td>The node implementation, and the version reported by the running process or its build metric.</td>
+</tr>
+<tr>
+<td>Network and up</td>
+<td>The configured network, and the elapsed time for the current node process, not host uptime. The seconds are left out when the line would not fit the rail.</td>
+</tr>
+<tr>
+<td>Sync</td>
+<td>The tip gap, or the sync phase while the node reports one. Red whatever the gap while the node <a href="#a-node-that-lost-the-chain">does not follow the chain</a>.</td>
+</tr>
+<tr>
+<td>Peers</td>
+<td>Outgoing and incoming connections as the node counts them.</td>
+</tr>
+<tr>
+<td>Blocks</td>
+<td>How long the last block took to arrive.</td>
+</tr>
+<tr>
+<td>KES, Op cert</td>
+<td>On a producer: remaining KES periods, and the certificate counters on disk and on chain.</td>
+</tr>
+<tr>
+<td>Pool</td>
+<td>On a producer with pool data from Koios: the ticker and the pool's saturation. Red with <code>pledge not met</code> when the owners delegate less than the pledge, which costs the pool the epoch's rewards, and with <code>retired</code>; amber while the pool is retiring or over-saturated. Not shown without an answer from Koios.</td>
+</tr>
+<tr>
+<td>Mithril</td>
+<td>With <code>MITHRIL_SIGNER_ENABLED=Y</code>: the Mithril signer. Green with <code>signed e612</code> once it has signed in this epoch, <code>registered</code> once it has registered in it, or <code>online</code>; amber with <code>not registered</code>, <code>not signing</code> or <code>metrics off</code> while a <a href="#mithril-signer">Mithril notice</a> is raised; red with <code>no metrics</code> when its metrics do not answer.</td>
+</tr>
+<tr>
+<td>Host, Node</td>
+<td>Processor use of the host, and processor and memory use of the node process.</td>
+</tr>
+<tr>
+<td>Next block</td>
+<td>On a producer with a leader schedule: the countdown to the next leader slot. This is sensitive operational information; control who can view the terminal.</td>
+</tr>
+<tr>
+<td>Notices count</td>
+<td>Beside <code>Notices</code> in the page list: the notices not acknowledged, in the colour of the worst of them. The slim rail at 80 to 109 columns colours its <code>!</code> the same way.</td>
+</tr>
+</tbody>
+</table>
+<p>The terminal title, which a terminal tab or tmux window shows, names the node
+and its role while gLiveView runs, for example <code>gLiveView - bp1 - block
+producer</code>. While an error is open the title starts with <code>(!)</code>, so a tab shows
+it without switching to it. gLiveView saves the previous title on the
+terminal's title stack and restores it on exit, as xterm-compatible terminals
+and tmux do. A terminal without a title stack keeps gLiveView's title until
+the shell sets its own.</p>
+<h3 id="epoch">Epoch<a class="headerlink" href="#epoch" title="Permanent link">⚓︎</a></h3>
+<table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bar</td>
+<td>The latest locally processed slot's position within the epoch. It is local ledger progress, not network synchronization progress.</td>
+</tr>
+<tr>
+<td>Time left</td>
+<td>Counted from the wall clock.</td>
+</tr>
+<tr>
+<td>Marks</td>
+<td>On a producer with a leader schedule, one mark per leader slot: adopted, still to come, passed without a result yet, or lost. While the block log holds no block results, a passed slot is grey.</td>
+</tr>
+<tr>
+<td>Alert</td>
+<td>Shown only while the node reports a condition that needs operator action, such as a halted or stuck ledger, the operator's own pool equivocating, or invalid forging keys.</td>
+</tr>
+<tr>
+<td>Sync</td>
+<td>Shown only while the node reports bootstrap or catch-up progress, such as Dingo's Mithril download or ledger import, with its percentage and rate.</td>
+</tr>
+<tr>
+<td>Starting</td>
+<td>While cardano-node starts, the panel is titled Starting and follows the node's log: opening the database, checking the immutable DB after an unclean stop, opening and replaying the ledger, selecting the chain, starting the network. A check or a replay has a bar, its percentage, and the time left at the pace so far. Once its socket is up, the node waits for the next block: cardano-node reports its tip only when it adds a block to its chain, and after a short stop that is the next block the network makes, so the wait can take a minute. The panel says how old the last block on its chain is, or, in Genesis pre-syncing, how many big ledger peers are active. The node is ready when it reports its tip. Other nodes show Starting until they report a tip.</td>
+</tr>
+<tr>
+<td>Stopped, failed, restarting</td>
+<td>With no node process, the node's systemd service says why: stopped, failed (systemd does not start it again), or stopped on its own and waiting to be restarted. The second line gives the last error in the node's log, or the command to start it.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="chain">Chain<a class="headerlink" href="#chain" title="Permanent link">⚓︎</a></h3>
+<table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Block, Slot, Epoch slot</td>
+<td>Height and slot of the node's tip, and that slot counted from the start of the epoch.</td>
+</tr>
+<tr>
+<td>Tip gap</td>
+<td>Slots between the tip and the slot the wall clock is in. A gap the node reports itself is used when there is one. Green up to 120 slots, amber up to 600, red above.</td>
+</tr>
+<tr>
+<td>Density</td>
+<td>Share of slots that hold a block, as the node measures it.</td>
+</tr>
+<tr>
+<td>Forks</td>
+<td>How often the node switched to another chain since it started.</td>
+</tr>
+<tr>
+<td>Pending tx, Mempool</td>
+<td>Transactions waiting in the node's mempool, as a count and as bytes.</td>
+</tr>
+<tr>
+<td>Total tx</td>
+<td>Transactions the node has processed since it started.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="propagation">Propagation<a class="headerlink" href="#propagation" title="Permanent link">⚓︎</a></h3>
+<table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Last block</td>
+<td>Time from the start of the block's slot until the node had the block. Green up to 1 s, amber up to 3 s, red above.</td>
+</tr>
+<tr>
+<td>Slowest, bars</td>
+<td>One bar per block since gLiveView started, and the slowest of them.</td>
+</tr>
+<tr>
+<td>≤1s ≤3s ≤5s</td>
+<td>Share of blocks that arrived within 1, 3 and 5 seconds.</td>
+</tr>
+<tr>
+<td>Late</td>
+<td>Blocks that took longer than 5 s.</td>
+</tr>
+<tr>
+<td>Served</td>
+<td>Blocks the node handed to peers that asked for them.</td>
+</tr>
+</tbody>
+</table>
+<p>A node without propagation figures gives this tile to its own metrics.</p>
+<h3 id="recent-blocks">Recent blocks<a class="headerlink" href="#recent-blocks" title="Permanent link">⚓︎</a></h3>
+<p>The blocks the node adopted, newest first. On cardano-node and Amaru the rows
+come from the node's journal while the node is near the tip, so every block
+gets a row, and the list starts with the blocks of the last 20 minutes. Other
+nodes, a node far behind the tip, or a node whose journal does not log its
+blocks get a row for each new tip gLiveView sees, and a row for each block
+that came between two looks, without slot and delay until Koios fills them in.</p>
+<table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Time, Block, Slot</td>
+<td>When the node adopted the block, its height and its slot.</td>
+</tr>
+<tr>
+<td>Delay</td>
+<td>Time from the start of the block's slot until the node had it, as in Propagation. <code>—</code> when it is not known.</td>
+</tr>
+<tr>
+<td>Minted by, Pool</td>
+<td>The pool that made the block: its ticker, or the start of its pool ID when it has no ticker or Koios does not know it yet. cardano-node logs the pool of each block; for other nodes it comes from Koios. Your own pool's blocks have a <code>★</code>, in gold.</td>
+</tr>
+<tr>
+<td>Group</td>
+<td>The operator behind the pool when it runs more than one pool, from the <code>pool_group</code> of Koios's pool list. The Overview shows it when the panel is wide enough.</td>
+</tr>
+<tr>
+<td>Tx</td>
+<td>Transactions in the block, from Koios. <code>…</code> until Koios has the block, <code>—</code> when it will not.</td>
+</tr>
+<tr>
+<td>Size</td>
+<td>Chain page: the block's size as the node fetched it, header included, from cardano-node's log; on other nodes the body size from Koios.</td>
+</tr>
+<tr>
+<td>Proto</td>
+<td>Chain page: the protocol version the pool's node announced in the block header. Ahead of a hard fork it shows how many pools run a node that is ready for it.</td>
+</tr>
+<tr>
+<td>Notes</td>
+<td><code>replaced</code> when a fork took the block off the chain, <code>late</code> when it took over 5 s, <code>fork switch</code> when the node changed chain with this block but its log does not say more.</td>
+</tr>
+</tbody>
+</table>
+<p>A fork is a row of its own, and an event: it says why the node changed
+chain.</p>
+<table>
+<thead>
+<tr>
+<th>Fork</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>slot battle: A beat B</code></td>
+<td>Two pools made a block for the same slot. The block with the lower VRF output wins.</td>
+</tr>
+<tr>
+<td><code>height battle: A beat B</code></td>
+<td>Two blocks at the same height, in different slots.</td>
+</tr>
+<tr>
+<td><code>a longer chain beat B</code></td>
+<td>Another chain had more blocks, and B's block left the node's chain.</td>
+</tr>
+<tr>
+<td><code>A made two blocks for one slot</code></td>
+<td>One pool made two blocks for the same slot: two block producers run with its keys. When it is your own pool, the error notice Two block producers stays up for an hour.</td>
+</tr>
+<tr>
+<td><code>switched chain, N blocks rolled back</code></td>
+<td>Amaru names the fork point and the tip it left; the block it adopts next makes the row a slot or height battle, with the winner from Koios.</td>
+</tr>
+</tbody>
+</table>
+<p>cardano-node names both pools of a battle. A block of your own that lost is
+red, and one that won is green.</p>
+<p>On the Chain page the newest 100 blocks on the chain, from Koios, are
+summarized beside Traffic, or across the page on wide terminals:</p>
+<table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pools</td>
+<td>Different pools that made those blocks. The title says how many minutes they span.</td>
+</tr>
+<tr>
+<td>Transactions, Empty blocks</td>
+<td>Transactions in those blocks together, and the blocks without any.</td>
+</tr>
+<tr>
+<td>Average fill</td>
+<td>Their body size against the protocol's maximum block body size.</td>
+</tr>
+<tr>
+<td>Groups</td>
+<td>The operators with more than one pool that made the most of those blocks.</td>
+</tr>
+<tr>
+<td>Protocol</td>
+<td>The protocol versions the pools' nodes announced, with their share.</td>
+</tr>
+</tbody>
+</table>
+<p>With <code>Tab</code> on the Chain page's block list, <code>↑</code> <code>↓</code> select a block and the
+panel under the list describes it: the pool's name, ticker and pool ID, its
+active stake, live saturation, blocks made in all and group, then the
+block's transactions, how full it is, its fees, the ADA its outputs hold,
+the protocol version, the operational certificate counter, how long it took
+to arrive, its hash and its confirmations. Without Koios it shows what the
+node's log says.</p>
+<p>Koios is asked only while the Overview or the Chain page is on screen, and
+in batches: the blocks of the list a few seconds after they arrive, at most
+every 30 seconds; the newest 100 blocks every 10 minutes while the Chain page
+is open; a selected block once the selection has rested on it for a second,
+and not again for ten minutes. The tickers and groups of all pools are
+fetched once a day and kept in <code>gLiveView.sh.pools</code> beside the script.
+Without Koios, cardano-node's list still names each block's pool by its ID.</p>
+<h3 id="peers">Peers<a class="headerlink" href="#peers" title="Permanent link">⚓︎</a></h3>
+<table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Outgoing</td>
+<td>Peers the node chose, as hot (in use), warm (connected, kept ready) and cold (known, not connected).</td>
+</tr>
+<tr>
+<td>Big ledger</td>
+<td>Relays of the largest pools, which cardano-node picks and counts apart from its other outgoing peers.</td>
+</tr>
+<tr>
+<td>Incoming</td>
+<td>Peers that connected to the node, hot when they fetch from it and warm when they only hold the connection.</td>
+</tr>
+<tr>
+<td>Conns</td>
+<td>The same peers counted as connections: out is outgoing plus big ledger, in is incoming, and both are the connections used in both directions.</td>
+</tr>
+</tbody>
+</table>
+<p>A node that reports other counters shows those instead: known, established
+and active peers, or its connection counts.</p>
+<h3 id="resources">Resources<a class="headerlink" href="#resources" title="Permanent link">⚓︎</a></h3>
+<table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CPU (sys)</td>
+<td>Processor use of the whole host, all cores together.</td>
+</tr>
+<tr>
+<td>CPU (node)</td>
+<td>Processor use of the node process alone, in percent of one core.</td>
+</tr>
+<tr>
+<td>Mem (RSS)</td>
+<td>Memory the node process holds in RAM.</td>
+</tr>
+<tr>
+<td>Live, heap</td>
+<td>Runtime memory figures, where the node exports them.</td>
+</tr>
+<tr>
+<td>Disk util</td>
+<td>How full the filesystem with the deployment folder is.</td>
+</tr>
+<tr>
+<td>Open files</td>
+<td>Files and sockets the node has open, against its limit, where the node exports them.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="block-production">Block production<a class="headerlink" href="#block-production" title="Permanent link">⚓︎</a></h3>
+<p>Shown on a producer, in the overview and on the Production page.</p>
+<table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Leader, Ideal, Luck</td>
+<td>With a leader schedule: slots the pool leads this epoch, the number its stake would give on average, and one against the other.</td>
+</tr>
+<tr>
+<td>Passed, To come</td>
+<td>With a leader schedule but no block results in the block log: leader slots of this epoch that have passed and that are still to come.</td>
+</tr>
+<tr>
+<td>Adopted, Confirmed</td>
+<td>Blocks the node made and put on its chain, and the adopted blocks later verified to be on the chain.</td>
+</tr>
+<tr>
+<td>Missed, Ghosted, Stolen, Height battle, Invalid</td>
+<td>The slot passed without a block; the block was built on a block that lost a fork, or lost for another reason; another pool led the same slot and won (slot battle); another pool's block in a nearby slot on the same parent won (height battle); the node failed to make the block.</td>
+</tr>
+<tr>
+<td>Unknown</td>
+<td>Shown only when there are any, in amber: passed slots where nothing could tell yet whether our block is on the chain. Amaru's validation sets it when the journal no longer has the slot and Koios is not there or did not answer. They are not counted as lost, and are checked again on every run.</td>
+</tr>
+<tr>
+<td>KES</td>
+<td>Remaining KES periods. Amber at 15, red at 5.</td>
+</tr>
+<tr>
+<td>Op cert</td>
+<td>The certificate counter on disk and the last one used on chain. It is marked wrong unless the disk counter equals the chain counter or exceeds it by one.</td>
+</tr>
+<tr>
+<td>Missed chk</td>
+<td>Leadership checks the node skipped. Sustained growth can indicate CPU, I/O, GC, or timekeeping pressure.</td>
+</tr>
+<tr>
+<td>BLS key</td>
+<td>On a cardano-node producer: <code>set</code> when the node runs with <code>--shelley-bls-key</code>, the key it votes with in the Leios committee. Amber <code>not set</code> when the protocol parameters show protocol 12 (Dijkstra) or later and the node has none. No row on earlier networks.</td>
+</tr>
+</tbody>
+</table>
+<p>Block results are written to the block log by the validate service:
+<code>cncli.sh validate</code> on cardano-node, <code>amaru-leaderlog.sh validate</code> on Amaru.
+Until the block log holds any result, gLiveView shows <code>Passed</code> and <code>To come</code>
+in place of the adopted and lost counts, marks passed slots as <code>· passed</code> on
+the Production page, and leaves the adopted column out of the epoch history,
+so none of them reads 0 while the pool is making blocks.</p>
+<p>On the Production page, each passed slot carries a note from the block
+details the validation recorded:</p>
+<div class="highlight"><pre><span></span><code>✗ height battle  Tue 17 14:24:48   51,851        —  ABCD 2 s earlier, reached us 0.60 s into our slot · forged in 0.12 s
+✗ height battle  Tue 17 16:03:10   57,633        —  EFGH 3 s later, same parent · forged in 0.15 s
+✗ stolen         Tue 17 18:02:11   64,931        —  slot battle with IJKL, their VRF lower
+✗ missed         Tue 17 20:41:07   74,467        —  node woke late
+✓ confirmed      Tue 17 21:10:52   76,252  131,940  forged in 0.11 s
+</code></pre></div>
+<p><code>node was cut off from the network</code> stands beside a block Amaru forged while no
+blocks from other pools reached it: <code>? no result</code> until the node follows the
+chain again, then usually <code>ghosted</code>.</p>
+<p>A slot battle note says whose VRF output was lower, the value cardano-node
+compares to break the tie; the lower one wins unless the next leader built on
+the other block first. A winner in a later slot means the next leader had not
+received our block. A winner in an earlier slot reached this node only after
+we forged. Times are as this node saw them; how fast our own block reached
+other pools cannot be seen locally. A shared measurement such as
+<a href="https://github.com/cardano-foundation/openblockperf">openblockperf</a> may add
+that later. CNTools shows every detail, including the blocks before and after.</p>
+<p>Without a leader schedule the panel shows the node's own counters since it
+started. Dingo keeps no block log, but it does report its next leader slot.</p>
+<p>gLiveView reads the block log at <code>BLOCKLOG_DB</code> when an adapter sets it, as the
+cnode adapter does, otherwise at <code>blocklog.db</code> in <code>BLOCKLOG_DIR</code> from <code>env</code>,
+and by default at <code>guild-db/blocklog/blocklog.db</code> in the deployment folder,
+the same file CNTools reads.</p>
+<h3 id="pool-and-epoch-history">Pool and epoch history<a class="headerlink" href="#pool-and-epoch-history" title="Permanent link">⚓︎</a></h3>
+<p>On a producer the Production page also shows the pool as
+<a href="https://koios.rest">Koios</a> sees it, and the pool's history one epoch per row.
+This works the same for cardano-node, Amaru and Dingo.</p>
+<table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Live stake, Active stake</td>
+<td>Delegated to the pool now, and the stake this epoch's leader slots were drawn from.</td>
+</tr>
+<tr>
+<td>Saturation</td>
+<td>Live stake against the saturation point. Amber above 100 %.</td>
+</tr>
+<tr>
+<td>Pledge, Live pledge</td>
+<td>What the owners promised to delegate, and what they delegate now, with ✓ or a red ✗.</td>
+</tr>
+<tr>
+<td>Margin, Fixed cost</td>
+<td>What the operator takes from each epoch's rewards.</td>
+</tr>
+<tr>
+<td>Delegators, Lifetime blocks</td>
+<td>Accounts delegating now, and the blocks the pool has made since it was registered.</td>
+</tr>
+</tbody>
+</table>
+<p>The epoch history has these columns, newest epoch first:</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Epoch</td>
+<td>The epoch, with <code>next</code> and <code>now</code> on the two newest rows.</td>
+</tr>
+<tr>
+<td>Stake, Deleg</td>
+<td>Active stake and delegators in the epoch.</td>
+</tr>
+<tr>
+<td>Led</td>
+<td>Leader slots the block log holds for the epoch, <code>—</code> where it has none.</td>
+</tr>
+<tr>
+<td>Blocks, Ideal, Luck</td>
+<td>Blocks the pool made, the number its share of the active stake gives on average, and one against the other. For the current epoch the block log's count is used when it is ahead of Koios.</td>
+</tr>
+<tr>
+<td>Fees, Rewards, ROS</td>
+<td>What the operator received, what the delegators received, and their yearly return on stake at that epoch's rate.</td>
+</tr>
+</tbody>
+</table>
+<p>An epoch's rewards are settled two epochs after it. Until then its row comes
+from the stake snapshots Koios keeps, and the blocks and delegators Koios
+counts for it: the next epoch has a stake and delegators but no blocks yet,
+and the current and previous epochs show their rewards as <code>pending</code>. The narrowest columns, Deleg and Fees, leave first on a
+terminal under 110 columns.</p>
+<p>The history shows <code>POOL_HISTORY_EPOCHS</code> epochs at a time, 5 by default. <code>Tab</code>
+puts the focus on the leader schedule and then on the history; there <code>↑</code> <code>↓</code>
+move one epoch, <code>PgUp</code> <code>PgDn</code> as many as the list shows, <code>g</code> goes back to the
+newest epoch and <code>G</code> to the pool's first. Epochs that are not loaded yet are
+fetched from Koios as they come into view, ten at a time, and the history
+asks for the next ones before you reach them. On a short terminal the
+history gives up rows first, so that the leader schedule keeps room for three
+slots, and leaves the page when even one epoch no longer fits.</p>
+<p>The pool ID comes from <code>POOL_ID</code> at the top of <code>gLiveView.sh</code>, which takes a
+bech32 or hex ID, or else from <code>pool.id-bech32</code>, <code>pool.id</code> or <code>cold.vkey</code> in
+the pool folder (<code>POOL_FOLDER</code>/<code>POOL_NAME</code> in <code>env</code>). A producer that keeps
+its cold keys elsewhere needs <code>POOL_ID</code>. gLiveView writes nothing to the pool
+folder.</p>
+<p>Koios is asked in the background: the pool data every 10 minutes and as an
+epoch starts, the history as you scroll. The page never waits for it, and it
+uses the Koios token in <code>env</code> when there is one. When Koios does not answer,
+the panel keeps the last answer and says how old it is, or says that there is
+none yet, and gLiveView asks again every minute; until there is an answer the
+epoch history comes from the block log alone. With <code>ENABLE_KOIOS=N</code> in <code>env</code>,
+or on a network without a Koios service, gLiveView sends no request and the
+panel says why.</p>
+<h3 id="mithril-signer">Mithril signer<a class="headerlink" href="#mithril-signer" title="Permanent link">⚓︎</a></h3>
+<p>With <code>MITHRIL_SIGNER_ENABLED=Y</code> in <code>env</code>, gLiveView shows the Mithril signer as
+its metrics server reports it: a one-row strip under Block production on the
+overview, a panel under Pool on the Production page, and a Mithril line in the
+rail. While the node does not report forging, as when it restarts, the strip
+and the panel stay and take the place of the producer's panels.
+<code>mithril-signer.sh</code> sets the variable when it starts the signer with its
+metrics server on; set it yourself on a block producer whose signer runs
+elsewhere.</p>
+<table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Status</td>
+<td><code>online</code> while the metrics answer; <code>not answering</code> keeps the last figures and the title says when they are from; <code>metrics off</code> when <code>mithril.env</code> does not set <code>ENABLE_METRICS_SERVER=true</code>.</td>
+</tr>
+<tr>
+<td>Registered</td>
+<td>The epoch in which the signer last registered with the aggregator since it started, with ✓ for this epoch. A signer that misses an epoch's registration cannot sign in the next two epochs.</td>
+</tr>
+<tr>
+<td>Signed</td>
+<td>The epoch of the signer's last signature since it started, with ✓ for this epoch. Signing takes the registrations of both epochs before, so a signer that is new or missed a registration signs from the second epoch after it registers.</td>
+</tr>
+<tr>
+<td>Cycles, Registrations, Signatures</td>
+<td>Successful ones against all since the signer started. A few failures, such as an aggregator that did not answer, are tried again on the next cycle.</td>
+</tr>
+</tbody>
+</table>
+<p>The overview strip shows Status, Registered and Signed, and Signatures where
+it has room. The panel's title names the address read and how old the answer
+is.</p>
+<p>gLiveView reads <code>http://&lt;host&gt;:&lt;port&gt;/metrics</code> every 30 seconds in the
+background, so a signer that does not answer never holds the page up:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MITHRIL_SIGNER_HOST</code> in <code>env</code></td>
+<td>The host or IP address of the signer's metrics server, for a signer on another host or in another pod. Unset, gLiveView takes <code>METRICS_SERVER_IP</code> from <code>${MITHRIL_HOME}/mithril.env</code>.</td>
+</tr>
+<tr>
+<td><code>MITHRIL_SIGNER_PORT</code> in <code>env</code></td>
+<td>The port. Unset, gLiveView takes <code>METRICS_SERVER_PORT</code> from <code>mithril.env</code>, and else 9090, the signer's default.</td>
+</tr>
+<tr>
+<td><code>METRICS_SERVER_IP=0.0.0.0</code></td>
+<td>Means listening on every address, so gLiveView reads this host's loopback, 127.0.0.1 (<code>::</code> reads <code>::1</code>).</td>
+</tr>
+</tbody>
+</table>
+<p><code>mithril.env</code> is read for these settings only; gLiveView does not source it. A
+signer on another host usually has no <code>mithril.env</code> on the node's host, and
+<code>MITHRIL_SIGNER_HOST</code> with <code>MITHRIL_SIGNER_PORT</code> is then all gLiveView needs:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">MITHRIL_SIGNER_ENABLED</span><span class="o">=</span><span class="s2">&quot;Y&quot;</span>
+<span class="nv">MITHRIL_SIGNER_HOST</span><span class="o">=</span><span class="s2">&quot;10.0.0.5&quot;</span>
+<span class="nv">MITHRIL_SIGNER_PORT</span><span class="o">=</span><span class="s2">&quot;9090&quot;</span>
+</code></pre></div>
+<p>The signer's own <code>METRICS_SERVER_IP</code> must then be an address the node's host
+reaches, not the loopback, and the port open between the two.</p>
+<h2 id="node-specific-metrics">Node-specific metrics<a class="headerlink" href="#node-specific-metrics" title="Permanent link">⚓︎</a></h2>
+<h3 id="cardano-node-cnode">cardano-node / cnode<a class="headerlink" href="#cardano-node-cnode" title="Permanent link">⚓︎</a></h3>
+<p>cnode supplies the original cardano-node compatibility metrics used by the
+common sections, and is the only node that reports big ledger peers, the
+connection modes on the Peers page and the Haskell runtime figures.</p>
+<p><code>Live</code>, <code>Heap</code>, <code>GC minor</code>, and <code>GC major</code> come directly from the Haskell RTS
+compatibility gauges. A widening live-versus-heap gap is not automatically a
+fault, but sustained heap growth, frequent major collections, or swapping
+should be investigated together with CPU and missed leadership checks.</p>
+<p>On a producer, the operational-certificate counters are read once with
+<code>cardano-cli query kes-period-info</code>, and the leader schedule, its results and
+the epoch history come from the CNCLI blocklog. See <a href="../cncli/">CNCLI</a> for
+blocklog collection and validation details. Without a blocklog the Production
+page shows the node's process-lifetime <code>Leader</code>, <code>Adopted</code> and <code>Invalid</code>
+counters and no schedule.</p>
+<p>The Mithril signer section of gLiveView 1 is the <a href="#mithril-signer">Mithril signer</a>
+panel, and it also reads a signer that runs on another host. The Koios pool
+figures are on the Production page, see
+<a href="#pool-and-epoch-history">Pool and epoch history</a>.</p>
+<h3 id="dingo">Dingo<a class="headerlink" href="#dingo" title="Permanent link">⚓︎</a></h3>
+<p>Dingo exposes the cardano-node-compatible family used by the common Chain,
+Peers, Propagation, Resources and Block production panels. It also contributes
+native fields to the <code>Dingo metrics</code> panel on the System page, to the alert
+and sync lines, and to the Node &amp; network page. Dingo has no terminal
+dashboard of its own; these fields follow what its upstream Grafana dashboards
+and alert rules treat as the primary operational signals.</p>
+<p>Dingo's outbound peer-temperature gauges also count peers that connected
+inbound. The adapter subtracts those inbound peers so that the <code>Outgoing</code> row
+describes only outbound selection, as Dingo's own targets
+do. Dingo keeps the peers that connected to it in a budget of their own, shown
+as <code>Inb warm</code> and <code>Inb hot</code> among the Dingo metrics. Dingo does not export how its
+peers hold it, so the Peers panel has no <code>Incoming</code> row for Dingo.</p>
+<p><code>Live</code> is Go's <code>runtime.MemStats.HeapAlloc</code> and <code>Heap</code> is <code>HeapSys</code>.
+Go's collector is not generational, so the Haskell <code>GC minor</code> and <code>GC major</code>
+fields are not shown and the total collection count appears as <code>GC cycles</code>
+instead. Do not compare these values numerically with cnode's Haskell RTS
+values as if the runtimes were identical.</p>
+<table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Goroutines</td>
+<td>Current Go goroutine count.</td>
+</tr>
+<tr>
+<td>GC cycles</td>
+<td>Completed Go garbage collections since the process started.</td>
+</tr>
+<tr>
+<td>DB size</td>
+<td>Sum of Dingo's exported database-store size gauges, displayed with a binary byte unit.</td>
+</tr>
+<tr>
+<td>UTxO hits</td>
+<td>Cumulative hot UTxO CBOR-cache hits divided by hits plus misses. <code>n/a</code> means no cache observations exist yet.</td>
+</tr>
+<tr>
+<td>Block hits</td>
+<td>Cumulative block-LRU cache hits divided by hits plus misses. <code>n/a</code> means no cache observations exist yet.</td>
+</tr>
+<tr>
+<td>Mempool</td>
+<td>Current mempool size as a share of its configured capacity.</td>
+</tr>
+<tr>
+<td>Adopt avg</td>
+<td>Mean time from a block's slot to its adoption as the local tip, since the process started. Unlike <code>Last block</code>, it includes validation and commit.</td>
+</tr>
+<tr>
+<td>Inb warm</td>
+<td>Peers that connected to Dingo and that it holds warm, which it does once they connect, counted against its <code>InboundWarmTarget</code> after their first 3 seconds. Not how peers hold Dingo.</td>
+</tr>
+<tr>
+<td>Inb hot</td>
+<td>Peers that connected to Dingo and that it fetches from, against its <code>InboundHotQuota</code>.</td>
+</tr>
+<tr>
+<td>Slot batls</td>
+<td>Producer only. Competing blocks detected at the same slot.</td>
+</tr>
+<tr>
+<td>Sync skips</td>
+<td>Producer only. Leader slots skipped because an upstream tip was ahead of the local tip.</td>
+</tr>
+<tr>
+<td>Tip skips</td>
+<td>Producer only. Leader slots skipped because the local chain was stale or unsafe to extend.</td>
+</tr>
+<tr>
+<td>Forge avg</td>
+<td>Producer only. Mean time from slot start until a forged block was built.</td>
+</tr>
+<tr>
+<td>Valid fail</td>
+<td>Forged blocks dropped because self-validation failed. Hidden while zero.</td>
+</tr>
+<tr>
+<td>Slot clock</td>
+<td>Errors while reading the slot clock for forging. Hidden while zero.</td>
+</tr>
+<tr>
+<td>Hot short</td>
+<td>Hot peers missing below the configured minimum. Hidden while zero.</td>
+</tr>
+<tr>
+<td>Pipe rstrt</td>
+<td>Ledger pipeline restarts without tip progress, an early sign of a stuck ledger. Hidden while zero.</td>
+</tr>
+<tr>
+<td>Snap fail</td>
+<td>Failed stake-snapshot captures. Hidden while zero.</td>
+</tr>
+<tr>
+<td>Gov decode</td>
+<td>Stored governance proposals whose CBOR could not be decoded during ratifiability checks. Hidden while zero.</td>
+</tr>
+<tr>
+<td>Rollback</td>
+<td>Unrecoverable rollbacks. This can indicate local-chain divergence that requires investigation or a fresh bootstrap. Hidden while zero.</td>
+</tr>
+<tr>
+<td>At-tip err</td>
+<td>At-tip recovery attempts that did not converge. Hidden while zero.</td>
+</tr>
+<tr>
+<td>Replay err</td>
+<td>Replay recovery attempts that made no forward progress. Hidden while zero.</td>
+</tr>
+<tr>
+<td>Mithr sigs</td>
+<td>Signatures Dingo's own Mithril signer has sent to the aggregator since the start. Shown only while the signer is enabled.</td>
+</tr>
+<tr>
+<td>Mithr errs</td>
+<td>Rounds of that signer that failed. Hidden while zero.</td>
+</tr>
+<tr>
+<td>Ckpt skips</td>
+<td>Copies of the UTxO set not written because the disk had no room for them. Hidden while zero.</td>
+</tr>
+<tr>
+<td>Mithril fb</td>
+<td>Fallbacks from node-managed Mithril sync to Ouroboros sync. Hidden while zero.</td>
+</tr>
+</tbody>
+</table>
+<p>The alert line reports, most severe first: a halted ledger pipeline, the
+operator's own pool equivocating, invalid forging credentials on a producer,
+a stuck ledger pipeline, skipped epoch reward rounds, a stuck or waiting
+Mithril restore, Mithril sync errors, and a UTxO set that disagrees with the
+ledger, which a fresh bootstrap repairs.</p>
+<p>While <code>dingo.sh bootstrap</code> runs, the bootstrap process serves only its Mithril
+progress metrics on the same endpoint. gLiveView then shows a sync line with
+the active phase (download, block copy, the ledger stage being imported, or
+finalising), its percentage and rate, and takes the version from the
+installed binary. A node started with <code>mithril.enabled</code> reports <code>Mithril
+restore</code> or <code>Mithril catch-up</code> in the same line.</p>
+<p>Dingo producer mode uses the shared Block production panel:</p>
+<table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Leader</td>
+<td>Slots in which Dingo was elected leader and passed its pre-forging checks.</td>
+</tr>
+<tr>
+<td>Adopted</td>
+<td>Forged blocks adopted onto the chain.</td>
+</tr>
+<tr>
+<td>Invalid</td>
+<td>Forged blocks minus adopted blocks.</td>
+</tr>
+<tr>
+<td>Scheduled</td>
+<td>Leader slots of this epoch in the schedule Dingo worked out.</td>
+</tr>
+<tr>
+<td>Lost</td>
+<td>Leader slots that did not end with this pool's block adopted, whether refused, failed, or lost in a slot battle.</td>
+</tr>
+<tr>
+<td>Battles</td>
+<td>Slot battles won (W) and lost (L) since the start. Dingo counts one once the chain has grown past it by the security parameter, about 12 hours on mainnet and preprod.</td>
+</tr>
+<tr>
+<td>KES</td>
+<td>Remaining usable KES periods for the loaded operational certificate.</td>
+</tr>
+<tr>
+<td>Op cert</td>
+<td>Operational certificate counter loaded from disk and recorded on chain. The chain value appears after the pool's first block.</td>
+</tr>
+<tr>
+<td>Keys</td>
+<td><code>valid</code> while the loaded credentials can sign at the current slot; <code>invalid</code> also raises an alert.</td>
+</tr>
+</tbody>
+</table>
+<p>Dingo works out the leader schedule itself and reports the pool's next leader
+slot. gLiveView counts down to it in the rail and lists it on the Production page;
+the slots after it, and the ones that have passed, are not known to it.</p>
+<p>Dingo has no counter for missed leadership checks, so <code>Missed chk</code> is not
+shown.</p>
+<p>On the Peers page the <code>Local roots</code> panel lists every peer in the <code>localRoots</code> of
+Dingo's topology, the ones that are not connected first:</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Connection</td>
+<td>Connected, or for how long it has not been.</td>
+</tr>
+<tr>
+<td>Takes blocks</td>
+<td>The peer follows this node's chain and so fetches its blocks. A producer needs this from at least one relay.</td>
+</tr>
+<tr>
+<td>Sends txs</td>
+<td>The peer sends this node transactions.</td>
+</tr>
+</tbody>
+</table>
+<p><code>Followers</code>, in the Connections panel, counts the peers that take blocks over any
+connection, also the ones that dial in from another port than their own, which
+<code>Local roots</code> cannot recognise. The page offers no Static filter, and Dingo logs no
+per-peer state for the Conn and Score columns.</p>
+<p>Static Dingo values are kept off the live pages. Its Go runtime version and
+processor count, native epoch length, Shelley start time, KES period length,
+mempool implementation and capacity, and latest stake snapshot appear on the
+Node &amp; network page. Dingo is a rolling-release profile, so a newly published
+build can temporarily omit an optional field; the adapter evaluates each field
+on every scrape.</p>
+<h3 id="amaru">Amaru<a class="headerlink" href="#amaru" title="Permanent link">⚓︎</a></h3>
+<p>Amaru's reference bridge supplies a cardano-node-compatible subset for the
+common chain, mempool, served-block, and build fields. Amaru exports no
+forging flag. Its forge stage is the only source of the
+operational-certificate gauges, so the adapter treats their presence as
+producer mode. They first appear once the node adopts a new tip after a
+start. An Amaru producer shows its remaining KES periods in the Block
+production panel. Amaru exports no leader-schedule or forged-block counters,
+so the Production figures come from the leader schedule that
+<code>amaru-leaderlog.sh</code> stores in the block log, see
+<a href="../../Build/amaru/#leader-schedule">Leader schedule</a>, with the results of its
+<a href="../../Build/amaru/#block-validation">block validation</a>.</p>
+<p>Amaru's own terminal dashboard runs inside the node process and is therefore
+only available when <code>amaru.sh run</code> is started from an interactive terminal.
+Under systemd, gLiveView shows the same node, chain, mempool, resource, and
+block-timing data that Amaru exports as metrics. Its per-peer table, peer-set
+sizes, round-trip times, protocol version, and stake and governance views are
+produced from in-process traces and are not exported as metrics. gLiveView's
+<a href="#peer-analysis">peer analysis</a> rebuilds the connections and first deliveries
+of the per-peer table from Amaru's log.</p>
+<p>Amaru 10.11.20261105 and later export the connection-manager counters, which
+gLiveView shows on the Peers page. With older releases, the adapter counts
+the node process's established TCP sessions and gLiveView shows that one
+figure as <code>Connections</code>.</p>
+<p>Amaru reports block propagation itself. <code>Last block</code> is the time from the start of
+a block's slot until Amaru had fetched it. The <code>Within</code> shares appear once 45 blocks
+have arrived after a start, about 15 minutes, and cover the last 1,080 blocks (216
+on preview).</p>
+<p>The <code>Amaru metrics</code> panel on the System page contains:</p>
+<table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Proc CPU</td>
+<td>Amaru's own current process CPU gauge. It can differ slightly from gLiveView's locally sampled <code>CPU (node)</code>.</td>
+</tr>
+<tr>
+<td>Disk rd/s</td>
+<td>Bytes read by Amaru per second, displayed with a binary byte unit.</td>
+</tr>
+<tr>
+<td>Disk wr/s</td>
+<td>Bytes written by Amaru per second, displayed with a binary byte unit.</td>
+</tr>
+<tr>
+<td>Tx accept</td>
+<td>Transaction insertions accepted into the mempool, summed across local and remote origins.</td>
+</tr>
+<tr>
+<td>Tx reject</td>
+<td>Transaction insertions rejected as invalid, duplicate, or because the mempool was full.</td>
+</tr>
+<tr>
+<td>Pool sync</td>
+<td>Latest time in milliseconds to revalidate the mempool after block adoption.</td>
+</tr>
+<tr>
+<td>Hdr delay</td>
+<td>Latest time from slot start until a valid header arrived. Recorded only once Amaru follows the tip.</td>
+</tr>
+<tr>
+<td>Fetch wait</td>
+<td>Latest time from receiving a valid header until its block was requested.</td>
+</tr>
+<tr>
+<td>Fetch time</td>
+<td>Latest time from requesting a block until receiving it.</td>
+</tr>
+<tr>
+<td>Forward</td>
+<td>Latest time from receiving a valid header until its block was adopted.</td>
+</tr>
+<tr>
+<td>Hdr reject</td>
+<td>Invalid blocks plus headers that were invalid, undecodable, or failed to store. Duplicate and pruned headers are not included.</td>
+</tr>
+</tbody>
+</table>
+<p>The millisecond timings are the mean of the blocks received since the
+previous refresh, which is normally one block, rather than an average since
+the process started. <code>Forks</code> in the Chain panel counts only fork switches
+that changed the selected chain.</p>
+<p><code>Open files</code> appears in the Resources panel and on the System page, with its limit. Uptime is
+calculated from the active Amaru service PID using Linux's monotonic process
+start time, with a bounded <code>ps</code> fallback; collector runtime telemetry is not
+presented as Amaru node telemetry. The Node &amp; network page adds the build platform,
+host memory, and, on a relay, the current KES period, which gLiveView works out from
+the time.</p>
+<p>Amaru releases evolve quickly. The tables document the current adapter
+contract, but gLiveView displays a native metric only when the running release
+actually exports the required series.</p>
+<h2 id="node-network-page">Node &amp; network page<a class="headerlink" href="#node-network-page" title="Permanent link">⚓︎</a></h2>
+<p>Press <code>n</code> for what is relatively static. The page is taller than most
+terminals and scrolls as a whole.</p>
+<table>
+<thead>
+<tr>
+<th>Panel</th>
+<th>Rows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Node</td>
+<td>Implementation, version and revision, role, service, process and its stage (starting, ready, stopped), uptime, the consensus mode the node started in with its Genesis state (pre-syncing, syncing, caught up) and the mode <code>config.json</code> sets when that differs, and how gLiveView is set up</td>
+</tr>
+<tr>
+<td>Binary</td>
+<td>The program file the node process runs, the version and build it reports, its size and date, and the release pin of the deployment. When the file was replaced after the node started, as after an upgrade, <code>On disk</code> turns amber and says to restart. <code>File</code> shows whether the node runs the deployment's own binary or a shared copy elsewhere</td>
+</tr>
+<tr>
+<td>Start-up options</td>
+<td>The options on the node's command line, and the settings in its environment that carry the node's own prefix (<code>AMARU_</code>, <code>DINGO_</code>, <code>CARDANO_</code>). A setting whose name suggests a key, token or password shows as <code>hidden</code></td>
+</tr>
+<tr>
+<td>Deployment</td>
+<td>Node home, configuration, node socket and metrics endpoint where the start-up options do not already show them, and the block log and pool folder when they exist</td>
+</tr>
+<tr>
+<td>Reported by the node</td>
+<td>Adapter-supplied static metadata, such as Dingo's Go runtime and stake snapshot or Amaru's build platform and host memory</td>
+</tr>
+<tr>
+<td>Network</td>
+<td>Network name and magic, node port, epoch and slot length, active slot coefficient, KES constants</td>
+</tr>
+<tr>
+<td>Protocol parameters</td>
+<td>The parameters in force, grouped as Network, Economic and Governance, and on a Dijkstra-era network also Peras and Leios. The protocol version names its era. A Dijkstra parameter that is not set, such as <code>maxPledgeLeverage</code>, shows as none. A parameter gLiveView has no name for is listed under Other</td>
+</tr>
+</tbody>
+</table>
+<p>The protocol parameters are asked from the node through its local socket
+where it has one (cnode and Dingo), and from Koios otherwise (Amaru). They are
+read in the background when the page is opened and again when the epoch
+changes.</p>
+<h2 id="notices">Notices<a class="headerlink" href="#notices" title="Permanent link">⚓︎</a></h2>
+<p>Press <code>!</code> for what needs attention. Each notice says what it means and what to
+do, and has a level:</p>
+<table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Where it shows</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Error (red, <code>✗</code>)</td>
+<td>The rail's Attention lines, the Notices page, and <code>(!)</code> in the terminal title. A new error pulses in the rail until the Notices page has been open; <code>GLV_PULSE=N</code> keeps it steady. It cannot be acknowledged and goes when its cause does</td>
+<td>The node not running, KES key about to expire</td>
+</tr>
+<tr>
+<td>Warning (amber, <code>!</code>)</td>
+<td>The rail's Attention lines until acknowledged, and the Notices page</td>
+<td>A configuration update pending, the disk 90 % full</td>
+</tr>
+<tr>
+<td>Info (grey, <code>i</code>)</td>
+<td>The Notices page only</td>
+<td>A newer node release pinned by the deployment</td>
+</tr>
+</tbody>
+</table>
+<p><code>x</code> on the Notices page acknowledges the warnings and info listed: they leave
+the rail and the count, and stay on the page marked as acknowledged. One that
+changes, such as a warning that turns into an error, comes back. The
+acknowledgements are kept in <code>gLiveView.sh.notices</code> beside the script.</p>
+<p>gLiveView checks:</p>
+<table>
+<thead>
+<tr>
+<th>Notice</th>
+<th>Level</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The node stopped, failed, or restarting after it stopped on its own, with the last error in its log</td>
+<td>Error</td>
+</tr>
+<tr>
+<td>The node starting, with its phase and how far it is</td>
+<td>Info</td>
+</tr>
+<tr>
+<td>No metrics from the node, or its process not running</td>
+<td>Error</td>
+</tr>
+<tr>
+<td>Metrics port taken: the metrics on the node's port come from another node that started earlier, or the node logged that it could not open the port. Give each deployment its own <code>PrometheusSimple</code> port</td>
+<td>Error</td>
+</tr>
+<tr>
+<td><code>config.json</code> sets a consensus mode the running node did not start in, such as <code>GenesisMode</code> after <code>guild-deploy.sh -s u</code>. It needs a restart; a reload does not change it</td>
+<td>Warning</td>
+</tr>
+<tr>
+<td>Restart for new config: a file the node reads only when it starts changed after the start. That is <code>config.json</code> on cardano-node, <code>scripts/amaru.env</code> on Amaru, peers included, and <code>files/dingo.yaml</code> and <code>scripts/dingo.env</code> on Dingo</td>
+<td>Warning</td>
+</tr>
+<tr>
+<td><code>topology.json</code> or the peer snapshot changed after the node started, and its log shows no reload since: <code>cnode.sh systemd reload</code></td>
+<td>Warning</td>
+</tr>
+<tr>
+<td>No node socket a minute after the node is ready, so CNTools and <code>cardano-cli</code> cannot reach it; names the node's own <code>--socket-path</code> when it differs from <code>SOCKET</code> in <code>env</code></td>
+<td>Warning</td>
+</tr>
+<tr>
+<td>Genesis mode: five minutes in PreSyncing, with the big ledger peers active and needed</td>
+<td>Warning</td>
+</tr>
+<tr>
+<td>An alert the node raises</td>
+<td>Error</td>
+</tr>
+<tr>
+<td>No outgoing peers five minutes after the node started. Amaru can also fetch blocks over a connection a peer opened to it, so while it has incoming peers the notice waits until too few blocks arrive. It clears after a minute in which every read found one, so peers that are dropped and dialled again every few seconds keep it up</td>
+<td>Error</td>
+</tr>
+<tr>
+<td>Relay not connected, on Dingo: a peer in the <code>localRoots</code> of its topology has not been connected for five minutes. On a relay it reads "Peer not connected"</td>
+<td>Warning</td>
+</tr>
+<tr>
+<td>No relay takes blocks, on a Dingo producer that follows the chain: for five minutes no peer has fetched its blocks, so a block it makes would go nowhere</td>
+<td>Error</td>
+</tr>
+<tr>
+<td>Not following chain: the tip is over 600 slots behind the clock, and fewer than three blocks joined the node's chain in five minutes. See <a href="#a-node-that-lost-the-chain">A node that lost the chain</a></td>
+<td>Error</td>
+</tr>
+<tr>
+<td>KES periods left, on a producer</td>
+<td>Warning at 15 or fewer, error at 5 or fewer</td>
+</tr>
+<tr>
+<td>Operational certificate counter on disk neither equal to the chain's nor one higher</td>
+<td>Error</td>
+</tr>
+<tr>
+<td>Two block producers: the node's log showed two blocks of your own pool for one slot in the last hour, so two block producers run with its keys. Make one of them a relay again</td>
+<td>Error</td>
+</tr>
+<tr>
+<td>Pledge not met, or pool retired, from Koios</td>
+<td>Error</td>
+</tr>
+<tr>
+<td>Pool retiring or over-saturated, from Koios</td>
+<td>Warning</td>
+</tr>
+<tr>
+<td>Configuration update pending: files the last <code>guild-deploy.sh</code> refresh kept although this release changes them. <code>guild-deploy.sh -s u</code> updates them in place. A file changed since that refresh is not reported</td>
+<td>Warning</td>
+</tr>
+<tr>
+<td>Disk with the node's home</td>
+<td>Warning at 90 %, error at 95 %</td>
+</tr>
+<tr>
+<td>The node binary replaced while the node runs: restart to run it</td>
+<td>Warning for a new version, info for the same version installed again</td>
+</tr>
+<tr>
+<td>A release pin the binary on disk does not meet: <code>guild-deploy.sh -s d</code> installs it</td>
+<td>Info</td>
+</tr>
+<tr>
+<td>No Mithril metrics: with <code>MITHRIL_SIGNER_ENABLED=Y</code>, two reads of the signer's metrics in a row failed, with the reason; or <code>mithril.env</code> does not turn its metrics server on</td>
+<td>Warning</td>
+</tr>
+<tr>
+<td>Mithril not registered, or not signing: an hour into the epoch, the signer has not registered in it, or has signed nothing in it although it has tried to sign since it started. For a signer that has just come back, the notice and its event say by which epoch it should sign. Checked once the signer has run ten cycles</td>
+<td>Warning</td>
+</tr>
+</tbody>
+</table>
+<p>When a notice comes up or clears, that is an event too, in the notice's
+colour, or green when it clears. The node's own changes are events as well: its
+service stopped, failed or restarting it, a new process starting, each phase of
+a cardano-node start and when it was ready, the consensus mode it started in,
+and the Genesis state machine moving between pre-syncing, syncing and caught
+up. Below the notices the Notices page lists the last 200 events since
+gLiveView started, newest first; <code>Tab</code> puts the focus on the list to scroll it.
+The <a href="#node-network-page">Node &amp; network page</a> shows the consensus mode the node
+started in and its Genesis state.</p>
+<h3 id="a-node-that-lost-the-chain">A node that lost the chain<a class="headerlink" href="#a-node-that-lost-the-chain" title="Permanent link">⚓︎</a></h3>
+<p>The tip gap alone does not say that a node is in trouble: it is just as wide
+while a node syncs. So gLiveView also counts the blocks that join the node's
+chain. The network makes one every 20 seconds on average, about 15 in five
+minutes, and a node that syncs adds far more. "Not following chain" comes up
+when fewer than three arrived in five minutes and the gap is in the red, over
+600 slots. On a node that ran fine, that is ten minutes after its last block; on
+one that gLiveView has just started to watch, it takes the first five minutes.
+By chance neither happens: a healthy chain practically never goes 600 slots
+without a block.</p>
+<p>The notice does not come up while the node starts, replays its ledger or
+reports a sync phase, or while cardano-node waits in Genesis pre-syncing in the
+first half hour after its start, which has its own notice. It clears once three new blocks arrive within five minutes,
+so a node that catches up loses it at once, however far behind it still is. One
+new block is not enough: a block producer without peers goes on forging, and
+each block it makes closes the gap for a few minutes although the network never
+sees it. While the notice is up, the gap is red and the status reads
+<code>Not following</code> even then.</p>
+<p>The notice also stays after a restart that did not help. "Restart for new
+config" is gone then, because the process is newer than the file. An Amaru that
+was cut off for long cannot leave its own fork this way, see
+<a href="../../Build/amaru/#an-amaru-stuck-on-its-own-fork">An Amaru stuck on its own fork</a>.</p>
+<h2 id="peer-analysis">Peer analysis<a class="headerlink" href="#peer-analysis" title="Permanent link">⚓︎</a></h2>
+<p>The Peers page lists every TCP connection of the node process, fastest first,
+on every refresh. The round-trip time is the one the kernel measures on the
+established connection, read with one <code>ss</code> call: nothing is sent to the peers.
+This part works for every implementation.</p>
+<p>The round trips are grouped into under 50, under 100, under 200, and 200 ms
+and more, with their average.</p>
+<p>Press <code>a</code> to add the node's own view of each connection, the static peers and
+the locations. That analysis runs in the background: the page keeps updating,
+the panel title shows what it is doing, and afterwards how old the node's view
+is. It is never started by itself, because for cardano-node it signals the
+node.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Filter</th>
+<th>Choices</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>t</code></td>
+<td>Peers</td>
+<td>All, Static. cnode and Amaru.</td>
+</tr>
+<tr>
+<td><code>f</code></td>
+<td>Find</td>
+<td>Part of an IP address or port, such as <code>203.0.113</code> or <code>:6000</code>. An empty answer clears it.</td>
+</tr>
+<tr>
+<td><code>d</code></td>
+<td>Direction</td>
+<td>With the node's data, see below.</td>
+</tr>
+<tr>
+<td><code>s</code></td>
+<td>State</td>
+<td>With the node's data, see below.</td>
+</tr>
+</tbody>
+</table>
+<p>The filters narrow the list, the round-trip classes and the average.</p>
+<p>For cnode, static peers are the <code>localRoots</code> access points of the topology
+file the running node was started with (<code>--topology</code>), or of <code>TOPOLOGY</code>
+otherwise. For Amaru they are the <code>--peer</code> options it was started with, on its
+command line or in <code>AMARU_PEER</code>. DNS names are resolved, and connections match
+by address, because a peer that connects to the node may use another port than
+its entry. A static peer shows the entry's <code>description</code>, <code>pool</code>, <code>name</code> or
+DNS name in place of its location. When several entries share an address, such
+as two nodes behind one public IP, a connection on an entry's own port shows
+that entry's name, and a connection on any other port shows all of their
+names. With the Static filter, configured peers without a connection are
+listed after the others as <code>Not connected</code>, or <code>DNS name did not resolve</code>;
+they are not counted in the round-trip figures. On a shared address, only a
+connection on the entry's own port counts as connected.</p>
+<p>A node whose topology lists its own address connects to itself. That
+connection stays in the list, labelled <code>this node itself</code>, as a sign that the
+topology entry was meant for another node.</p>
+<p>With <code>ENABLE_IP_GEOLOCATION=Y</code>, every public peer address is looked up at
+ip-api.com, 100 addresses per request, and the results are cached next to the
+script in <code>gLiveView.sh.geo</code>.</p>
+<h3 id="connection-use-peer-states-and-scores">Connection use, peer states and scores<a class="headerlink" href="#connection-use-peer-states-and-scores" title="Permanent link">⚓︎</a></h3>
+<p>On cnode and Amaru, peer analysis reads two more columns from the node itself:</p>
 <ul>
-<li><strong>Epoch Progress</strong> - Epoch number and progress is live from the node while date calculation until epoch boundary is based on offline genesis parameters.  </li>
-<li><strong>Block</strong> - The nodes current block height since genesis start.  </li>
-<li><strong>Slot</strong> - The nodes current slot height since current epoch start.  </li>
-<li><strong>Density</strong> - With the current chain parameters(MainNet), a block is created roughly every 20 seconds(<code>activeSlotsCoeff</code>). A slot on MainNet happens every 1 second(<code>slotLength</code>), thus the max chain density can be calculated as <code>slotLength/activeSlotsCoeff = 5%</code>. Normally, the value should fluctuate around this value.  </li>
-<li><strong>Total Tx</strong> - The total number of transactions processed since node start.  </li>
-<li><strong>Pending Tx</strong> - The number of transactions and the bytes(total, in kb) currently in mempool to be included in upcoming blocks.  </li>
-<li><strong>Tip (ref)</strong> - Reference tip is an offline calculation based on genesis values for current slot height since genesis start.  </li>
-<li><strong>Tip (diff) / Status</strong> - Will either show node status as <code>starting|sync xx.x%</code> or if close to reference tip, the tip difference <code>Tip (ref) - Tip (node)</code> to see how far of the tip (diff value) the node is. With current parameters a slot diff up to 40 from reference tip is considered good but it should usually stay below 30. It's perfectly normal to see big differences in slots between blocks. It's the built in randomness at play. To see if a node is really healthy and staying on tip you would need to compare the tip between multiple nodes.  </li>
-<li><strong>Forks</strong> - The number of forks since node start. Each fork means the blockchain evolved in a different direction, thereby discarding blocks. A high number of forks means there is a higher chance of orphaned blocks.  </li>
-<li><strong>Peers In / Out</strong> - Shows how many connections the node has established in and out. See <a href="#peer-analysis">Peer analysis</a> section for how to get more details of incoming and outgoing connections.  </li>
-<li><strong>P2P Mode</strong> </li>
-<li><code>Cold</code> peers indicate the number of inactive but known peers to the node.</li>
-<li><code>Warm</code> peers tell how many established connections the node has.</li>
-<li><code>Hot</code> peers how many established connections are actually active.</li>
-<li><code>Bi-Dir</code>(bidirectional) and <code>Uni-Dir</code>(unidirectional) indicate how the handshake protocol negotiated the connection. The connection between p2p nodes will always be bidirectional, but it will be unidirectional between p2p nodes and non-p2p nodes. </li>
-<li><code>Duplex</code> shows the connections that are actually used in both directions, only bidirectional connections have this potential.</li>
-<li><strong>Mem (RSS)</strong> - RSS is the Resident Set Size and shows how much memory is allocated to cardano-node and that is in RAM. It does not include memory that is swapped out. It does include memory from shared libraries as long as the pages from those libraries are actually in memory. It does include all stack and heap memory.  </li>
-<li><strong>Mem (Live) / (Heap)</strong> - GC (Garbage Collector) values that show how much memory is used for live/heap data. A large difference between them (or the heap approaching the physical memory limit) means the node is struggling with the garbage collector and/or may begin swapping.  </li>
-<li><strong>GC Minor / Major</strong> - Collecting garbage from "Young space" is called a Minor GC. Major (Full) GC is done more rarily and is a more expensive operation. Explaining garbage collection is a topic outside the scope of this documentation and google is your friend for this.  </li>
-<li><strong>Block propagation</strong> - Last Block measures the duration between when the last block was scheduled to be produced and when the node learned about it. Late blocks are blocks whose delay is larger than 5s. If the node is not synching, the number of late blocks needs to stay low. Within &#8531;/5s estimates the chance of observing a delay of &#8531;/5s (based on the delays observed for previous blocks). A healthy node needs to stay above 95% of blocks within 3s. Finally, served blocks counts how many blocks were fetched by "in" peers. If this does not increase for a long time, it means the "in" peers are learning about new blocks from somewhere else (and therefore this node is not contributing towards accelerating the propagation). Overall, these metrics are helpful in tweaking the topology and/or performance of the network links.  </li>
+<li><code>Conn</code> says who uses the connection: <code>out</code> when the node fetches from the
+  peer, <code>in</code> when the peer fetches from the node, <code>dup</code> when both happen over
+  the same duplex connection, and <code>idle</code> when neither does. The letter after
+  it is the hot (<code>H</code>) or warm (<code>W</code>) state: the node's view of the peer for
+  <code>out</code>, the peer's view of the node for <code>in</code>, and both for <code>dup</code>, the node's
+  side first, as in <code>dup H/W</code>. The cell is empty for a connection that was
+  still being set up or closed, or one opened during the analysis.</li>
+<li><code>Score</code> is the number of block headers the peer delivered first plus the
+  number of blocks the node fetched from it first, among the last 180 headers
+  and the last 180 blocks. cardano-node ranks its hot peers by these counts.
+  Only peers the node fetches from can score, so most cells are empty.</li>
 </ul>
-<h6 id="core-section">Core section<a class="headerlink" href="#core-section" title="Permanent link">⚓︎</a></h6>
-<p>If the node is run as a core, identified by the 'forge-about-to-lead' parameter, a second core section is displayed.</p>
+<p>Both come from the node's journal. The node logs only changes to its
+connections, never their current state, so gLiveView needs every line since
+the node started. The first analysis after the node starts reads the whole log
+since then, which takes a few seconds for a day of a busy cardano-node relay's
+log. gLiveView then saves what it found, with the position it read up to, in
+<code>gLiveView.sh.peerstate</code> next to the script, and later analyses read only the
+log written since. If the journal no longer holds the start of the node's run,
+connections opened before that lack what their log lines said: the peer's
+letter on cardano-node, the whole cell on Amaru.</p>
+<p><code>ENABLE_NODE_PEER_STATE=N</code> turns the columns off. Both need the node running
+as a systemd service that logs to the journal, and gLiveView able to read the
+node's journal.</p>
+<h4 id="cardano-node">cardano-node<a class="headerlink" href="#cardano-node" title="Permanent link">⚓︎</a></h4>
 <ul>
-<li><strong>KES period / expiration</strong> - This section contain the current and remaining KES periods as well as a calculated date for the expiration. When getting close to expire date the values will change color.  </li>
-<li>
-<p><strong>Missed slot checks</strong> - A value that show if the node have missed slots for attempting leadership checks (as absolute value and percentage since node startup).<br />
-  !!! info "Missed Slot Leadership Check"  </p>
-<p>Note that while this counter should ideally be close to zero, you would often see a higher value if the node is busy (e.g. paused for garbage collection or busy with reward calculations). A consistently high percentage of missed slots would need further investigation (assistance for troubleshooting can be seeked <a href="https://t.me/CardanoStakePoolWorkgroup">here</a> ), as in extremely remote cases - it can overlap with a slot that your node could be a leader for.</p>
-</li>
-<li>
-<p><strong>Blocks</strong> - If <a href="../cncli/">CNCLI</a> is activated to store blocks created in a blocklog DB, data from this blocklog is displayed. See linked CNCLI documentation for details regarding the different block metrics. If CNCLI is not deployed, block metrics displayed are taken from node metrics and show blocks created by the node since node start.</p>
-</li>
+<li><strong>Connections, the node's side and the score.</strong> When you press <code>a</code>, gLiveView sends the node
+  <code>SIGUSR1</code>, which makes it write its connection manager and peer selection
+  state to its log. The node refreshes its hot and warm sets for this dump at
+  most every 83 seconds, so a peer that changed state in that time can show
+  its previous state, and a node started a minute or two ago shows none.</li>
+<li><strong>The peer's side.</strong> The node logs a line each time a peer promotes or
+  demotes it, which gLiveView follows in the log.</li>
 </ul>
-<h6 id="peer-analysis">Peer analysis<a class="headerlink" href="#peer-analysis" title="Permanent link">⚓︎</a></h6>
-<p>A manual peer analysis can be triggered by key press <code>p</code>. A latency test will be done on incoming and outgoing connections to the node.</p>
-<div class="admonition warning">
-<p class="admonition-title">Note</p>
-<p>Note that with P2P enabled, an incoming/outgoing connection can be reused for bi-directional traffic. There isnt a way to distinctly identify the P2P peer's direction yet for a given IP.</p>
-</div>
-<p>Outgoing connections(peers in topology file), ping type used is done in this order:<br />
-1. cncli - If available, this gives the most accurate measure as it checks the entire handshake process against the remote peer.<br />
-2. ss - Sends a TCP SYN package to ping the remote peer on the <code>cardano-node</code> port. Should give ~100% success rate.<br />
-2. tcptraceroute - Same as ss.<br />
-3. ping - fallback method using ICMP ping against IP. Will only work if firewall of remote peer accept ICMP traffic.  </p>
-<p>For incoming connections, only ICMP ping is used as remote peer port is unknown. It's not uncommon to see many undetermined peers for incoming connections as it's a good security practice to disable ICMP in firewall.</p>
-<p>Once the analysis is finished, it will display the RTTs (return-trip times) for the peers and group them in ranges 0-50, 50-100, 100-200, 200&lt;. The analysis is <strong>NOT</strong> live. Press <code>[h] Home</code> to go back to default view or <code>[i] Info</code> to show in-script help text. <code>Up</code> and <code>Down</code> arrow keys is used to select incoming or outgoing detailed list of IPs and their RTT value. <code>Left (&lt;)</code> and <code>Right (&gt;)</code> arrow keys can be used to navigate the pages in the selected list.</p>
-<h5 id="troubleshootingcustomisations">Troubleshooting/Customisations<a class="headerlink" href="#troubleshootingcustomisations" title="Permanent link">⚓︎</a></h5>
-<p>In case you run into trouble while running the script, you might want to edit <code>env</code> &amp; <code>gLiveView.sh</code> and look at User Variables section. You can override the values if the automatic detection do not provide the right information, but we would appreciate if you could also notify us by raising an issue against the <a href="https://github.com/cardano-community/guild-operators/issues">GitHub repository</a>:</p>
-<p><strong>gLiveView.sh</strong>
+<p>Connections are told apart by the ports on both ends, so two connections to
+the same peer each show their own use. This needs cardano-node to log JSON
+(<code>Stdout MachineFormat</code>), with <code>Net.ConnectionManager.Remote</code>,
+<code>Net.InboundGovernor.Remote</code> and <code>Net.PeerSelection</code> traced at <code>Info</code>, as in
+the Guild configuration, and gLiveView to run as the node's user, so that it
+can signal the node.</p>
+<p>Each analysis adds the dump to the node's log, about 100 KB for a relay with
+400 connections. journald splits lines longer than 48 KiB, and gLiveView joins
+them again. Other tools that read the node's log, such as openBlockPerf, may
+log a parse warning for each part.</p>
+<h4 id="amaru_1">Amaru<a class="headerlink" href="#amaru_1" title="Permanent link">⚓︎</a></h4>
+<p>Amaru logs, at <code>Info</code>, each connection's handshake, its own use of the
+connection and the peer's: <code>none</code>, <code>maintenance</code> (warm) or <code>diffusion</code> (hot).
+Once it follows the tip, it also logs which peer announced each header and
+delivered each block first, so <code>Score</code> stays empty while it catches up.
+gLiveView counts those first deliveries itself, in the same window
+cardano-node keeps. Amaru is never signalled: it does not handle <code>SIGUSR1</code>.</p>
+<p>Amaru knows a connection by the peer's address and, by default, dials out from
+its listen port, so connections are matched by the peer's address and port.
+Its connection to the local OpenTelemetry collector is left out of the list.</p>
+<p>This needs Amaru's default text log, as the Guild profile sets it:
+<code>AMARU_LOG</code> with <code>amaru=info</code> and <code>amaru::blockperf=debug</code>, and
+<code>AMARU_LOG_JSON=false</code>. Without the second part the connections still show, but
+<code>Score</code> stays empty, because Amaru logs the first deliveries at debug level.</p>
+<h4 id="filters">Filters<a class="headerlink" href="#filters" title="Permanent link">⚓︎</a></h4>
+<p>With the node's data, the filter row adds:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Filter</th>
+<th>Choices</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>d</code></td>
+<td>Direction</td>
+<td>All, Out, In, Duplex. Out and In include duplex connections, as the node's connection counters do.</td>
+</tr>
+<tr>
+<td><code>s</code></td>
+<td>State</td>
+<td>Any, Hot, Warm. The state on the chosen direction's side, or the hotter side for All and Duplex.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="refresh-behavior">Refresh behavior<a class="headerlink" href="#refresh-behavior" title="Permanent link">⚓︎</a></h2>
+<p>gLiveView collects the node's metrics every <code>REFRESH_RATE</code> seconds. Clocks,
+countdowns and the tip gap move every second in between, without asking the
+node again. What only one page needs, such as the connection list or the
+journal, is read only while that page is on screen.</p>
+<p>Each frame is built in full, but only the terminal rows whose content changed
+are written, inside synchronized output (DEC mode 2026), so terminals that
+support it, such as iTerm2, kitty, WezTerm, Windows Terminal and recent tmux,
+show each update in one step. The terminal size is checked on every pass, so
+a resize is followed even where no resize signal arrives, as under <code>su -c</code>.</p>
+<p>Slow work never blocks the page: peer analysis, the protocol parameters, the
+pool data, block details and pool list from Koios, and the Mithril signer's
+metrics are read by background jobs whose results the page picks up when they
+are ready. The block list reads only the new lines of the node's journal on
+each collection.</p>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">⚓︎</a></h2>
+<p>gLiveView treats node-process discovery and metric collection separately. If
+either fails, the rail and the epoch panel say whether the node is stopped,
+failed, restarting, starting, or its metrics are not answering, and gLiveView
+keeps trying every <code>REFRESH_RATE</code> seconds; it does not render a stale scrape,
+and it does not exit. What a stopped or starting node is doing comes from its
+systemd service and its journal, which the node's own user can read.</p>
+<p>Check the implementation's endpoint directly:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># cnode or Dingo, with the default port</span>
+curl<span class="w"> </span>--fail<span class="w"> </span>http://127.0.0.1:12798/metrics
+
+<span class="c1"># Amaru&#39;s local bridge</span>
+curl<span class="w"> </span>--fail<span class="w"> </span>http://127.0.0.1:8889/metrics
+
+<span class="c1"># Amaru: inspect both node and collector units</span>
+<span class="s2">&quot;</span><span class="si">${</span><span class="nv">NODE_HOME</span><span class="si">}</span><span class="s2">/scripts/amaru.sh&quot;</span><span class="w"> </span>status
+</code></pre></div>
+<p>The Mithril signer's metrics, from the host gLiveView runs on:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>--fail<span class="w"> </span>http://127.0.0.1:9090/metrics<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">&#39;^mithril_signer_&#39;</span>
+</code></pre></div>
+<p>For Amaru, a healthy node without port 8889 normally means the collector unit
+or configuration needs attention. Dingo binds its metrics listener to
+<code>metricsBindAddr</code>, loopback in the Guild profile. If you set
+<code>DINGO_METRICS_AUTH_TOKEN</code> in <code>dingo.env</code>, gLiveView sends it automatically;
+add <code>-H "Authorization: Bearer &lt;token&gt;"</code> to the <code>curl</code> check above.</p>
+<p>Two deployments on one host must not share a metrics port. gLiveView shows
+nothing for a node whose process is not running, even when another node
+answers on the port it expects.</p>
+<p>If automatic discovery is wrong, review <code>env</code>, the implementation environment,
+and the User Variables section of <code>gLiveView.sh</code>. Report reproducible adapter
+or rendering problems through the <a href="https://github.com/cardano-community/guild-operators/issues">Guild Operators issue
+tracker</a>.</p>
+<h2 id="user-variables">User variables<a class="headerlink" href="#user-variables" title="Permanent link">⚓︎</a></h2>
 <div class="highlight"><pre><span></span><code><span class="c1">######################################</span>
 <span class="c1"># User Variables - Change as desired #</span>
 <span class="c1">######################################</span>
 
-<span class="nv">NODE_NAME</span><span class="o">=</span><span class="s2">&quot;Cardano Node&quot;</span><span class="w">                  </span><span class="c1"># Change your node&#39;s name prefix here, keep at or below 19 characters!</span>
-<span class="nv">REFRESH_RATE</span><span class="o">=</span><span class="m">2</span><span class="w">                            </span><span class="c1"># How often (in seconds) to refresh the view (additional time for processing and output may slow it down)</span>
-<span class="nv">LEGACY_MODE</span><span class="o">=</span><span class="nb">false</span><span class="w">                         </span><span class="c1"># (true|false) If enabled unicode box-drawing characters will be replaced by standard ASCII characters</span>
-<span class="nv">RETRIES</span><span class="o">=</span><span class="m">3</span><span class="w">                                 </span><span class="c1"># How many attempts to connect to running Cardano node before erroring out and quitting</span>
-<span class="nv">PEER_LIST_CNT</span><span class="o">=</span><span class="m">6</span><span class="w">                           </span><span class="c1"># Number of peers to show on each in/out page in peer analysis view</span>
-<span class="nv">THEME</span><span class="o">=</span><span class="s2">&quot;dark&quot;</span><span class="w">                              </span><span class="c1"># dark  = suited for terminals with a dark background</span>
-<span class="w">                                          </span><span class="c1"># light = suited for terminals with a bright background</span>
-<span class="nv">ENABLE_IP_GEOLOCATION</span><span class="o">=</span><span class="s2">&quot;Y&quot;</span><span class="w">                 </span><span class="c1"># Enable IP geolocation on outgoing and incoming connections using ip-api.com</span>
-</code></pre></div></p>
+<span class="c1">#NODE_NAME=&quot;&quot;                             # Name shown for this node</span>
+<span class="c1">#REFRESH_RATE=2                           # Seconds between metric collections</span>
+<span class="c1">#GLV_THEME=&quot;&quot;                             # default | hydra-after-dark</span>
+<span class="c1">#GLV_COLORS=&quot;&quot;                            # truecolor | 256 | none</span>
+<span class="c1">#SHOW_NODE_LOGO=Y                         # Show the node&#39;s logo in the full rail</span>
+<span class="c1">#ENABLE_IP_GEOLOCATION=Y                  # Geolocate peer addresses</span>
+<span class="c1">#POOL_ID=&quot;&quot;                               # Pool ID for the pool data, bech32 or hex</span>
+<span class="c1">#POOL_HISTORY_EPOCHS=5                    # Epochs shown at a time in the epoch history</span>
+<span class="c1">#ENABLE_NODE_PEER_STATE=Y                 # Read peer data from the node&#39;s journal</span>
+<span class="c1">#GLV_PULSE=Y                              # A new error pulses in the rail until the Notices page has been open</span>
+</code></pre></div>
+<p>A script update keeps the variables you already have. <code>SHOW_NODE_LOGO</code> from
+gLiveView 1 still works, and <code>false</code> hides the logo as <code>N</code> does. The ones
+gLiveView 1 used and gLiveView 2 does not (<code>REPAINT_RATE</code>, <code>LEGACY_MODE</code>,
+<code>RETRIES</code>, <code>PEER_LIST_CNT</code>, <code>THEME</code>, <code>LATENCY_TOOLS</code>, <code>CNCLI_CONNECT_ONLY</code>,
+<code>HIDE_DUPLICATE_IPS</code>, <code>VERBOSE</code>, <code>GLV_LOG</code>) stay in the file and have no
+effect.</p>
+<h2 id="upstream-metric-references">Upstream metric references<a class="headerlink" href="#upstream-metric-references" title="Permanent link">⚓︎</a></h2>
+<ul>
+<li><a href="https://developers.cardano.org/docs/operate-a-stake-pool/node-monitoring/">cardano-node monitoring and metrics</a></li>
+<li><a href="https://github.com/blinklabs-io/dingo/blob/main/ledger/forging/metrics.go">Dingo forging metric definitions</a></li>
+<li><a href="https://github.com/blinklabs-io/dingo/blob/main/ledger/metrics.go">Dingo ledger metric definitions</a></li>
+<li><a href="https://github.com/pragma-org/amaru/blob/main/crates/amaru-metrics/src/consensus.rs">Amaru consensus metric definitions</a></li>
+<li><a href="https://github.com/pragma-org/amaru/blob/main/crates/amaru-metrics/src/system.rs">Amaru system metric definitions</a></li>
+<li><a href="https://github.com/pragma-org/amaru/blob/main/crates/amaru-metrics/src/mempool.rs">Amaru mempool metric definitions</a></li>
+<li><a href="https://github.com/IntersectMBO/mithril/blob/main/mithril-signer/src/metrics/service.rs">Mithril signer metric definitions</a></li>
+</ul>
 
 
 

@@ -1,0 +1,2051 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://cardano-community.github.io/guild-operators/Build/node-implementations/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../overrides/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+    
+    
+      
+        <title>Node implementation deployment architecture - Guild Operators</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../overrides/custom.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+  
+
+
+  
+  
+
+<script id="__analytics">function __md_analytics(){function e(){dataLayer.push(arguments)}window.dataLayer=window.dataLayer||[],e("js",new Date),e("config","G-MLM58HW7RF"),document.addEventListener("DOMContentLoaded",(function(){document.forms.search&&document.forms.search.query.addEventListener("blur",(function(){this.value&&e("event","search",{search_term:this.value})}));document$.subscribe((function(){var t=document.forms.feedback;if(void 0!==t)for(var a of t.querySelectorAll("[type=submit]"))a.addEventListener("click",(function(a){a.preventDefault();var n=document.location.pathname,d=this.getAttribute("data-md-value");e("event","feedback",{page:n,data:d}),t.firstElementChild.disabled=!0;var r=t.querySelector(".md-feedback__note [data-md-value='"+d+"']");r&&(r.hidden=!1)})),t.hidden=!1})),location$.subscribe((function(t){e("config","G-MLM58HW7RF",{page_path:t.pathname})}))}));var t=document.createElement("script");t.async=!0,t.src="https://www.googletagmanager.com/gtag/js?id=G-MLM58HW7RF",document.getElementById("__analytics").insertAdjacentElement("afterEnd",t)}</script>
+  
+    <script>"undefined"!=typeof __md_analytics&&__md_analytics()</script>
+  
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="green" data-md-color-accent="green">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#node-implementation-deployment-architecture" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Guild Operators" class="md-header__button md-logo" aria-label="Guild Operators" data-md-component="logo">
+      
+  <img src="../../overrides/guildicon.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Guild Operators
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Node implementation deployment architecture
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="green" data-md-color-accent="green"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="green"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/cardano-community/guild-operators" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    cardano-community/guild-operators
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Guild Operators" class="md-nav__button md-logo" aria-label="Guild Operators" data-md-component="logo">
+      
+  <img src="../../overrides/guildicon.png" alt="logo">
+
+    </a>
+    Guild Operators
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/cardano-community/guild-operators" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    cardano-community/guild-operators
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../basics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Basics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build and Run
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Build and Run
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../node-cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Node & CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dbsync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DBSync
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grest/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Koios gRest
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../offchain-metadata-tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offchain Metadata Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scripts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Scripts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Scripts/env/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Common env
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Koios SPO Tools
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Koios SPO Tools
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_2_1" id="__nav_4_2_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CNTools
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_4_2_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2_1">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    CNTools
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Scripts/cntools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Scripts/cntools-common/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Common Tasks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Scripts/cntools-changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Scripts/gliveview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gLiveView
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Scripts/cncli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CNCLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_4" id="__nav_4_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mithril
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Mithril
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Mithril/mithril-overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Scripts/mithril-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Scripts/mithril-signer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Scripts/mithril-relay/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Relay
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docker
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Docker
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../docker/docker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../docker/build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../docker/run/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../docker/tips/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tips
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Appendix
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Appendix/postgres/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sample Postgres Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../grest-meets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GRest meet summaries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#dispatcher-and-implementation-profiles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dispatcher and implementation profiles
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#deployment-manifest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deployment manifest
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#shared-helpers-and-node-adapters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shared helpers and node adapters
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Shared helpers and node adapters">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#common-monitoring-contract" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Common monitoring contract
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#current-helper-compatibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Current helper compatibility
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#component-owned-systemd-units" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Component-owned systemd units
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#release-policy-maintenance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Release policy maintenance
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="node-implementation-deployment-architecture">Node implementation deployment architecture<a class="headerlink" href="#node-implementation-deployment-architecture" title="Permanent link">⚓︎</a></h1>
+<p>Guild Operators can deploy one of three Cardano node implementations through
+the same <code>guild-deploy.sh</code> entrypoint:</p>
+<table>
+<thead>
+<tr>
+<th>Implementation</th>
+<th>Selector</th>
+<th>Default folder</th>
+<th>Networks</th>
+<th>Deployment status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>cardano-node</td>
+<td><code>cnode</code></td>
+<td><code>/opt/cardano/cnode</code></td>
+<td>mainnet, preprod, preview, dijkstra, musashi</td>
+<td>Default, supported deployment</td>
+</tr>
+<tr>
+<td>Dingo</td>
+<td><code>dingo</code></td>
+<td><code>/opt/cardano/dingo</code></td>
+<td>mainnet, preprod, preview, dijkstra, musashi</td>
+<td>Experimental relay deployment, plus block production on the testnets</td>
+</tr>
+<tr>
+<td>Amaru</td>
+<td><code>amaru</code></td>
+<td><code>/opt/cardano/amaru</code></td>
+<td>mainnet, preprod, preview</td>
+<td>Experimental rolling-release deployment, relay or block producer</td>
+</tr>
+</tbody>
+</table>
+<p>Omitting <code>-i</code> selects <code>cnode</code>, preserving the existing install path and
+behavior:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">GUILD_DEPLOY</span><span class="o">=</span>https://raw.githubusercontent.com/cardano-community/guild-operators/master/scripts/cnode-helper-scripts/guild-deploy.sh
+bash<span class="w"> </span>&lt;<span class="o">(</span>curl<span class="w"> </span>-sSfL<span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">GUILD_DEPLOY</span><span class="si">}</span><span class="s2">&quot;</span><span class="o">)</span><span class="w"> </span>-n<span class="w"> </span>mainnet<span class="w"> </span>-s<span class="w"> </span>pd
+bash<span class="w"> </span>&lt;<span class="o">(</span>curl<span class="w"> </span>-sSfL<span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">GUILD_DEPLOY</span><span class="si">}</span><span class="s2">&quot;</span><span class="o">)</span><span class="w"> </span>-i<span class="w"> </span>dingo<span class="w"> </span>-n<span class="w"> </span>preview<span class="w"> </span>-s<span class="w"> </span>pd
+bash<span class="w"> </span>&lt;<span class="o">(</span>curl<span class="w"> </span>-sSfL<span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">GUILD_DEPLOY</span><span class="si">}</span><span class="s2">&quot;</span><span class="o">)</span><span class="w"> </span>-i<span class="w"> </span>amaru<span class="w"> </span>-n<span class="w"> </span>preprod<span class="w"> </span>-s<span class="w"> </span>pd
+</code></pre></div>
+<p>Each deployment installs its own copy as <code>${NODE_HOME}/scripts/guild-deploy.sh</code>;
+later refreshes run that copy.</p>
+<p>Alternate implementations require an explicit network on their initial
+deployment. A later run against an existing, valid <code>.deployment.json</code> may omit
+<code>-n</code>; the dispatcher restores and validates the recorded network. Alternate
+profiles reject cnode-only selective-install flags. The shared <code>w</code> flag
+installs the pinned <code>cardano-hw-cli</code> and host device rules for any
+implementation, and the shared <code>x</code> flag installs Cardano Signer. Dingo and
+Amaru can select relay or block-producer mode. All
+three profiles install the CNTools 14 launcher and modular interface skeleton.</p>
+<h2 id="dispatcher-and-implementation-profiles">Dispatcher and implementation profiles<a class="headerlink" href="#dispatcher-and-implementation-profiles" title="Permanent link">⚓︎</a></h2>
+<p>The downloaded <code>guild-deploy.sh</code> is the common dispatcher. It:</p>
+<ol>
+<li>parses and validates common arguments;</li>
+<li>chooses the implementation-specific default for <code>-t</code>;</li>
+<li>protects an existing target from implementation or network collisions;</li>
+<li>restores the stored repository, branch, network, and service identity from
+   <code>.deployment.json</code> (an explicitly configured network must match);</li>
+<li>makes one shallow checkout of that exact repository branch and records its
+   commit revision;</li>
+<li>loads the selected profile and all Guild-owned payloads from that checkout;</li>
+<li>runs the profile with the manifest marked <code>deploying</code>, marks it <code>deployed</code>
+   once the profile has installed scripts and configuration, and after the
+   remaining steps succeed installs the current dispatcher in the target
+   <code>scripts</code> directory and records the final manifest.</li>
+</ol>
+<p>The bootstrap file does not download profiles or payload files one by one.
+Every Guild-owned file comes from the same temporary checkout, while external
+release APIs and checksum-verified binary downloads retain their existing
+flows. The checkout must have no modified tracked files, and each profile
+preflights its required shell, JSON, and template payloads before changing the
+node target. Deployment, branch changes, and common-runtime refreshes also take
+the same target-wide lock; concurrent writers fail without partially
+interleaving files or metadata. Guild-deploy reads the stored source selection
+under that lock, releases it while cloning, then verifies under a new lock that
+the target did not change before the checkout is applied.</p>
+<p>The checkout dispatcher carries a small snapshot-capability marker. A branch
+or tag from before snapshot deployment fails with an instruction to use its
+matching historical <code>guild-deploy.sh</code>; it never falls back to that dispatcher's
+former per-file download flow. A failed clone falls back to <code>master</code> only when
+Git can confirm that the requested remote branch or tag does not exist.</p>
+<p>Implementation-specific work remains separate:</p>
+<ul>
+<li><code>scripts/cnode-helper-scripts/deploy-cnode.sh</code> retains the established
+  cardano-node deployment behavior and selective flags;</li>
+<li><code>scripts/dingo-helper-scripts/deploy-dingo.sh</code> installs Dingo's node
+  layout, rolling release, independently pinned CLI companion, configuration,
+  launcher, adapter, common gLiveView dashboard, and CNTools framework;</li>
+<li><code>scripts/amaru-helper-scripts/deploy-amaru.sh</code> installs Amaru's node
+  layout, rolling release, environment, launcher, adapter, managed
+  OpenTelemetry bridge, common gLiveView dashboard, and CNTools framework.</li>
+</ul>
+<p>This split keeps each node's bootstrap, configuration, and command-line
+semantics in its own profile. It intentionally does not introduce a generic
+<code>node.sh</code>.</p>
+<p>The dispatcher is also the only deployment script with an editable
+user-variable section. It owns common inputs such as implementation, network,
+repository, branch, target, port, and download timeouts. Implementation
+profiles are internal, source-only modules: they validate the dispatcher
+contract, derive their action state from <code>-s</code>, and contain only
+implementation-specific deployment logic. cnode's optional db-sync omission
+for controlled container builds is exposed as a clearly cnode-specific
+dispatcher setting rather than a hidden profile variable.
+Hardware-wallet deployment is common rather than node-specific. The <code>-s w</code>
+flow reads <code>files/node-implementations/common/release.json</code>, verifies the
+selected architecture archive and its reported version, installs
+<code>cardano-hw-cli</code> in <code>${NODE_HOME}/bin</code>, and applies the pinned Ledger and Trezor
+udev rules. Those rules are host-wide, so the last <code>-s w</code> deployment on a host
+sets them. Set <code>GUILD_SKIP_HARDWARE_WALLET_RULES=Y</code> only when the host manages
+device permissions itself, such as for a containerized deployment.
+Cardano Signer, which CNTools needs for Catalyst (CIP-36) keys and Calidus
+(CIP-88) registrations, is common in the same way. The <code>-s x</code> flow reads the
+same manifest, resolves the newest stable <code>gitmachtl/cardano-signer</code> release
+from GitHub, refuses one older than its <code>minimumVersion</code> (1.24.0), verifies the
+archive against the SHA-256 digest GitHub publishes, and installs
+<code>cardano-signer</code> in <code>${NODE_HOME}/bin</code> once the staged binary reports that
+release's version.</p>
+<p>The dispatcher also gives every implementation the same package-manager
+experience. <code>PACKAGE_MANAGER_OUTPUT=compact</code> is the default: successful
+<code>apt-get</code>, <code>dnf</code>, and <code>yum</code> calls report transaction totals, changed packages,
+and notices or warnings without streaming download and unpacking progress.
+Failures show bounded diagnostics and a short output tail, retain the full
+private log at a reported path, and preserve the package manager's exit status.
+Set <code>PACKAGE_MANAGER_OUTPUT=verbose</code> to stream the raw output when
+troubleshooting.</p>
+<p>Every binary a deployment runs lives in <code>${NODE_HOME}/bin</code>, with its normal
+name, so deployments of the same OS user can't affect each other. This includes
+<code>cardano-hw-cli</code>, <code>cardano-signer</code> and <code>gum</code>. Only the build toolchain (GHCup, GHC, Cabal) stays
+per user. Guild scripts and services find these binaries without any <code>PATH</code>
+change; for commands typed by hand, use
+<code>source ${NODE_HOME}/scripts/activate</code> (see
+<a href="../../basics/#several-deployments">Several deployments under one user</a>). Amaru also installs the pinned
+<code>otelcol-contrib</code> executable used by its local metrics bridge. Every
+implementation has reviewed release metadata under
+<code>files/node-implementations/&lt;implementation&gt;/release.json</code>. The profiles
+select Linux architecture artifacts from that metadata and verify SHA-256
+digests before extraction. cnode uses reviewed, concrete node artifacts;
+Dingo and Amaru resolve their newest published non-draft GitHub release,
+including prereleases, and require the selected asset's GitHub-published
+digest. cardano-cli is represented as a separately owned companion entry in
+the cnode, Dingo, and Amaru manifests because it is released independently.
+The explicit versions may diverge without overwriting each other's binaries.
+A network that needs other versions overrides them in <code>networks/&lt;network&gt;.json</code>
+next to <code>release.json</code>; see
+<a href="../cnode/#network-versions">Networks with their own versions</a>.
+Amaru's OpenTelemetry Collector also remains independently pinned.</p>
+<p>Network templates follow the same implementation namespace:</p>
+<div class="highlight"><pre><span></span><code>files/configs/&lt;implementation&gt;/&lt;network&gt;/
+</code></pre></div>
+<p>The current cnode profile uses only <code>files/configs/cnode/&lt;network&gt;</code>. Historical
+release tags retain the former <code>files/configs/&lt;network&gt;</code> layout for operators
+who intentionally deploy an older tagged version.</p>
+<h2 id="deployment-manifest">Deployment manifest<a class="headerlink" href="#deployment-manifest" title="Permanent link">⚓︎</a></h2>
+<p>Every successful deployment owns one manifest at
+<code>${NODE_HOME}/.deployment.json</code>. It is deployment metadata, not node
+configuration:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;schemaVersion&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;deploymentStatus&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;deployed&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;implementation&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;dingo&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;network&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;preview&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;branch&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;master&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;repository&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;cardano-community/guild-operators&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;sourceRevision&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;0123456789abcdef0123456789abcdef01234567&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;serviceName&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;dingo&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;nodeVersion&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;vX.Y.Z (commit REVISION)&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;targetNodeVersion&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;latest&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;metricsProvider&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;prometheus&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;capabilities&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;n2c&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;localCli&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;metrics&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;forging&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><code>nodeVersion</code> is the first version line reported by the executable actually
+installed in <code>${NODE_HOME}/bin</code> (or, if absent there, <code>$HOME/.local/bin</code> and then
+the selected executable on <code>PATH</code>). It is empty if no executable is installed. <code>targetNodeVersion</code> is
+the release policy selected by the deployment profile, even when <code>-s d</code> was
+not requested. It is a concrete cnode version and <code>latest</code> for Dingo or Amaru.
+This distinction prevents rolling release metadata from being mistaken for
+the binary currently on the host.</p>
+<p><code>sourceRevision</code> is the exact Git commit used for the dispatcher runtime,
+profile, and Guild-owned payload files in that deployment. The invoking
+dispatcher's editable user-variable header is preserved separately. Older
+manifests without this field remain readable during migration; every new
+successful deployment records it.</p>
+<p>The dispatcher validates the complete version-1 manifest and refuses to reuse
+a manifest-owned folder with malformed or incomplete metadata, a different
+implementation or network, or a service name that does not match the target
+folder. Common helpers and alternate launchers apply the same fail-closed
+rule. Configuration and chain data are never automatically converted between
+implementations.</p>
+<p>On both first installs and updates, the dispatcher records
+<code>deploymentStatus: "deploying"</code> after ensuring the target layout exists and
+before the profile changes scripts or configuration. This makes an
+interrupted operation visible and safely resumable. Helpers refuse to consume
+an unfinished manifest. The status changes to <code>"deployed"</code> as soon as the
+profile has installed scripts and configuration, which is all the node and
+its helpers need. A later step that fails, such as a binary or tool download,
+is reported but leaves the node able to start; re-run the dispatcher to
+finish it.</p>
+<p>The manifest replaces <code>scripts/.env_branch</code>. On the first successful update of
+a legacy cnode deployment, the old branch value is imported and the sidecar is
+moved into <code>scripts/archive</code>. Supplying <code>-b</code> to the dispatcher or a compatible
+updating helper writes the new branch to <code>.deployment.json</code> atomically while
+preserving the other fields.</p>
+<p>That recorded branch remains the source of truth for helper self-updates. If
+it disappears upstream or cannot be verified, those updates stop without
+replacing files; they do not silently fetch <code>master</code>. The dispatcher is the
+explicit recovery path: <code>guild-deploy.sh -b &lt;branch&gt;</code> selects a replacement
+branch, while a dispatcher invocation whose selected or stored branch is
+unavailable warns, falls back to <code>master</code>, and records <code>master</code> if deployment
+continues successfully.</p>
+<h2 id="shared-helpers-and-node-adapters">Shared helpers and node adapters<a class="headerlink" href="#shared-helpers-and-node-adapters" title="Permanent link">⚓︎</a></h2>
+<p>There is one canonical copy of implementation-neutral tools under
+<code>scripts/common-helper-scripts</code>:</p>
+<div class="highlight"><pre><span></span><code>common-helper-scripts/
+├── env
+├── gLiveView.sh
+├── cntools.sh                  # stable public launcher
+├── cntools/
+│   ├── VERSION
+│   ├── cntools_main.sh
+│   ├── core/
+│   ├── lib/
+│   └── modules/
+└── lib/
+    ├── deployment.library
+    ├── env.library
+    ├── node-api.library
+    └── systemd.library
+</code></pre></div>
+<p>The common <code>env</code> reads <code>.deployment.json</code>, loads shared functions, and then
+loads the selected adapter from <code>scripts/adapters/&lt;implementation&gt;.adapter</code>.
+Adapters declare capabilities and translate implementation-specific paths,
+process discovery, metrics, and local interfaces into the shared API.
+The common <code>env</code>, four common libraries, and selected adapter are staged and
+shell-validated as one bundle. Replacement is atomic as a bundle: a failed
+download, validation, move, or catchable termination restores the complete
+preceding runtime rather than leaving mixed generations.</p>
+<p>Guild Deploy installs the stable <code>scripts/cntools.sh</code> launcher and complete
+CNTools application tree from the selected snapshot. Use Guild Deploy to
+install or refresh CNTools rather than downloading individual application files.</p>
+<p>CNTools offers wallet, funds, pool, governance, asset and backup workflows.
+Local-node support depends on the selected implementation's interfaces and
+companion tools; Koios light mode and offline signing provide separate paths.
+Amaru has no compatible local query socket. See the
+<a href="../../Scripts/cntools/">CNTools guide</a> for modes, available actions and requirements.</p>
+<h3 id="common-monitoring-contract">Common monitoring contract<a class="headerlink" href="#common-monitoring-contract" title="Permanent link">⚓︎</a></h3>
+<p>All three profiles install the same canonical <code>gLiveView.sh</code>. The selected
+adapter translates its native metric names into a normalized availability
+registry. gLiveView then renders only the metrics observed in the latest
+successful scrape; it does not turn an unsupported or missing sample into a
+zero. All profiles use the same pages, and the layout follows the size of
+the terminal. The chain figures place the local block and slot beside a
+normalized tip gap and do not show the calculated reference slot as a
+separate value. Static node, network, deployment, and runtime metadata is on
+the Node &amp; network page (<code>n</code>) instead of the live pages.</p>
+<p>Compatible aggregate peer-set and process measurements use common fields.
+Dingo additionally contributes availability-gated Go runtime, database, cache,
+and nonzero diagnostic counters. Amaru contributes availability-gated process,
+mempool, and consensus measurements. Metrics from the OpenTelemetry
+Collector's own runtime are not presented as Amaru node metrics.</p>
+<p>Metric cells and metadata fields use bounded formatting to preserve the fixed
+terminal layout. Each refresh updates only rows whose content changed. A
+periodic whole-frame reconciliation redraws rows without clearing the terminal
+first, so stale content is corrected without an avoidable blank-screen repaint.</p>
+<p>The rail always identifies the connected implementation: <code>cardano-node</code>,
+<code>Dingo</code>, or <code>Amaru</code>, with its logo under the title when the full rail has room
+for it. cnode and Dingo expose native Prometheus
+endpoints. Amaru emits OTLP; its documented <code>:8889</code> endpoint is supplied by
+Amaru's reference OpenTelemetry Collector configuration rather than the node
+binary. The Guild deployment installs a minimal, host-safe form of that
+upstream bridge. It receives metrics, traces, and logs over OTLP/gRPC on
+<code>127.0.0.1:4317</code> and exposes Prometheus-formatted metrics on
+<code>127.0.0.1:8889</code>. Both Amaru monitoring endpoints are loopback-only.</p>
+<p>For Dingo and Amaru, <code>capabilities.forging: true</code> records that the
+implementation profile can forge; it does not claim that every deployed
+process is a producer. The launcher selects the live role from the complete
+operational hot-key set. gLiveView confirms it from Dingo's <code>forging_enabled</code>
+metric and, for Amaru, from the operational-certificate gauges that only its
+forge stage exports. Such a producer uses the common KES and block-production
+display. The leader schedule and the block results come from the block log,
+which CNCLI keeps for cnode and <code>amaru-leaderlog.sh</code> for Amaru. The node's own view of each connection in peer analysis is
+available for cnode and Amaru. See the
+<a href="../../Scripts/gliveview/">gLiveView guide</a> for the displayed metric groups.</p>
+<h2 id="current-helper-compatibility">Current helper compatibility<a class="headerlink" href="#current-helper-compatibility" title="Permanent link">⚓︎</a></h2>
+<table>
+<thead>
+<tr>
+<th>Tool or interface</th>
+<th>cnode</th>
+<th>Dingo</th>
+<th>Amaru</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Node launcher and systemd unit</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Shared environment and adapter</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>gLiveView</td>
+<td>Yes, native Prometheus</td>
+<td>Yes, native Prometheus</td>
+<td>Yes, managed OTLP-to-Prometheus bridge</td>
+</tr>
+<tr>
+<td>CNTools 14 interface</td>
+<td>Skeleton only</td>
+<td>Skeleton only</td>
+<td>Skeleton only</td>
+</tr>
+<tr>
+<td>cardano-cli local queries</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>No compatible node-to-client socket</td>
+</tr>
+<tr>
+<td>db-sync, Ogmios, standalone Mithril helpers</td>
+<td>Existing support</td>
+<td>Not deployed; Dingo has its own Mithril bootstrap and signer</td>
+<td>Not deployed</td>
+</tr>
+<tr>
+<td>Block production</td>
+<td>Yes</td>
+<td>Experimental on the testnets, not on mainnet</td>
+<td>Experimental</td>
+</tr>
+<tr>
+<td>Leader schedule in the block log</td>
+<td>CNCLI, with block results</td>
+<td>No; gLiveView shows the next slot Dingo reports</td>
+<td><code>amaru-leaderlog.sh</code>, with block results</td>
+</tr>
+</tbody>
+</table>
+<p>Dingo samples carry an upstream <code>network</code> label; the shared parser accepts
+labelled and unlabelled Prometheus samples. Amaru samples pass through
+OpenTelemetry and may use scientific notation. The normalization requested in
+<a href="https://github.com/cardano-community/guild-operators/issues/1912">issue #1912</a>
+is part of the common parser. In both cases, metric availability—not the node
+selector—drives whether a dashboard cell is shown.</p>
+<p>See the implementation guides for exact bootstrap, firewall, and storage
+details:</p>
+<ul>
+<li><a href="../cnode/">cnode deployment profile</a></li>
+<li><a href="../dingo/">Dingo deployment profile</a></li>
+<li><a href="../amaru/">Amaru deployment profile</a></li>
+<li><a href="../node-cli/">Building cardano-node and cardano-cli</a></li>
+</ul>
+<h2 id="component-owned-systemd-units">Component-owned systemd units<a class="headerlink" href="#component-owned-systemd-units" title="Permanent link">⚓︎</a></h2>
+<p>The legacy <code>deploy-as-systemd.sh</code> orchestrator has been removed. Each script
+now installs and manages the units it owns, using the common
+<code>systemd.library</code>. Existing <code>-d</code> install aliases remain where they already
+existed.</p>
+<p>New units contain both a Guild Operators marker and the exact owning launcher
+path. Install and remove operations refuse to touch an unrelated same-name
+unit, including a unit owned by another Guild deployment on the same host. If
+the expected unit file is absent, removal is a no-op rather than disabling an
+unverified same-name transient or vendor unit. Recognized units from the old
+orchestrator are migrated through a component-specific legacy signature, so
+existing operators can still replace or remove them safely.</p>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>cnode</td>
+<td><code>cnode.sh -d</code> or <code>cnode.sh systemd install\|remove\|status\|reload</code>; <code>reload</code> sends SIGHUP to the running node</td>
+</tr>
+<tr>
+<td>db-sync, submit-api, Ogmios, Mithril signer</td>
+<td><code>&lt;script&gt; systemd install\|remove\|status</code></td>
+</tr>
+<tr>
+<td>Dingo</td>
+<td><code>dingo.sh -d</code> or <code>dingo.sh install</code>; also <code>remove</code> and <code>status</code></td>
+</tr>
+<tr>
+<td>Amaru node and metrics bridge</td>
+<td><code>amaru.sh -d</code> or <code>amaru.sh install</code>; lifecycle commands manage both units</td>
+</tr>
+<tr>
+<td>CNCLI operational units</td>
+<td><code>cncli.sh -d [scope]</code> or <code>cncli.sh systemd install\|remove\|status [scope]</code></td>
+</tr>
+</tbody>
+</table>
+<p>Installation enables units but does not start the node. Bootstrap and inspect
+an alternate implementation before starting it explicitly.</p>
+<p>Topology Updater predates Cardano P2P and has been removed. A cnode refresh
+archives <code>topologyUpdater.sh</code> and removes its <code>cnode-tu-push</code>, <code>cnode-tu-fetch</code>
+and <code>cnode-tu-restart</code> units, because the restart timer would otherwise keep
+restarting the node every day.</p>
+<p>BlockPerf and Log Monitor could not read the current node tracing and have been
+removed too. A cnode refresh archives <code>blockPerf.sh</code> and <code>logMonitor.sh</code> and
+removes their <code>cnode-tu-blockperf</code> and <code>cnode-logmonitor</code> units. openBlockPerf
+(<code>guild-deploy.sh -s r</code>, see <a href="../cnode/#profile-contract">cnode deployment profile</a>)
+measures block propagation instead, and <code>cncli.sh validate</code> records block
+results from the node's journal.</p>
+<h2 id="release-policy-maintenance">Release policy maintenance<a class="headerlink" href="#release-policy-maintenance" title="Permanent link">⚓︎</a></h2>
+<p>The primary cnode release remains pinned. Updating its supported node version
+requires a reviewed manifest change with concrete artifact URLs and SHA-256
+digests, plus validation of affected configuration, launcher behavior, dry
+deployment, systemd lifecycle, tests, and documentation.</p>
+<p>Dingo and Amaru instead use a compact rolling policy: <code>version: "latest"</code>,
+their official GitHub repository, and architecture-specific asset-name
+selectors. <code>-s d</code> queries up to 100 releases, excludes drafts, and selects the
+non-draft entry with the newest publication timestamp. Stable releases and
+prereleases have equal eligibility. The matching uploaded asset must be
+unique, non-empty, hosted under the selected repository and tag, and carry a
+valid GitHub SHA-256 digest. Any API, selection, URL, or digest problem stops
+deployment without falling back to an older release.</p>
+<p>The rolling policy removes routine manifest edits for each Dingo or Amaru
+tag, but upstream changes to asset naming, archive layout, commands, config,
+or compatibility still require review and corresponding selector, installer,
+test, or documentation updates. The Amaru OpenTelemetry Collector remains a
+concrete, checksummed artifact because it has an independent release cycle.</p>
+<p>The cnode manifest additionally centralizes binaries installed by its selective
+deployment flags, its pinned GHCup bootstrap, immutable source dependency
+commits, the on-demand Catalyst Toolbox dependency, and the verified
+openBlockPerf installer and hardware-wallet rules in
+<code>files/node-implementations/cnode/release.json</code>. The root node entry,
+companions, and pinned tools use a concrete <code>version</code> and checksummed
+<code>artifacts</code>. Direct-binary tools with <code>version: "latest"</code> resolve their
+declared <code>github</code>, <code>channel</code>, and architecture <code>assets</code> only when requested.
+The channel defaults to <code>stable</code>, and resolution requires the selected GitHub
+asset's SHA-256 digest.</p>
+<p>Both kinds of latest-release lookup use GitHub's API without a token by
+default. GitHub then allows 60 requests an hour per IP address. That is plenty
+for one host, but hosts sharing an address, such as CI runners, can use it up.
+Set <code>GUILD_GITHUB_TOKEN</code> to a GitHub token when running <code>guild-deploy.sh</code> to
+lift the limit. The token is sent only with these lookups and does not need
+any permissions. A Docker image build takes it as a build secret instead, see
+<a href="../../docker/build/">Building a node image</a>. The nightly node release check,
+the pre-merge deployment builds and the Docker image workflow set it to the
+workflow's own token.</p>
+<p>To freeze a rolling tool, replace <code>version: "latest"</code>, <code>github</code>, <code>assets</code>, and
+any <code>channel</code> with a concrete <code>version</code> and architecture-keyed <code>artifacts</code>.
+OpenBlockPerf is installer-managed: replace its package version with a
+concrete value while retaining the pinned installer. Latest resolutions are
+ephemeral and are not written back to the installed
+<code>${NODE_HOME}/files/cnode-release.json</code> manifest.</p>
+<p>This distinction keeps cnode upgrades reproducible while making fast-moving
+alternate-node and selected cnode-tool update policies explicit and
+reviewable.</p>
+
+
+
+
+
+
+
+
+
+  
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2019-2024 Guild-Operators
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/cardano-community" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["search.highlight", "search.share", "navigation.indexes", "content.code.copy", "content.code.annotate", "toc.follow"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>

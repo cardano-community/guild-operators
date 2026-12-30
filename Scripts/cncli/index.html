@@ -11,7 +11,7 @@
         <link rel="canonical" href="https://cardano-community.github.io/guild-operators/Scripts/cncli/">
       
       
-        <link rel="prev" href="../topologyupdater/">
+        <link rel="prev" href="../gliveview/">
       
       
         <link rel="next" href="../../Mithril/mithril-overview/">
@@ -626,8 +626,6 @@
       
         
       
-        
-      
     
     
     
@@ -843,34 +841,6 @@
 
               
             
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../topologyupdater/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Topology Updater
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
           </ul>
         </nav>
       
@@ -979,6 +949,17 @@
     <span class="md-ellipsis">
       
         View Blocklog
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#battles-and-block-details" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Battles and block details
       
     </span>
   </a>
@@ -1565,6 +1546,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#battles-and-block-details" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Battles and block details
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1591,63 +1583,100 @@
 <p class="admonition-title">Reminder !!</p>
 <p>Ensure the <a href="../../basics/#pre-requisites">Pre-Requisites</a> are in place before you proceed.</p>
 </div>
-<p><code>cncli.sh</code> is a script to download and deploy <a href="https://github.com/cardano-community/cncli">CNCLI</a> created and maintained by Andrew Westberg. It's a community-based CLI tool written in RUST for low-level <code>cardano-node</code> communication. Usage is <strong>optional</strong> and no script is dependent on it. The main features include:</p>
+<div class="admonition warning">
+<p class="admonition-title">cnode-only helper</p>
+<p><code>cncli.sh</code> and its operational services are installed only by the cnode
+profile. Dingo and Amaru deployments do not install them.</p>
+</div>
+<p><code>cncli.sh</code> manages <a href="https://github.com/cardano-community/cncli">CNCLI</a>
+operations and services. CNCLI is a community CLI written in Rust for
+low-level <code>cardano-node</code> communication. Its use is optional. The main features
+include:</p>
 <ul>
 <li><strong>PING</strong> - Validates that the remote server is on the given network and returns its response time. Utilized by <code>gLiveView</code> for peer analysis if available. </li>
 <li><strong>SYNC</strong> - Connects to a node (local or remote) and synchronizes blocks to a local <code>sqlite</code> database. </li>
 <li><strong>VALIDATE</strong> - Validates that a block hash or partial block hash is on-chain.</li>
-<li><strong>LEADERLOG</strong> - Calculates a stakepool's expected slot list. On the mainnet and the official testnet, the next epoch's leader schedule is available 1.5 days before the end of the epoch (<code>firstSlotOfNextEpoch - (3 * k / f)</code>).</li>
+<li><strong>LEADERLOG</strong> - Calculates a stake pool's expected slot list. On five-day
+  networks such as mainnet, the next epoch's leader schedule is available
+  about 1.5 days before the epoch boundary
+  (<code>firstSlotOfNextEpoch - (3 * k / f)</code>).</li>
 <li><strong>SENDTIP</strong> - Send node tip to <a href="https://pooltool.io/">PoolTool</a> for network analysis and to show that your node is alive and well with a green badge.</li>
 <li><strong>SENDSLOTS</strong> - Securely sends PoolTool the number of slots you have assigned for an epoch and validates the correctness of your past epochs.</li>
 </ul>
 <h4 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">⚓︎</a></h4>
 <p><code>cncli.sh</code> script's main functions, <code>sync</code>, <code>leaderlog</code>, <code>validate</code> and PoolTool <code>sendslots</code>/<code>sendtip</code> are not meant to be run manually, but instead deployed as systemd services that run in the background to do the block scraping and validation automatically. Additional commands exist for manual execution to initiate the <code>sqlite</code> db, filling the blocklog DB with all blocks created by the pool known to the blockchain, migration of old cntoolsBlockCollector JSON blocklog, and re-validation of blocks and leaderlogs. See usage output below for a complete list of available commands.</p>
-<p>The script works in tandem with <a href="../logmonitor/">Log Monitor</a> to provide faster adopted status but mainly to catch slots the node is leader for but are unable to create a block for. These are marked as invalid. Blocklog will however work fine without the <code>logMonitor</code> service and <code>CNCLI</code> is able to handle everything except catching invalid blocks.</p>
+<p><code>validate</code> records adopted blocks from the CNCLI DB and invalid ones from the
+node's journal, which the retired Log Monitor used to do from the node's log
+file.</p>
 <ol>
-<li>Run the latest version of <code>guild-deploy.sh</code> with <code>guild-deploy.sh -s c</code> to download and install RUST and CNCLI. IOG fork of libsodium required by CNCLI is automatically compiled by CNCLI build process. If a previous installation is found, RUST and CNCLI will be updated to the latest version.</li>
-<li>Run <code>deploy-as-systemd.sh</code> to deploy the systemd services that handle all the work in the background. Six systemd services in total are deployed whereof four are related to CNCLI. See above for the different purposes they serve.</li>
-<li>
-<p>If you want to disable some of the deployed services, run <code>sudo systemctl disable &lt;service&gt;</code></p>
-</li>
-<li>
-<p><code>cnode.service</code> (main <code>cardano-node</code> launcher)</p>
-</li>
+<li>Run <code>guild-deploy.sh -s c</code> to install the prebuilt CNCLI executable in
+   <code>${NODE_HOME}/bin/cncli</code>. The selected release comes from
+   <code>${NODE_HOME}/files/cnode-release.json</code>; that policy can resolve a rolling
+   <code>latest</code> release or a pinned artifact without changing this command.</li>
+<li>Let <code>cncli.sh</code> install the operational systemd units it owns:</li>
+</ol>
+<div class="highlight"><pre><span></span><code><span class="c1"># Install only sync, leaderlog, and validate (safe default)</span>
+<span class="nv">$CNODE_HOME</span>/scripts/cncli.sh<span class="w"> </span>-d
+
+<span class="c1"># Install sync, leaderlog, validate, sendslots, and sendtip</span>
+<span class="nv">$CNODE_HOME</span>/scripts/cncli.sh<span class="w"> </span>systemd<span class="w"> </span>install<span class="w"> </span>all
+</code></pre></div>
+<p>If PoolTool integration is not configured, install only the core units and add either PoolTool unit later:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">$CNODE_HOME</span>/scripts/cncli.sh<span class="w"> </span>systemd<span class="w"> </span>install<span class="w"> </span>core
+<span class="nv">$CNODE_HOME</span>/scripts/cncli.sh<span class="w"> </span>systemd<span class="w"> </span>install<span class="w"> </span>ptsendslots
+<span class="nv">$CNODE_HOME</span>/scripts/cncli.sh<span class="w"> </span>systemd<span class="w"> </span>install<span class="w"> </span>ptsendtip
+</code></pre></div>
+<ol>
+<li>Inspect or remove the same scopes with <code>systemd status</code> or <code>systemd remove</code>. For example:</li>
+</ol>
+<div class="highlight"><pre><span></span><code><span class="nv">$CNODE_HOME</span>/scripts/cncli.sh<span class="w"> </span>systemd<span class="w"> </span>status<span class="w"> </span>core
+<span class="nv">$CNODE_HOME</span>/scripts/cncli.sh<span class="w"> </span>systemd<span class="w"> </span>remove<span class="w"> </span>all
+</code></pre></div>
+<ul>
 <li><code>cnode-cncli-sync.service</code></li>
 <li><code>cnode-cncli-leaderlog.service</code></li>
 <li><code>cnode-cncli-validate.service</code></li>
 <li><code>cnode-cncli-ptsendtip.service</code></li>
 <li><code>cnode-cncli-ptsendslots.service</code></li>
-<li><code>cnode-logmonitor.service</code> (see <a href="../logmonitor/">Log Monitor</a>)</li>
-</ol>
+</ul>
+<p>The prefix comes from <code>CNODE_VNAME</code> and defaults to <code>cnode</code>. The CNCLI metrics exporter is intentionally separate from these five operational units; continue to manage it with <code>cncli.sh metrics deploy</code>.</p>
+<p>These services query Koios with curl and, for <code>ptsendtip</code> and <code>ptsendslots</code>,
+PoolTool from the <code>cncli</code> binary. Behind an HTTP forward proxy, variables
+exported in <code>~/.bashrc</code> don't reach them on Debian and Ubuntu: see
+<a href="../../Appendix/forward-proxy/#shell-and-services">Running behind a forward proxy</a>.</p>
 <h4 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">⚓︎</a></h4>
 <p>You can override the values in the script at the User Variables section shown below. <strong>POOL_ID</strong>, <strong>POOL_VRF_SKEY</strong> and <strong>POOL_VRF_VKEY</strong> should automatically be detected if <code>POOL_NAME</code> is set in the common <code>env</code> file and can be left commented. <strong>PT_API_KEY</strong> and <strong>POOL_TICKER</strong> need to be set in the script if PoolTool <code>sendtip</code>/<code>sendslots</code> are to be used before starting the services. For the rest of the commented values, if the defaults do not provide the right values, uncomment and make adjustments.</p>
 <div class="highlight"><pre><span></span><code>#POOL_ID=&quot;&quot;                               # Automatically detected if POOL_NAME is set in env. Required for leaderlog calculation &amp; pooltool sendtip, lower-case hex pool id
+#POOL_ID_BECH32=&quot;&quot;                        # Automatically detected if POOL_NAME is set in env. Required for Koios leaderlog queries, lower-case bech32 pool id
 #POOL_VRF_SKEY=&quot;&quot;                         # Automatically detected if POOL_NAME is set in env. Required for leaderlog calculation, path to pool&#39;s vrf.skey file
 #POOL_VRF_VKEY=&quot;&quot;                         # Automatically detected if POOL_NAME is set in env. Required for block validation, path to pool&#39;s vrf.vkey file
-#PT_API_KEY=&quot;&quot;                            # POOLTOOL sendtip: set API key, e.g &quot;a47811d3-0008-4ecd-9f3e-9c22bdb7c82d&quot;
-#POOL_TICKER=&quot;&quot;                           # POOLTOOL sendtip: set the pools ticker, e.g. &quot;TCKR&quot;
-#PT_HOST=&quot;127.0.0.1&quot;                      # POOLTOOL sendtip: connect to a remote node, preferably block producer (default localhost)
-#PT_PORT=&quot;${CNODE_PORT}&quot;                  # POOLTOOL sendtip: port of node to connect to (default is CNODE_PORT from the env file)
-#CNCLI_DIR=&quot;${CNODE_HOME}/guild-db/cncli&quot; # path to the directory for cncli sqlite db
+#PT_API_KEY=&quot;&quot;                            # POOLTOOL: set API key, e.g &quot;a47811d3-0008-4ecd-9f3e-9c22bdb7c82d&quot;
+#POOL_TICKER=&quot;&quot;                           # POOLTOOL: set the pool ticker, e.g. &quot;TCKR&quot;
+#PT_HOST=&quot;127.0.0.1&quot;                      # POOLTOOL: connect to a remote node, preferably block producer (default localhost)
+#PT_PORT=&quot;${CNODE_PORT}&quot;                  # POOLTOOL: port of node to connect to (default CNODE_PORT from env)
+#PT_SENDSLOTS_START=30                    # POOLTOOL sendslots: delay after epoch boundary before sending slots (minutes)
+#PT_SENDSLOTS_STOP=60                     # POOLTOOL sendslots: stop sending after this many minutes
+#CNCLI_DIR=&quot;${CNODE_HOME}/guild-db/cncli&quot; # Path to the CNCLI SQLite database directory
+#CNODE_HOST=&quot;127.0.0.1&quot;                   # Node IP address; remote use can have a severe performance impact
 #SLEEP_RATE=60                            # CNCLI leaderlog/validate: time to wait until next check (in seconds)
 #CONFIRM_SLOT_CNT=600                     # CNCLI validate: require at least these many slots to have passed before validating
 #CONFIRM_BLOCK_CNT=15                     # CNCLI validate: require at least these many blocks on top of minted before validating
-#TIMEOUT_LEDGER_STATE=300                 # CNCLI leaderlog: timeout in seconds for ledger-state query
 #BATCH_AUTO_UPDATE=N                      # Set to Y to automatically update the script if a new version is available without user interaction
+#CNCLI_PROM_PORT=12799                    # Prometheus port used by the metrics operation
 </code></pre></div>
 <h4 id="run">Run<a class="headerlink" href="#run" title="Permanent link">⚓︎</a></h4>
-<p>Services are controlled by <code>sudo systemctl &lt;status|start|stop|restart&gt; &lt;service name&gt;</code><br />
-All services are configured as child services to <code>cnode.service</code> and as such, when an action is taken against this service it's replicated to all child services. E.g running <code>sudo systemctl start cnode.service</code> will also start all child services. </p>
+<p>Services are controlled by <code>sudo systemctl &lt;status|start|stop|restart&gt; &lt;service name&gt;</code>.
+The core units and <code>ptsendslots</code> follow the sync service, while <code>sync</code> and <code>ptsendtip</code> follow <code>cnode.service</code>. Starting or stopping the relevant parent therefore applies the same lifecycle to its installed child units.</p>
 <p>Log output is handled by journald. <code>journalctl -f -u &lt;service&gt;</code> can be used to check service output (follow mode). Other logging configurations are not covered here. </p>
 <p>Recommended workflow to get started with CNCLI blocklog.</p>
 <ol>
 <li>Install and deploy services according to <a href="#installation">Installation</a> section.</li>
 <li>Set required user variables according to <a href="#configuration">Configuration</a> section.</li>
 <li>(<strong>optional</strong>) If a previous blocklog db exist created by cntoolsBlockCollector, run this command to migrate json storage to new SQLite DB:</li>
-<li><code>$CNODE_HOME/scripts/cncli.sh migrate &lt;path&gt;</code> where <path> is the location to the directory containing all blocks_<epoch>.json files.</li>
+<li><code>$CNODE_HOME/scripts/cncli.sh migrate &lt;path&gt;</code> where <code>&lt;path&gt;</code> is the
+     directory containing all <code>blocks_&lt;epoch&gt;.json</code> files.</li>
 <li>Start deployed services with:</li>
 <li><code>sudo systemctl start cnode-cncli-sync.service</code> (starts <code>leaderlog</code>, <code>validate</code> &amp; <code>ptsendslots</code> automatically)</li>
-<li><code>sudo systemctl start cnode-logmonitor.service</code></li>
 <li><code>sudo systemctl start cnode-cncli-ptsendtip.service</code> (<strong>optional but recommended</strong>)</li>
 <li>alternatively restart the main service that will trigger a start of all services with:</li>
 <li><code>sudo systemctl restart cnode.service</code></li>
@@ -1656,19 +1685,32 @@ All services are configured as child services to <code>cnode.service</code> and 
 <li>Enjoy full blocklog automation and visit <a href="#view-blocklog">View Blocklog</a> section for instructions on how to show blocks from the blocklog DB.</li>
 </ol>
 <div class="highlight"><pre><span></span><code>Usage: cncli.sh [operation &lt;sub arg&gt;]
-Script to run CNCLI, best launched through systemd deployed by &#39;deploy-as-systemd.sh&#39;
+       cncli.sh -d [core|all|ptsendtip|ptsendslots]
+       cncli.sh systemd &lt;install|remove|status&gt; [all|core|ptsendtip|ptsendslots]
+Script to run CNCLI. Operational systemd units are owned by this script.
 
+-u          Skip the script update check (must be the first argument)
+-d          Install operational CNCLI units (scope defaults to core)
+systemd     Install, remove, or show operational CNCLI unit status (scope defaults to core)
 sync        Start CNCLI chainsync process that connects to cardano-node to sync blocks stored in SQLite DB (deployed as service)
 leaderlog   One-time leader schedule calculation for current epoch, then continuously monitors and calculates schedule for coming epochs, 1.5 days before epoch boundary on the mainnet (deployed as service)
   force     Manually force leaderlog calculation and overwrite even if already done, exits after leaderlog is calculated
-validate    Continuously monitor and confirm that the blocks made actually was accepted and adopted by chain (deployed as service)
+validate    Continuously monitor and confirm that the blocks made actually was accepted and adopted by chain, and name the battle
+            a lost block was in: slot battle (stolen), height battle or fork (ghosted) (deployed as service)
   all       One-time re-validation of all blocks in blocklog db
-  epoch     One-time re-validation of blocks in blocklog db for the specified epoch 
+  epoch     One-time re-validation of blocks in blocklog db for the specified epoch
+epochdata   Recalculate leaderlogs to populate blocklog epoch history after sync and validation
+  all       Recalculate all epochs
+  epoch     Recalculate the specified epoch
 ptsendtip   Send node tip to PoolTool for network analysis and to show that your node is alive and well with a green badge (deployed as service)
 ptsendslots Securely sends PoolTool the number of slots you have assigned for an epoch and validates the correctness of your past epochs (deployed as service)
+  force     Submit PoolTool sendslots outside the configured time window
 init        One-time initialization adding all minted and confirmed blocks to blocklog
 migrate     One-time migration from old blocklog (cntoolsBlockCollector) to new format (post cncli)
   path      Path to the old cntoolsBlockCollector blocklog folder holding json files with blocks created
+metrics     Print CNCLI block metrics in Prometheus format
+  deploy    Install the separately managed CNCLI metrics exporter
+  serve     Run the exporter process used by that service
 </code></pre></div>
 <h4 id="view-blocklog">View Blocklog<a class="headerlink" href="#view-blocklog" title="Permanent link">⚓︎</a></h4>
 <p>Best and easiest viewed in CNTools and <code>gLiveView</code> but the blocklog database is a SQLite DB so if you are comfortable with SQL, the <code>sqlite3</code> command can be used to query the DB. </p>
@@ -1678,14 +1720,83 @@ migrate     One-time migration from old blocklog (cntoolsBlockCollector) to new 
 - Luck      : Leader slots assigned vs ideal slots for this epoch
 - Adopted   : Block created successfully
 - Confirmed : Block created validated to be on-chain with the certainty set in `cncli.sh` for `CONFIRM_BLOCK_CNT`
-- Missed    : Scheduled at slot but no record of it in CNCLI DB and no other pool has made a block for this slot
-- Ghosted   : Block created but marked as orphaned and no other pool has made a valid block for this slot -&gt; height battle or block propagation issue
-- Stolen    : Another pool has a valid block registered on-chain for the same slot
-- Invalid   : Pool failed to create block, base64 encoded error message can be decoded with `echo &lt;base64 hash&gt; | base64 -d | jq -r`
+- Missed       : Scheduled at slot but no block was made, and no other pool has made a block for this slot. The reason is kept when the node logged one, such as NodeCannotForge
+- Stolen       : Slot battle, another pool led the same slot and its block is on-chain
+- Height battle: Another pool&#39;s block in a nearby slot, built on the same parent as ours, won the height. One of the two blocks did not reach the other pool in time
+- Ghosted      : Block created but it is not on-chain, and no other pool made a block for the same slot or on the same parent. Usually our block was built on a block that lost a fork
+- Invalid      : Pool failed to create a valid block, see the node&#39;s journal around the slot
 </code></pre></div>
+<h4 id="battles-and-block-details">Battles and block details<a class="headerlink" href="#battles-and-block-details" title="Permanent link">⚓︎</a></h4>
+<p>When our block is not on the final chain, <code>validate</code> looks at the block that
+won instead and names the battle:</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>What happened</th>
+<th>How it is found in the CNCLI DB</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>stolen</code></td>
+<td>Slot battle: another pool led the same slot</td>
+<td>Another pool's block that is not orphaned has our slot</td>
+</tr>
+<tr>
+<td><code>heightbattle</code></td>
+<td>Height battle: another pool's block in a different slot was built on the same parent as ours</td>
+<td>The block on the chain at our height has our parent</td>
+</tr>
+<tr>
+<td><code>ghosted</code></td>
+<td>Our block was built on a block that lost a fork, or lost for another reason</td>
+<td>Our parent is orphaned</td>
+</tr>
+</tbody>
+</table>
+<p>A slot battle goes to the block with the lower VRF output in its header, the
+value cardano-node compares to break the tie. From Babbage on, CNCLI keeps it in
+<code>block_vrf_0</code>; <code>leader_vrf_0</code> is then the leader value used for the slot
+lottery, which says nothing about the tie. <code>validate</code> records the VRF output
+of both blocks, and gLiveView and CNTools say whose was lower. Block details
+recorded by an older <code>cncli.sh</code> held leader values; <code>validate</code> replaces them
+when it starts. A pool with the lower VRF output can still lose when the next
+leader builds on the other block before ours reaches it.</p>
+<p>A height battle won by a block in a <strong>later</strong> slot means the next leader had
+not received our block yet. One won by a block in an <strong>earlier</strong> slot means
+that block reached our node after we forged, which the details below show.</p>
+<p><code>validate</code> writes what it found to the <code>blockdetail</code> table of the blocklog DB
+(schema 2), one row per decided slot: the reason, our block's hash, height
+and parent, the block that won with its slot, pool and leader VRF, and the
+blocks before and after on the final chain. CNTools shows them under
+<strong>Show block details</strong>, and gLiveView in a note on each lost slot of the
+Production page.</p>
+<p>With read access to the node's journal, <code>validate</code> also records:</p>
+<ul>
+<li>blocks the node forged that CNCLI never saw. They are classified the same
+  way instead of being reported as missed;</li>
+<li>why a slot was not forged, from the node's <code>Forge.Loop</code> traces;</li>
+<li>how long after its slot started our block was forged;</li>
+<li>when the header of each competing block, and of the blocks before and
+  after ours, first reached our node, from <code>ChainSync.Client.DownloadedHeader</code>.
+  When no header was logged, the time the block was fetched
+  (<code>BlockFetch.Client.CompletedBlockFetch</code>) is used instead. The header is
+  what propagates: a node fetches the body of a fork only once it wants that
+  chain, sometimes many seconds later.</li>
+</ul>
+<p>The unit installed by <code>cncli.sh -d</code> runs <code>validate</code> with the <code>systemd-journal</code>
+group for that read access. When you run it by hand, add your user to that
+group. Without journal access, validation works as before from the CNCLI DB
+alone. Pool tickers come from Koios when it is available.</p>
+<p>All times are as this node saw them. The node cannot see when its own block
+reached other pools; a shared measurement such as
+<a href="https://github.com/cardano-foundation/openblockperf">openblockperf</a> may add
+that later.</p>
 <div class="tabbed-set" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><label for="__tabbed_1_1">CNTools</label><div class="tabbed-content">
 <p>Open CNTools and select <code>[b] Blocks</code> to open the block viewer.<br />
 Either select <code>Epoch</code> and enter the epoch you want to see a detailed view for or choose <code>Summary</code> to display blocks for last x epochs.</p>
+<p><code>Epoch</code> opens the latest epoch with a calculated leader schedule, which is the next epoch once <code>leaderlog</code> has calculated it. For an epoch without slots it says why: the schedule was calculated and assigned no slots, it is not calculated (the epoch is after the latest calculated one), or no schedule was stored for it.</p>
 <p>If the node was elected to create blocks in the selected epoch it could look something like this:</p>
 <div class="tabbed-set" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><label for="__tabbed_2_1">Summary</label><div class="tabbed-content">
 <div class="highlight"><pre><span></span><code> &gt;&gt; BLOCKS
@@ -1756,7 +1867,7 @@ Current epoch: 96
 </div>
 </div>
 <input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><label for="__tabbed_1_2">gLiveView</label><div class="tabbed-content">
-<p>Currently shows a block summary for current epoch. For full block details use CNTools for now. Invalid, missing, ghosted and stolen blocks only shown in case of a non-zero value.</p>
+<p>The Production page shows a block summary for the current epoch and lists its leader slots, with a note on each lost one: the pool that won, how far apart the slots were and when the winning block reached the node. Invalid, missed, ghosted, stolen and height battle counts are shown in red when not zero. For every block detail, use CNTools.</p>
 <div class="highlight"><pre><span></span><code>│--------------------------------------------------------------│
 │ BLOCKS   Leader  | Ideal  | Luck    | Adopted | Confirmed    │
 │          24        27.42    87.53%    1         1            │

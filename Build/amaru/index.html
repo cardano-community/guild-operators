@@ -1,0 +1,2289 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://cardano-community.github.io/guild-operators/Build/amaru/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../overrides/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+    
+    
+      
+        <title>Amaru deployment profile - Guild Operators</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../overrides/custom.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+  
+
+
+  
+  
+
+<script id="__analytics">function __md_analytics(){function e(){dataLayer.push(arguments)}window.dataLayer=window.dataLayer||[],e("js",new Date),e("config","G-MLM58HW7RF"),document.addEventListener("DOMContentLoaded",(function(){document.forms.search&&document.forms.search.query.addEventListener("blur",(function(){this.value&&e("event","search",{search_term:this.value})}));document$.subscribe((function(){var t=document.forms.feedback;if(void 0!==t)for(var a of t.querySelectorAll("[type=submit]"))a.addEventListener("click",(function(a){a.preventDefault();var n=document.location.pathname,d=this.getAttribute("data-md-value");e("event","feedback",{page:n,data:d}),t.firstElementChild.disabled=!0;var r=t.querySelector(".md-feedback__note [data-md-value='"+d+"']");r&&(r.hidden=!1)})),t.hidden=!1})),location$.subscribe((function(t){e("config","G-MLM58HW7RF",{page_path:t.pathname})}))}));var t=document.createElement("script");t.async=!0,t.src="https://www.googletagmanager.com/gtag/js?id=G-MLM58HW7RF",document.getElementById("__analytics").insertAdjacentElement("afterEnd",t)}</script>
+  
+    <script>"undefined"!=typeof __md_analytics&&__md_analytics()</script>
+  
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="green" data-md-color-accent="green">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#amaru-deployment-profile" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Guild Operators" class="md-header__button md-logo" aria-label="Guild Operators" data-md-component="logo">
+      
+  <img src="../../overrides/guildicon.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Guild Operators
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Amaru deployment profile
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="green" data-md-color-accent="green"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="green"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/cardano-community/guild-operators" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    cardano-community/guild-operators
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Guild Operators" class="md-nav__button md-logo" aria-label="Guild Operators" data-md-component="logo">
+      
+  <img src="../../overrides/guildicon.png" alt="logo">
+
+    </a>
+    Guild Operators
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/cardano-community/guild-operators" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    cardano-community/guild-operators
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../basics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Basics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build and Run
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Build and Run
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../node-cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Node & CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dbsync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DBSync
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grest/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Koios gRest
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../offchain-metadata-tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offchain Metadata Tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scripts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Scripts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Scripts/env/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Common env
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Koios SPO Tools
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Koios SPO Tools
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_2_1" id="__nav_4_2_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CNTools
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_4_2_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2_1">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    CNTools
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Scripts/cntools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Scripts/cntools-common/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Common Tasks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Scripts/cntools-changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Scripts/gliveview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    gLiveView
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Scripts/cncli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CNCLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_4" id="__nav_4_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mithril
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Mithril
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Mithril/mithril-overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Scripts/mithril-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Scripts/mithril-signer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Scripts/mithril-relay/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Relay
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docker
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Docker
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../docker/docker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../docker/build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../docker/run/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../docker/tips/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tips
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Appendix
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../Appendix/postgres/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sample Postgres Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../grest-meets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GRest meet summaries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#supported-deployment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Supported deployment
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Supported deployment">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#release-contract" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Release contract
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#layout-and-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Layout and configuration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#relay-and-block-producer-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Relay and block-producer modes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#bootstrap-and-service" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bootstrap and service
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Bootstrap and service">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#an-amaru-stuck-on-its-own-fork" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        An Amaru stuck on its own fork
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#leader-schedule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Leader schedule
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#block-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Block validation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#moving-a-cnode-relay-to-amaru" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Moving a cnode relay to Amaru
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#monitoring-and-helper-compatibility" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Monitoring and helper compatibility
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upstream-release-contract-and-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upstream release contract and sources
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="amaru-deployment-profile">Amaru deployment profile<a class="headerlink" href="#amaru-deployment-profile" title="Permanent link">⚓︎</a></h1>
+<div class="admonition danger">
+<p class="admonition-title">Experimental rolling-release support</p>
+<p>Amaru is under rapid development and ships a new public-beta build most
+weeks. The Guild Operators profile runs Amaru as a relay or as a block
+producer on <code>preprod</code>, <code>preview</code> and <code>mainnet</code>. Try it on a testnet first;
+running Amaru on mainnet, and producing blocks with it there in
+particular, is at your own responsibility.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Coming from an earlier Amaru deployment</p>
+<p>Current Amaru releases refuse chain databases created by older releases,
+and the environment template now uses Amaru's renamed settings. Start over
+fresh: stop both services, remove <code>chain/</code>, <code>ledger/</code>, and <code>snapshots/</code>,
+refresh with <code>/opt/cardano/amaru/scripts/guild-deploy.sh -s df</code>, reinstall the
+units with <code>amaru.sh -d</code>, and bootstrap again.</p>
+</div>
+<h2 id="supported-deployment">Supported deployment<a class="headerlink" href="#supported-deployment" title="Permanent link">⚓︎</a></h2>
+<p>The common deployment entrypoint selects Amaru with <code>-i amaru</code>. For example:</p>
+<div class="highlight"><pre><span></span><code>bash<span class="w"> </span>&lt;<span class="o">(</span>curl<span class="w"> </span>-sSfL<span class="w"> </span>https://raw.githubusercontent.com/cardano-community/guild-operators/master/scripts/cnode-helper-scripts/guild-deploy.sh<span class="o">)</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-i<span class="w"> </span>amaru<span class="w"> </span>-n<span class="w"> </span>preview<span class="w"> </span>-s<span class="w"> </span>pd
+</code></pre></div>
+<p>Later refreshes run the deployment's own copy,
+<code>/opt/cardano/amaru/scripts/guild-deploy.sh</code>.</p>
+<p>A mainnet relay is deployed the same way with <code>-n mainnet</code>. The deployment
+then prints a reminder that Amaru is still under heavy development and that
+running it on mainnet is at your own responsibility.</p>
+<p>When <code>-t</code> is omitted the target directory and service name default to <code>amaru</code>.
+The supported selective-install flags are:</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Amaru action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>p</code></td>
+<td>Install runtime packages needed by the deployment and verifier</td>
+</tr>
+<tr>
+<td><code>d</code></td>
+<td>Resolve and verify the newest Amaru binary plus its pinned CLI and metrics companions</td>
+</tr>
+<tr>
+<td><code>f</code></td>
+<td>Replace an existing Amaru environment config, retaining a backup</td>
+</tr>
+<tr>
+<td><code>s</code></td>
+<td>Force helper-script replacement; this replaces common <code>env</code> user-variable settings</td>
+</tr>
+<tr>
+<td><code>u</code></td>
+<td>Update an existing Amaru environment config in place for this release, retaining a backup</td>
+</tr>
+<tr>
+<td><code>w</code></td>
+<td>Install the pinned Cardano Hardware CLI and host device rules</td>
+</tr>
+<tr>
+<td><code>x</code></td>
+<td>Install the newest Cardano Signer release, 1.24.0 or newer, for the CNTools Catalyst and Calidus actions</td>
+</tr>
+</tbody>
+</table>
+<p>The cnode-specific flags <code>b</code>, <code>l</code>, <code>m</code>, <code>c</code>, <code>o</code>, and <code>r</code> are
+rejected. With no <code>-s</code> value, the profile refreshes scripts, common libraries,
+the release manifest, and missing configuration while preserving an existing
+Amaru environment file. Select <code>-s u</code> to bring that file up to this release in
+place, or <code>-s f</code> when the managed environment template should replace it; the
+current file is archived first either way.</p>
+<p>The executables are installed as <code>${NODE_HOME}/bin/amaru</code>,
+<code>${NODE_HOME}/bin/cardano-cli</code>, and <code>${NODE_HOME}/bin/otelcol-contrib</code>. Existing
+binaries are copied to <code>${NODE_HOME}/bin/archive/</code> first. The Cardano CLI
+lets CNTools build, inspect, and sign transactions without implying that Amaru
+has a node-to-client socket. Both <code>linux-x86_64</code> and <code>linux-aarch64</code> release
+artifacts are supported.</p>
+<p>Amaru follows its newest release. Each night, <code>node-release-check.yml</code> deploys and
+bootstraps it, starts it, and reads a rising slot through the same adapter gLiveView
+uses. If that fails, the job opens an issue and a pull request pinning the newest
+release that works. To pin by hand, or to follow the newest release again:</p>
+<div class="highlight"><pre><span></span><code>files/tools/pin-node-release.sh<span class="w"> </span>amaru<span class="w"> </span>v10.11.20261022
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>files/tools/pin-node-release.sh<span class="w"> </span>amaru<span class="w"> </span>latest
+</code></pre></div>
+<h3 id="release-contract">Release contract<a class="headerlink" href="#release-contract" title="Permanent link">⚓︎</a></h3>
+<p><code>files/node-implementations/amaru/release.json</code> is the single Amaru release
+contract. It intentionally contains only the schema and implementation
+identity, the official Amaru GitHub repository and Linux asset selectors, and
+the independently pinned Cardano CLI and collector versions and artifacts.
+On preview, <code>networks/preview.json</code> next to it pins a newer Cardano CLI.
+Amaru uses <code>version: "latest"</code>; the node entry contains no release tag, URL, or
+checksum that needs updating for every upstream build.</p>
+<p>When <code>-s d</code> is selected, deployment chooses the most recently published
+non-draft Amaru GitHub release, including prereleases. The architecture
+selector must match exactly one uploaded tar archive with a valid
+GitHub-published SHA-256 digest. Repository, tag, filename, URL, size, and
+digest must agree. Resolution fails rather than selecting an older release if
+the API or newest release metadata cannot satisfy that contract.</p>
+<p>The Amaru, Cardano CLI, and collector archives use fixed private staging
+filenames. All are checksum-verified before extraction, and their expected
+binary layouts and reported versions are checked before deployment succeeds.</p>
+<h2 id="layout-and-configuration">Layout and configuration<a class="headerlink" href="#layout-and-configuration" title="Permanent link">⚓︎</a></h2>
+<p>The default layout below assumes <code>/opt/cardano/amaru</code>:</p>
+<div class="highlight"><pre><span></span><code>/opt/cardano/amaru/
+├── .deployment.json
+├── chain/                 # created by bootstrap, not deployment
+├── ledger/                # created by bootstrap, not deployment
+├── files/
+│   ├── amaru-release.json
+│   └── otelcol.yaml
+├── guild-db/
+│   └── blocklog/          # created by amaru-leaderlog.sh on a block producer
+├── logs/
+├── priv/
+│   └── pool/
+│       └── &lt;POOL_NAME&gt;/   # block producers only
+│           ├── hot.skey       # online KES signing key
+│           ├── vrf.skey       # online VRF signing key
+│           └── op.cert        # operational certificate
+├── runtime/
+├── snapshots/             # downloaded bootstrap snapshots, reused on retry
+└── scripts/
+    ├── adapters/amaru.adapter
+    ├── archive/
+    ├── cntools.sh          # public launcher
+    ├── cntools/            # modular CNTools tree
+    ├── lib/
+    ├── amaru-leaderlog.sh
+    ├── amaru.env
+    ├── amaru.sh
+    ├── gLiveView.sh
+    └── env
+</code></pre></div>
+<p>Amaru embeds the global parameters for well-known networks and downloads its
+bootstrap snapshot catalogue when bootstrapping. No cardano-node-style config
+or genesis JSON bundle is needed for the supported networks. Guild Operators
+self-hosts a small environment template for each network, the network's peer
+snapshot (<code>files/peer-snapshot.json</code>, the same file cardano-node deployments
+use, replaced on every refresh), the rolling Amaru release policy, and pinned
+collector metadata.</p>
+<p>The environment template uses Amaru's current setting names, such as
+<code>AMARU_DB_CHAIN</code>, <code>AMARU_DB_LEDGER</code>, <code>AMARU_PEERS_LISTEN_ON</code>, and <code>AMARU_PEER</code>.
+Amaru still accepts the older names but has deprecated them. The template also
+sets:</p>
+<ul>
+<li><code>AMARU_DB_CHAIN_AUTOMATIC_MIGRATION=true</code>, so a newer release can upgrade the
+  chain database in place when upstream provides a migration;</li>
+<li><code>AMARU_LOG_OTLP=metrics</code>, because the local collector keeps only
+  metrics;</li>
+<li><code>AMARU_LOG</code>, matching Amaru's default log filter;</li>
+<li><code>AMARU_PEERS_SNAPSHOT</code>, the deployment's peer snapshot, so Amaru starts from
+  the largest pools' relays as of that snapshot rather than the copy built into
+  the release;</li>
+<li>no <code>AMARU_PEER</code>: the public bootstrap peers are being shut down, so Amaru
+  finds its upstream peers from the peer snapshot, the ledger and peer sharing.
+  Add your own relays or block producer there.</li>
+</ul>
+<p>A refresh keeps an existing <code>amaru.env</code> as it is. When the file still names
+the network's retired bootstrap peer (<code>backbone.cardano.iog.io:3001</code>, or
+<code>preprod-node.play.dev.cardano.org:3001</code> and
+<code>preview-node.play.dev.cardano.org:3001</code>) in <code>AMARU_PEER</code>, or does not set
+<code>AMARU_PEERS_SNAPSHOT</code>, the refresh warns, and gLiveView shows the same as a
+warning on its Notices page. A refresh with <code>-s u</code> then removes only that peer
+from <code>AMARU_PEER</code>, keeps any other peers there, and adds
+<code>AMARU_PEERS_SNAPSHOT</code>. The previous copy goes to <code>scripts/archive/</code>.</p>
+<p><code>AMARU_LOG_OTLP</code> and <code>AMARU_LOG_JSON</code> are the names Amaru uses since
+10.11.20261112. An existing <code>amaru.env</code> that still sets
+<code>AMARU_WITH_OPEN_TELEMETRY</code> and <code>AMARU_WITH_JSON_TRACES</code> keeps working. When
+pinning an older release, use those two older names instead.</p>
+<p>The profile deliberately does not create <code>chain/</code> or <code>ledger/</code>. Upstream
+bootstrap refuses to proceed if either already holds data, which prevents a
+partial or existing database from being overwritten automatically. The
+launcher treats a node as bootstrapped only when both directories contain
+data.</p>
+<h2 id="relay-and-block-producer-modes">Relay and block-producer modes<a class="headerlink" href="#relay-and-block-producer-modes" title="Permanent link">⚓︎</a></h2>
+<p>Role selection follows the established cnode behavior. Pool settings live in
+the common <code>scripts/env</code>, the same file CNTools and the other Guild scripts
+read, so they all see the same pool folder. The pool folder is
+<code>${POOL_FOLDER}/${POOL_NAME}</code>. Edit the User Variables section of
+<code>scripts/env</code> and set <code>POOL_NAME</code> to the pool subfolder below
+<code>$NODE_HOME/priv/pool</code>. To keep the online keys elsewhere, also set
+<code>POOL_FOLDER</code> to the folder that holds the pool subfolder:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">POOL_NAME</span><span class="o">=</span><span class="s2">&quot;my-pool&quot;</span>
+<span class="c1"># Keys outside $NODE_HOME/priv/pool, here in /secure/online-keys/my-pool:</span>
+<span class="c1"># POOL_FOLDER=&quot;/secure/online-keys&quot;</span>
+</code></pre></div>
+<p><code>amaru.sh</code> loads these values the same way <code>cnode.sh</code> does, so a value
+exported by the calling shell or container is honored unless <code>scripts/env</code>
+sets one. <code>amaru.env</code> holds no key settings.</p>
+<p>The expected filenames match the Guild cnode convention:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Purpose</th>
+<th>Passed to Amaru as</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hot.skey</code></td>
+<td>KES signing key</td>
+<td><code>AMARU_OPERATOR_KES</code></td>
+</tr>
+<tr>
+<td><code>vrf.skey</code></td>
+<td>VRF signing key</td>
+<td><code>AMARU_OPERATOR_VRF</code></td>
+</tr>
+<tr>
+<td><code>op.cert</code></td>
+<td>Operational certificate</td>
+<td><code>AMARU_OPERATOR_CERT</code></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>If none of these files is present, <code>amaru.sh run</code> starts a relay.</li>
+<li>If all three are present and readable, it starts a block producer.</li>
+<li>A partial set is treated as an operator error and startup stops with the
+  missing paths instead of silently falling back to a relay.</li>
+</ul>
+<p><code>amaru.sh</code> owns the effective runtime role. It exports the three
+<code>AMARU_OPERATOR_*</code> variables only when the complete set is present. A value
+for one of them that is inherited from the shell or set in <code>amaru.env</code> is
+dropped with a warning, so the pool folder alone decides the role.</p>
+<p>Amaru loads the standard <code>cardano-cli</code> text-envelope formats, so an existing
+pool's operational hot keys do not need conversion. Copy only the three online
+files to the node. Keep the cold signing key and operational certificate
+counter offline; Amaru takes the cold verification key from the operational
+certificate. The KES and VRF signing files must be owned by the service user
+and have no group or other permissions; for example:</p>
+<div class="highlight"><pre><span></span><code>chmod<span class="w"> </span><span class="m">700</span><span class="w"> </span>/opt/cardano/amaru/priv/pool/my-pool
+chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>/opt/cardano/amaru/priv/pool/my-pool/<span class="o">{</span>hot.skey,vrf.skey<span class="o">}</span>
+chmod<span class="w"> </span><span class="m">644</span><span class="w"> </span>/opt/cardano/amaru/priv/pool/my-pool/op.cert
+</code></pre></div>
+<p>At startup Amaru itself checks that the KES key is the hot key named in the
+operational certificate, verifies the certificate's cold-key signature, and
+compares the certificate counter with the chain it has adopted. It exits when
+one of these checks fails. Guild does not duplicate those protocol checks.
+The pool must already be registered and delegated on the selected network to
+have a chance of being elected as slot leader.</p>
+<p>Amaru reads the credential files only when it starts and does not re-read
+them on a signal, so <code>amaru.sh</code> has no <code>reload</code> command. To rotate the KES key
+or operational certificate, replace <code>hot.skey</code> and <code>op.cert</code> in place and
+restart the service:</p>
+<div class="highlight"><pre><span></span><code>/opt/cardano/amaru/scripts/amaru.sh<span class="w"> </span>restart
+</code></pre></div>
+<p>The node does not produce blocks while it restarts, so pick a moment without
+an upcoming leader slot. Use <code>restart</code> as well to change between relay and
+producer mode. CNTools <strong>Pool → KES Rotate</strong> offers this restart after it
+installs a new set, and shows the next leader slot first.</p>
+<p><code>amaru.sh bootstrap</code> always forces relay mode and does not require hot keys.
+This permits state import before the operational credentials are copied. The
+generated systemd unit remains role-neutral: every service start repeats the
+same complete-key-set detection, so adding or removing the set changes the
+runtime role without regenerating the unit. <code>amaru.sh -d</code> reports the mode it
+detects at install time.</p>
+<p>A block producer normally connects only to the operator's own relays, so
+restrict its node-to-node port at the firewall. Then list the relays in
+<code>AMARU_PEER</code> and set <code>AMARU_PEERS_MAX_UPSTREAM</code> to 0. Amaru always connects to the
+peers in <code>AMARU_PEER</code>, outside that limit, and with 0 it looks for no others:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">AMARU_PEER</span><span class="o">=</span><span class="s2">&quot;relay1.example.com:3000,relay2.example.com:3000&quot;</span>
+<span class="nv">AMARU_PEERS_MAX_UPSTREAM</span><span class="o">=</span><span class="s2">&quot;0&quot;</span>
+</code></pre></div>
+<p><code>amaru.sh</code> also turns peer sharing off on a producer, so Amaru does not tell other
+nodes about your relays. An <code>AMARU_PEERS_SHARING</code> you set in <code>amaru.env</code> wins.</p>
+<h2 id="bootstrap-and-service">Bootstrap and service<a class="headerlink" href="#bootstrap-and-service" title="Permanent link">⚓︎</a></h2>
+<p>Amaru needs three trusted consecutive epoch snapshots before it can run:</p>
+<div class="highlight"><pre><span></span><code>/opt/cardano/amaru/scripts/amaru.sh<span class="w"> </span>bootstrap
+/opt/cardano/amaru/scripts/amaru.sh<span class="w"> </span>-d
+/opt/cardano/amaru/scripts/amaru.sh<span class="w"> </span>start
+</code></pre></div>
+<p>After <code>guild-deploy.sh</code> completes, it suggests bootstrap only when neither
+state directory exists and suggests <code>-d</code> only when one or both managed
+systemd units are absent. Refreshing an existing deployment therefore does not
+repeat completed next steps.</p>
+<p>Bootstrap downloads compressed snapshots over HTTPS from Amaru's public
+snapshot storage into <code>snapshots/&lt;network&gt;/</code>, so the host needs outbound HTTPS
+access. A retried bootstrap reuses archives already downloaded there; delete
+them after a successful bootstrap to reclaim the space.</p>
+<p>The bootstrap command disables OpenTelemetry export only for that invocation.
+Bootstrap telemetry is not used by gLiveView. Normal <code>run</code> and systemd
+operation continue to use the telemetry settings from <code>amaru.env</code>.</p>
+<p>If bootstrap fails after creating <code>chain/</code> or <code>ledger/</code>, inspect and move or
+remove the partial state yourself before retrying; the Guild launcher will
+never delete it.</p>
+<h3 id="an-amaru-stuck-on-its-own-fork">An Amaru stuck on its own fork<a class="headerlink" href="#an-amaru-stuck-on-its-own-fork" title="Permanent link">⚓︎</a></h3>
+<p>A block producer that loses its peers goes on forging on a chain only it has.
+At first those blocks are in memory only, and Amaru can drop them when its peers
+are back. That ends once 3k/f slots of the next epoch have passed (129,600 on
+mainnet and preprod, 25,920 on preview) with fewer than k blocks in them: Amaru
+then writes the blocks of the old epoch to its ledger, its own ones included,
+and cannot undo them. From there a restart does not help. Its peers connect and
+are dropped again within a second, with <code>chainsync.intersect_not_found</code> for each
+of them in the journal:</p>
+<div class="highlight"><pre><span></span><code>journalctl<span class="w"> </span>-u<span class="w"> </span>amaru<span class="w"> </span>-n<span class="w"> </span><span class="m">200</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>intersect_not_found
+</code></pre></div>
+<p>Take the databases back to the start of the epoch in which the fork began, or an
+earlier one, with the node stopped. For a fork that began in epoch 260:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>stop<span class="w"> </span>amaru
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>/opt/cardano/amaru/scripts/amaru.sh<span class="w"> </span>rollback<span class="w"> </span><span class="m">260</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>start<span class="w"> </span>amaru
+</code></pre></div>
+<p>Amaru needs the ledger snapshots of the three epochs before the one it goes back
+to, and it keeps few of them. The shipped
+<code>AMARU_DB_LEDGER_MAX_EXTRA_SNAPSHOTS="2"</code> keeps two more than it needs, so it can go
+back about two epochs. Each takes about 0.7 GB on preprod and 2 GB on mainnet. A
+deployment from before this release still keeps none to spare until
+<code>guild-deploy.sh -s u</code> updates its <code>amaru.env</code>, and the snapshots build up from then
+on.</p>
+<p>When the fork is older than that, Amaru refuses the rollback and changes nothing.
+What remains is a new bootstrap:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>stop<span class="w"> </span>amaru
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>/opt/cardano/amaru<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>mv<span class="w"> </span>chain<span class="w"> </span>chain.fork<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>mv<span class="w"> </span>ledger<span class="w"> </span>ledger.fork
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>/opt/cardano/amaru/scripts/amaru.sh<span class="w"> </span>bootstrap
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>start<span class="w"> </span>amaru
+</code></pre></div>
+<p>Remove the two <code>.fork</code> folders once the node follows the chain. The blocks of
+the fork are lost, and <a href="#block-validation">block validation</a> marks them
+<code>ghosted</code>.</p>
+<p>For container volumes, the launcher accepts <code>AMARU_STATE_ROOT</code> as a parent
+directory and derives <code>&lt;root&gt;/chain</code> and <code>&lt;root&gt;/ledger</code> from it. Host
+deployments leave it unset and retain the paths in <code>amaru.env</code>.</p>
+<p><code>-d</code> installs and enables two systemd units but intentionally does not start
+them: <code>&lt;service-name&gt;.service</code> for Amaru and
+<code>&lt;service-name&gt;-metrics.service</code> for the local OpenTelemetry Collector. The
+collector restarts on failure. The experimental Amaru node unit uses
+<code>Restart=always</code> so unexpected node exits are restarted. An explicit
+<code>systemctl stop</code> is still honored, and the unit allows 90 seconds for Amaru to
+close its ledger cleanly before systemd kills it.</p>
+<p>Running <code>amaru.sh run</code> yourself in an interactive terminal, with the service
+stopped, opens Amaru's built-in terminal dashboard. It runs inside the node
+process, so it cannot attach to the systemd service; use gLiveView for that.
+Set <code>AMARU_TUI_OFF=true</code> to keep plain log output in a terminal.</p>
+<p>The other lifecycle commands are <code>start</code>, <code>status</code>, <code>stop</code>, <code>restart</code>, <code>logs</code>,
+and <code>remove</code>; they manage both units. <code>remove</code> deletes only those units and
+preserves node state and monitoring configuration. The launcher can recover
+the service identity from <code>.deployment.json</code>, so <code>status</code> and <code>remove</code> still
+work after the Amaru binary or environment file is gone. The manifest and
+launcher location are authoritative: if <code>amaru.env</code> declares a conflicting
+implementation, network, service, or deployment root, run/bootstrap/install
+commands stop and require a corrected deployment instead of managing the
+wrong target.</p>
+<p>The default node-to-node listener is TCP 3000 on <code>0.0.0.0</code>. <code>AMARU_PEERS_MAX_DOWNSTREAM</code>
+caps the inbound connections it accepts, 100 by default; raise it for a busier
+public relay. Outbound connections reuse the listen port as their source port
+when the operating system allows it, so firewall rules that match on source
+port should allow the relay port in both directions. Set
+<code>AMARU_PEERS_EPHEMERAL_OUTBOUND_PORT=true</code> to use ephemeral ports instead.</p>
+<p>To keep your own relays or block producer connected, add them to <code>AMARU_PEER</code>
+as a comma-separated <code>host:port</code> list:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">AMARU_PEER</span><span class="o">=</span><span class="s2">&quot;relay1.example.com:3000,relay2.example.com:3000,10.0.0.5:3000&quot;</span>
+</code></pre></div>
+<p>Amaru always connects to these peers. They take no part in the peer mix and do not
+count toward <code>AMARU_PEERS_MAX_UPSTREAM</code>, which limits only the peers Amaru finds
+itself. An <code>AMARU_PEERS_MIX</code> from before Amaru 10.11.20261210 may still name a
+<code>static</code> source: Amaru ignores it with a warning, and <code>guild-deploy.sh -s u</code> removes
+it. After a peer misbehaved, or the connection to it failed, Amaru waits up to two
+minutes before it dials again.</p>
+<p><code>amaru.sh probe</code> tries peers without touching the node. It says whether the
+connection and the handshake work, and shows the peer's tip:</p>
+<div class="highlight"><pre><span></span><code>/opt/cardano/amaru/scripts/amaru.sh<span class="w"> </span>probe<span class="w"> </span>relay1.example.com:3000<span class="w"> </span><span class="m">10</span>.0.0.5:3000
+</code></pre></div>
+<p>Restart the service afterwards. A deployment refresh keeps an existing
+<code>amaru.env</code> unless <code>-s u</code> (update in place) or <code>-s f</code> (replace) is used; both
+archive the old file under <code>scripts/archive/</code> first.</p>
+<p>Amaru provides no cardano-node-compatible node-to-client socket. Its optional
+HTTP transaction submission endpoint, <code>AMARU_SUBMIT_API_LISTEN_ON</code>, is
+disabled because it has no built-in authentication or TLS.</p>
+<h2 id="leader-schedule">Leader schedule<a class="headerlink" href="#leader-schedule" title="Permanent link">⚓︎</a></h2>
+<p><code>amaru-leaderlog.sh</code> calculates the pool's leader schedule on a block producer
+with Amaru's own <code>amaru pool schedule inspect</code> command and stores it in the
+Guild blocklog database, the SQLite format that <code>cncli.sh</code> maintains for
+cnode. Amaru takes the stake distribution and the epoch nonce from the chain
+and ledger stores of the running node, so no CNCLI, Koios call, or second
+chain sync is involved. It needs Amaru 10.11.20261112 or later.</p>
+<p>Run it on the block producer, because the calculation needs the VRF signing
+key. The script uses the pool folder selected in <code>scripts/env</code>, as described
+under <a href="#relay-and-block-producer-modes">Relay and block-producer modes</a>. It
+reads the pool id from <code>pool.id</code> in that folder when the file exists and
+otherwise derives it from the operational certificate. <code>POOL_ID</code> and
+<code>POOL_VRF_SKEY</code> in the User Variables section of the script override both.</p>
+<div class="highlight"><pre><span></span><code>/opt/cardano/amaru/scripts/amaru-leaderlog.sh<span class="w"> </span>-d
+sudo<span class="w"> </span>systemctl<span class="w"> </span>start<span class="w"> </span>amaru-leaderlog.service
+</code></pre></div>
+<p><code>-d</code> installs and enables <code>&lt;service-name&gt;-leaderlog.service</code> and
+<code>&lt;service-name&gt;-validate.service</code>, see <a href="#block-validation">Block validation</a>,
+and does not start them. Start the second one too:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>start<span class="w"> </span>amaru-validate.service
+</code></pre></div>
+<p>Both units are bound to the node unit, so from then on they start and stop
+together with the node. <code>systemd status</code> and <code>systemd remove</code> show and remove
+them; removal leaves the database in place. On a relay, where the pool folder
+holds no VRF key, <code>-d</code> stops without installing anything.</p>
+<p>The service waits until the node follows the tip, then:</p>
+<ul>
+<li>calculates the schedule of the current epoch, once after a start and once
+  after every epoch change;</li>
+<li>calculates the schedule of the next epoch as soon as its nonce is final.
+  That is <code>4k/f</code> slots before the epoch boundary, to which the script adds a
+  ten-minute margin: just under two days before the boundary on mainnet and
+  preprod, and about nine and a half hours on preview.</li>
+</ul>
+<p>A schedule that is already stored is calculated again after a restart and kept
+when the leader slots are unchanged, so block statuses recorded for those
+slots survive. <code>SLEEP_RATE</code> sets how often the service checks the node, 60
+seconds by default. One calculation is a separate, short-lived <code>amaru</code> process
+at the lowest CPU priority.</p>
+<p>To calculate at once and overwrite what is stored, for the current epoch and,
+when its nonce is final, the next one:</p>
+<div class="highlight"><pre><span></span><code>/opt/cardano/amaru/scripts/amaru-leaderlog.sh<span class="w"> </span>leaderlog<span class="w"> </span>force
+</code></pre></div>
+<p>The database is <code>${NODE_HOME}/guild-db/blocklog/blocklog.db</code>; <code>BLOCKLOG_DIR</code>
+in <code>scripts/env</code> moves it and <code>BLOCKLOG_TZ</code> sets the time zone of the stored
+slot times. Each scheduled slot is a <code>blocklog</code> row with status <code>leader</code>, and
+<code>epochdata</code> holds the stake, ideal slot count, luck, and nonce of the epoch.
+Amaru reports the nonce since 10.11.20261119, so with an older release that
+column stays empty. CNTools reads the same file for its <strong>Blocks</strong> menu. A
+recalculated schedule keeps the result of every slot that stays in it.</p>
+<h2 id="block-validation">Block validation<a class="headerlink" href="#block-validation" title="Permanent link">⚓︎</a></h2>
+<p><code>amaru-leaderlog.sh validate</code> gives each passed leader slot a result, with the
+statuses that <code>cncli.sh validate</code> uses on cardano-node: <code>adopted</code>, <code>confirmed</code>,
+<code>missed</code>, <code>stolen</code>, <code>heightbattle</code>, <code>ghosted</code> and <code>invalid</code>. Explanations
+are in the <a href="../../Scripts/cncli/#battles-and-block-details">CNCLI guide</a>. The
+service installed by <code>-d</code> runs it and checks every <code>SLEEP_RATE</code> seconds.
+A slot that nothing can decide yet is <code>unknown</code>, described below.</p>
+<p>It reads three sources:</p>
+<ul>
+<li><strong>The node's journal.</strong> Amaru logs every led slot as a consensus event:
+  <code>forge.forged</code> with the block hash and parent, <code>forge.missed_slot</code> with a
+  reason such as <code>woke_late</code> or <code>tip_ahead</code>, and <code>forge.forge_failed</code>. Its
+  <code>blockperf</code> lines say when the header
+  of each block was first announced to the node, in milliseconds after that
+  block's slot started. Amaru logs them at debug level, so <code>AMARU_LOG</code> needs
+  <code>amaru::blockperf=debug</code>, as the Guild profile sets it. When no header was logged, the time its body arrived
+  is used instead.
+  The validate unit runs with the <code>systemd-journal</code> group to read them. A
+  manual run needs a user in that group.</li>
+<li><strong>Amaru's chain database</strong>, through <code>amaru dev chain best-chain</code> and
+  <code>amaru dev chain ancestors</code>. It opens read-only beside the running node,
+  takes about 0.2 seconds, and holds the last k blocks, forks included: about
+  12 hours on mainnet and preprod, about 2.4 hours on preview. The <code>dev</code>
+  commands are a debugging interface of Amaru that may change between
+  releases.</li>
+<li><strong>Koios</strong>, when it is available. It names the pool of each competing block,
+  gives tickers, and answers for slots older than the chain database holds.
+  When the journal no longer has a led slot, the block in that slot counts as
+  ours if Koios names our pool for it.</li>
+</ul>
+<p>Without the journal, the chain database alone can't tell whose block is in a
+slot. A slot is <code>unknown</code> when nothing can tell yet whether our block is on
+the chain: the journal no longer has the slot and a block is in it, or the
+slot is older than the chain database holds, or the chain database no longer
+holds a block we forged, and Koios is not available or did not answer. Its
+reason in the block details is <code>no_koios</code> or <code>koios_failed</code>. It is not counted
+as lost. The service checks unknown slots of the current and previous epoch
+again on every run, and decides them once Koios answers; <code>validate &lt;epoch&gt;</code>
+checks older ones. Running the service keeps this rare, since it decides each
+slot within minutes, while the journal and the chain database still have it.</p>
+<p>The chain database holds the node's own best chain, which is the network's only
+while the node follows it. A block producer that lost its peers goes on
+forging, and every block it makes is the new tip of a chain only it has. So
+nothing is decided while the chain has fewer than three blocks in its last 300
+slots, where the network makes about 15: the service logs that the node is cut
+off, leaves the slots at <code>leader</code>, and keeps what the journal says about each
+forged block with the reason <code>isolated</code>. Once the node follows the chain again
+it decides them, in older epochs too; a block that only the node's own chain had
+becomes <code>ghosted</code> with that reason. <code>validate all</code> and <code>validate &lt;epoch&gt;</code> stop
+with an error meanwhile. Before a block is <code>confirmed</code>, Koios must have it too
+when it answers.</p>
+<p>A slot is decided <code>CONFIRM_SLOT_CNT</code> slots after it passed (600 by default),
+and a forged block once <code>CONFIRM_BLOCK_CNT</code> blocks are built on it (15 by
+default). Both are user variables of the script. What the journal said is
+kept in the <code>blockdetail</code> table when first read, so a later re-validation
+still has it after the journal has rotated:</p>
+<div class="highlight"><pre><span></span><code>/opt/cardano/amaru/scripts/amaru-leaderlog.sh<span class="w"> </span>validate<span class="w"> </span>all
+/opt/cardano/amaru/scripts/amaru-leaderlog.sh<span class="w"> </span>validate<span class="w"> </span><span class="m">1234</span>
+</code></pre></div>
+<p>All times are as this node saw them. The node cannot see when its own block
+reached other pools; a shared measurement such as
+<a href="https://github.com/cardano-foundation/openblockperf">openblockperf</a> may add
+that later.</p>
+<p>The upcoming leader slots are sensitive operational information. They are in
+the database and in the service journal, so control who can read both.</p>
+<p>The script needs <code>sqlite3</code>, <code>bc</code>, <code>xxd</code>, <code>b2sum</code>, and <code>jq</code>. Select <code>-s p</code> once
+on a deployment made before the script existed to install the missing
+packages.</p>
+<h2 id="moving-a-cnode-relay-to-amaru">Moving a cnode relay to Amaru<a class="headerlink" href="#moving-a-cnode-relay-to-amaru" title="Permanent link">⚓︎</a></h2>
+<p>An existing cnode relay on <code>mainnet</code>, <code>preprod</code> or <code>preview</code> can move to Amaru
+without changing its block producer, other relays, or firewall. Amaru is deployed in its
+own top-level folder next to cnode, catches up while cnode keeps serving, and
+then takes over cnode's port. cnode's folder and database stay untouched, so
+going back only means swapping the services again. These steps cover relays
+only.</p>
+<p>If the relay still uses the standard layout that <code>guild-deploy.sh</code> created,
+<code>migrate-from-cnode.sh</code> runs these steps for you. It reads the port, topology,
+and socket from the running cardano-node. Once Amaru is deployed next to cnode,
+as in the first step below, run:</p>
+<div class="highlight"><pre><span></span><code>/opt/cardano/amaru/scripts/migrate-from-cnode.sh<span class="w"> </span>prepare<span class="w">   </span><span class="c1"># peers, bootstrap, catch up next to cnode</span>
+/opt/cardano/amaru/scripts/migrate-from-cnode.sh<span class="w"> </span>switch<span class="w">    </span><span class="c1"># take over cnode&#39;s port, verify</span>
+/opt/cardano/amaru/scripts/migrate-from-cnode.sh<span class="w"> </span>rollback<span class="w">  </span><span class="c1"># back to cnode</span>
+</code></pre></div>
+<p><code>prepare</code> puts cnode's local peers in <code>AMARU_PEER</code>, and raises an
+<code>AMARU_PEERS_MAX_DOWNSTREAM</code> you set below 50 to that. <code>switch</code> rolls back on its own if
+Amaru does not come up on cnode's port and follow the chain. Use <code>-c &lt;path&gt;</code> when
+cnode is not in <code>/opt/cardano/cnode</code>. The script refuses block producers and
+deployments without a Guild manifest. If you have customised the scripts or set
+the relay up another way, follow the manual steps instead.</p>
+<p>Deploy Amaru next to the running relay. It uses <code>/opt/cardano/amaru</code>, its own
+services, and port 3000, so it does not clash with cnode:</p>
+<div class="highlight"><pre><span></span><code>bash<span class="w"> </span>&lt;<span class="o">(</span>curl<span class="w"> </span>-sSfL<span class="w"> </span>https://raw.githubusercontent.com/cardano-community/guild-operators/master/scripts/cnode-helper-scripts/guild-deploy.sh<span class="o">)</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-i<span class="w"> </span>amaru<span class="w"> </span>-n<span class="w"> </span>preview<span class="w"> </span>-s<span class="w"> </span>pd
+</code></pre></div>
+<p>Copy the relay's <code>localRoots</code>, such as its block producer and other relays,
+into <code>AMARU_PEER</code> in <code>/opt/cardano/amaru/scripts/amaru.env</code>, which takes a
+comma-separated <code>host:port</code> list. This prints them in that form; put IPv6
+addresses in brackets:</p>
+<div class="highlight"><pre><span></span><code>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">&#39;[.localRoots[].accessPoints[] | &quot;\(.address):\(.port)&quot;] | join(&quot;,&quot;)&#39;</span><span class="w"> </span>/opt/cardano/cnode/files/topology.json
+</code></pre></div>
+<p>Leave out the cnode template's <code>127.0.0.1</code> placeholders and the relay's own
+address. Amaru finds its other peers by itself, so the peer limits can stay as they
+are. <code>amaru.sh probe</code> tells you whether each peer answers.</p>
+<p>Then bootstrap and start Amaru, and follow it with
+<code>/opt/cardano/amaru/scripts/gLiveView.sh</code> until it reaches the tip. Both nodes
+run at the same time until the switch, so allow memory for both. On a preview
+relay, Amaru reached the tip about 13 minutes after bootstrap. It used up to
+0.6 GiB next to cardano-node's 3.7 GiB.</p>
+<p>To switch, stop and disable cnode, give Amaru cnode's port (<code>CNODE_PORT</code> in
+cnode's <code>env</code>, 6000 by default), and restart it:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>disable<span class="w"> </span>--now<span class="w"> </span>cnode
+sed<span class="w"> </span>-i<span class="w"> </span><span class="s1">&#39;s|^AMARU_PEERS_LISTEN_ON=.*|AMARU_PEERS_LISTEN_ON=&quot;0.0.0.0:6000&quot;|&#39;</span><span class="w"> </span>/opt/cardano/amaru/scripts/amaru.env
+/opt/cardano/amaru/scripts/amaru.sh<span class="w"> </span>restart
+</code></pre></div>
+<p>Peers that point at the relay reconnect on their own. Amaru listened on the port
+again about 10 seconds after cnode stopped.</p>
+<p>To go back, swap the services the other way and give Amaru its own port again,
+so that it does not clash with cnode when it is started later. cnode starts from
+its own database and catches up from where it stopped:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>disable<span class="w"> </span>--now<span class="w"> </span>amaru<span class="w"> </span>amaru-metrics
+sed<span class="w"> </span>-i<span class="w"> </span><span class="s1">&#39;s|^AMARU_PEERS_LISTEN_ON=.*|AMARU_PEERS_LISTEN_ON=&quot;0.0.0.0:3000&quot;|&#39;</span><span class="w"> </span>/opt/cardano/amaru/scripts/amaru.env
+sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>--now<span class="w"> </span>cnode
+</code></pre></div>
+<p>Once you no longer need the rollback, remove cnode's database to free its disk
+space.</p>
+<h2 id="monitoring-and-helper-compatibility">Monitoring and helper compatibility<a class="headerlink" href="#monitoring-and-helper-compatibility" title="Permanent link">⚓︎</a></h2>
+<p>The common <code>env</code>, libraries, Amaru adapter, and <code>gLiveView.sh</code> are deployed.
+Amaru does not expose a native Prometheus listener. The supplied <code>amaru.env</code>
+enables OpenTelemetry and sends:</p>
+<table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Local collector endpoint</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OTLP metrics, traces, and logs</td>
+<td><code>127.0.0.1:4317</code> using gRPC</td>
+</tr>
+<tr>
+<td>Prometheus output for gLiveView</td>
+<td><code>127.0.0.1:8889/metrics</code></td>
+</tr>
+</tbody>
+</table>
+<p>Amaru does not embed a Prometheus server. The <code>:8889</code> endpoint in Amaru's
+documentation is produced by the OpenTelemetry Collector configuration in the
+upstream monitoring stack. Guild deploys that same bridge contract as a
+minimal host profile: it preserves Amaru's cardano-node-compatible metric
+names, resource-label filtering, batching, and stale-series expiry. The local
+profile uses the equivalent current collector options for suffix and scope
+handling.</p>
+<p>Both endpoints bind only to loopback. Unlike Amaru's complete Docker
+monitoring stack, the Guild profile does not require Loki or Tempo; traces and
+logs are accepted into a no-op sink while metrics are converted to Prometheus.
+The node service wants and starts after the companion metrics service.</p>
+<p>Run the dashboard after both services are active:</p>
+<div class="highlight"><pre><span></span><code>/opt/cardano/amaru/scripts/amaru.sh<span class="w"> </span>status
+/opt/cardano/amaru/scripts/gLiveView.sh
+</code></pre></div>
+<p>The shared adapter normalizes Amaru's common chain, epoch, density, fork,
+mempool, served-block, version, uptime, and process measurements. Amaru
+10.11.20261105 and later export the connection-manager gauges, shown as
+incoming, outgoing, and unidirectional connections. Amaru exports no peer-set
+metrics. With older releases, gLiveView counts the node process's established
+TCP sessions instead. On the Peers page, <code>a</code> adds each connection's use and
+hot or warm state on both sides, with the peers that delivered headers and
+blocks first, read from Amaru's log in the journal. See the
+<a href="../../Scripts/gliveview/#connection-use-peer-states-and-scores">gLiveView guide</a>.</p>
+<p>Epoch progress is calculated from Amaru's latest locally validated epoch and
+epoch slot. While the node is catching up this is local-ledger epoch progress,
+not a network synchronization percentage. The chain figures show the local
+block and slot together with a timing-derived tip gap. Amaru reports the latest
+block delay and the share of blocks received within 1, 3 and 5 seconds itself,
+and the System page
+lists Amaru's own samples in the <code>Amaru metrics</code> panel. The full rail shows
+Amaru's logo under the title on terminals 110 columns and wider. See the
+<a href="../../Scripts/gliveview/#amaru">Amaru section of the gLiveView guide</a> for
+every figure.</p>
+<p>On a block producer, gLiveView shows the <code>BLOCK PRODUCER</code> badge and the
+remaining KES periods, the KES expiry and the operational certificate in the
+Block production panel and on the Production page. Amaru exports no forging
+flag, so the adapter recognizes a producer by the operational-certificate
+gauges that only Amaru's forge stage reports. They first appear once the node
+adopts a new tip after a start; until then the dashboard shows <code>RELAY</code>. Amaru
+exports no leader-schedule or forged-block counters. The leader slots, ideal
+slots and luck come from the block log that <code>amaru-leaderlog.sh</code> keeps, see
+<a href="#leader-schedule">Leader schedule</a>, and the block results from
+<a href="#block-validation">Block validation</a>. Until the block log holds any result,
+gLiveView shows how many leader slots have passed and how many are to come
+instead of adopted and lost blocks. On a relay the current KES period, worked
+out from the time, is on the Node &amp; network page.</p>
+<p>Metrics absent from the current scrape are omitted rather than displayed as
+zero.
+Mithril helpers, db-sync, Ogmios, and other socket-dependent cnode tools
+remain undeployed. CNTools 14 is available through
+the stable <code>scripts/cntools.sh</code> launcher. Use <code>cntools.sh -l</code> for Koios-backed
+online actions or <code>cntools.sh -o</code> for offline key and signing workflows; Amaru
+does not provide a compatible local query socket. Guild Deploy <code>-s w</code> installs
+the hardware-wallet CLI and <code>-s x</code> installs Cardano Signer, which the Catalyst
+and Calidus actions use. See the
+<a href="../../Scripts/cntools/">CNTools guide</a> for available actions and requirements.</p>
+<p>If the node is running but gLiveView reports that metrics are unavailable,
+check the bridge and its loopback output:</p>
+<div class="highlight"><pre><span></span><code>/opt/cardano/amaru/scripts/amaru.sh<span class="w"> </span>status
+curl<span class="w"> </span>--fail<span class="w"> </span>http://127.0.0.1:8889/metrics
+</code></pre></div>
+<h2 id="upstream-release-contract-and-sources">Upstream release contract and sources<a class="headerlink" href="#upstream-release-contract-and-sources" title="Permanent link">⚓︎</a></h2>
+<ul>
+<li><a href="https://github.com/pragma-org/amaru/releases">Release and binary assets</a></li>
+<li><a href="https://github.com/pragma-org/amaru/blob/main/README.md">Upstream install and run instructions</a></li>
+<li><a href="https://github.com/pragma-org/amaru/blob/main/docs/BOOTSTRAP.md">Bootstrap snapshot design</a></li>
+<li><a href="https://github.com/pragma-org/amaru/blob/main/crates/amaru/src/bin/amaru/cmd/node/bootstrap.rs">Bootstrap command safeguards</a></li>
+<li><a href="https://github.com/pragma-org/amaru/blob/main/crates/amaru/src/bin/amaru/cmd/node/run.rs">Node run options and environment bindings</a></li>
+<li><a href="https://github.com/pragma-org/amaru/blob/main/monitoring/README.md">OpenTelemetry monitoring model</a></li>
+<li><a href="https://github.com/pragma-org/amaru/blob/main/monitoring/otlp-collector.yml">Canonical OTLP-to-Prometheus collector configuration</a></li>
+<li><a href="https://github.com/pragma-org/amaru/blob/main/scripts/compare-metrics.json">Upstream cardano-node metric compatibility contract</a></li>
+<li><a href="https://github.com/pragma-org/amaru/blob/main/crates/amaru/src/lib.rs">Embedded defaults and network peers</a></li>
+<li><a href="https://github.com/pragma-org/amaru/blob/main/Makefile">Distribution archive layout</a></li>
+</ul>
+<p>The rolling resolver enforces the GitHub digest published for the selected
+Amaru tar archive. The collector remains independently pinned to its official
+release URL and SHA-256 digest in <code>release.json</code>. Amaru's versioned archive
+places the executable at <code>bin/amaru</code>; the installer accepts only that path
+shape.</p>
+
+
+
+
+
+
+
+
+
+  
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2019-2024 Guild-Operators
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/cardano-community" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["search.highlight", "search.share", "navigation.indexes", "content.code.copy", "content.code.annotate", "toc.follow"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+    
+  </body>
+</html>

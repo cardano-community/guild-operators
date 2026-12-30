@@ -626,8 +626,6 @@
       
         
       
-        
-      
     
     
     
@@ -830,34 +828,6 @@
     
   
     gLiveView
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../topologyupdater/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Topology Updater
   
 
     
@@ -1111,6 +1081,17 @@
     <span class="md-ellipsis">
       
         Environment Variables
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#gliveview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gLiveView
       
     </span>
   </a>
@@ -1557,6 +1538,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#gliveview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        gLiveView
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#execution" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1587,11 +1579,23 @@
   
 
 
+  <h1>Signer</h1>
+
 <p><code>mithril-signer.sh</code> is a bash script for managing the Mithril Signer Server. It provides
 functionalities such as deploying the server as a systemd service and updating the
 environment file to contain variables specific to the Mithril Signer.</p>
+<div class="admonition warning">
+<p class="admonition-title">cnode-only deployment</p>
+<p>The standalone Mithril helpers are currently installed only by the cnode
+profile. Dingo and Amaru profiles do not install or support them.</p>
+</div>
+<p>Install or refresh the Mithril signer and client binaries with
+<code>guild-deploy.sh -s m</code>. Their <code>latest</code> or pinned release policy is read from
+<code>${NODE_HOME}/files/cnode-release.json</code>, and the executables are installed in
+<code>${NODE_HOME}/bin</code>.</p>
 <h2 id="usage">Usage<a class="headerlink" href="#usage" title="Permanent link">⚓︎</a></h2>
 <div class="highlight"><pre><span></span><code>Usage:<span class="w"> </span>mithril-signer.sh<span class="w"> </span><span class="o">[</span>-d<span class="o">]</span><span class="w"> </span><span class="o">[</span>-D<span class="o">]</span><span class="w"> </span><span class="o">[</span>-e<span class="o">]</span><span class="w"> </span><span class="o">[</span>-k<span class="o">]</span><span class="w"> </span><span class="o">[</span>-r<span class="o">]</span><span class="w"> </span><span class="o">[</span>-s<span class="o">]</span><span class="w"> </span><span class="o">[</span>-u<span class="o">]</span><span class="w"> </span><span class="o">[</span>-h<span class="o">]</span>
+<span class="w">       </span>mithril-signer.sh<span class="w"> </span>systemd<span class="w"> </span>&lt;install<span class="p">|</span>remove<span class="p">|</span>status&gt;
 A<span class="w"> </span>script<span class="w"> </span>to<span class="w"> </span>setup,<span class="w"> </span>run<span class="w"> </span>and<span class="w"> </span>verify<span class="w"> </span>Cardano<span class="w"> </span>Mithril<span class="w"> </span>Signer
 
 -d<span class="w">    </span>Deploy<span class="w"> </span>mithril-signer<span class="w"> </span>as<span class="w"> </span>a<span class="w"> </span>systemd<span class="w"> </span>service
@@ -1602,24 +1606,50 @@ A<span class="w"> </span>script<span class="w"> </span>to<span class="w"> </span
 -s<span class="w">    </span>Verify<span class="w"> </span>signer<span class="w"> </span>signature
 -u<span class="w">    </span>Skip<span class="w"> </span>update<span class="w"> </span>check
 -h<span class="w">    </span>Show<span class="w"> </span>this<span class="w"> </span><span class="nb">help</span><span class="w"> </span>text
+systemd
+<span class="w">      </span>Install,<span class="w"> </span>remove,<span class="w"> </span>or<span class="w"> </span>show<span class="w"> </span>the<span class="w"> </span>status<span class="w"> </span>of<span class="w"> </span>the<span class="w"> </span>mithril-signer<span class="w"> </span>service
 </code></pre></div>
-<h1 id="description">Description<a class="headerlink" href="#description" title="Permanent link">⚓︎</a></h1>
+<h2 id="description">Description<a class="headerlink" href="#description" title="Permanent link">⚓︎</a></h2>
 <p>This script is a bash script for managing the Mithril Signer Server. It provides
 functionalities such as deploying the server as a systemd service, updating the
 environment file, and running the server.</p>
-<h1 id="environment-variables">Environment Variables<a class="headerlink" href="#environment-variables" title="Permanent link">⚓︎</a></h1>
+<h2 id="environment-variables">Environment Variables<a class="headerlink" href="#environment-variables" title="Permanent link">⚓︎</a></h2>
 <p>The script uses several environment variables, some of which are:</p>
 <ul>
 <li><code>MITHRILBIN</code>: Path for mithril-signer binary, if not in <code>$PATH</code>.</li>
 <li><code>HOSTADDR</code>: Default Listen IP/Hostname for Mithril Signer Server.</li>
 <li><code>POOL_NAME</code>: The name of the pool.</li>
 <li><code>NETWORK_NAME</code>: The name of the network.</li>
+<li><code>MITHRIL_HOME</code>: The Mithril data and environment directory, normally
+  <code>${NODE_HOME}/mithril</code>.</li>
 </ul>
-<h1 id="execution">Execution<a class="headerlink" href="#execution" title="Permanent link">⚓︎</a></h1>
-<p>The script parses command line options, sources the environment file, sets default
-values, and performs basic sanity checks. It then checks if the <code>-d</code> or <code>-u</code> options
-were specified and performs the corresponding actions. If no options were specified, it
-runs the Mithril Signer Server.</p>
+<h2 id="gliveview">gLiveView<a class="headerlink" href="#gliveview" title="Permanent link">⚓︎</a></h2>
+<p>When <code>mithril-signer.sh -e</code> enables the Prometheus metrics, it asks for the
+address and port of the metrics server (<code>METRICS_SERVER_IP</code>, 0.0.0.0 by
+default, and <code>METRICS_SERVER_PORT</code>, 9090), and the signer sets
+<code>MITHRIL_SIGNER_ENABLED=Y</code> in <code>env</code> when it starts, so gLiveView shows its
+<a href="../gliveview/#mithril-signer">Mithril signer panel</a>. gLiveView on the same
+host reads 0.0.0.0 on the loopback. When the signer runs on another host or
+in another pod, set <code>MITHRIL_SIGNER_ENABLED="Y"</code>, <code>MITHRIL_SIGNER_HOST</code> and,
+for another port than 9090, <code>MITHRIL_SIGNER_PORT</code> in the node host's <code>env</code>,
+and let the signer's metrics server listen on an address that host reaches.</p>
+<h2 id="execution">Execution<a class="headerlink" href="#execution" title="Permanent link">⚓︎</a></h2>
+<p><code>-d</code> is the compatibility alias for <code>systemd install</code>. The signer owns
+<code>${CNODE_VNAME}-mithril-signer.service</code>, which defaults to
+<code>cnode-mithril-signer.service</code>. Manage that unit without the removed central
+systemd orchestrator:</p>
+<div class="highlight"><pre><span></span><code>./mithril-signer.sh<span class="w"> </span>systemd<span class="w"> </span>install
+./mithril-signer.sh<span class="w"> </span>systemd<span class="w"> </span>status
+./mithril-signer.sh<span class="w"> </span>systemd<span class="w"> </span>remove
+</code></pre></div>
+<p>Installation generates or validates the Mithril environment, checks that the
+selected Mithril release supports the installed cnode version, and enables the
+unit for <code>${CNODE_VNAME}.service</code>. The signer starts with the node and stops
+when the node stops. Installation refreshes the enablement links with
+<code>systemctl reenable</code>; it does not start the service immediately. To start the
+signer while the node is already running, use
+<code>sudo systemctl start ${CNODE_VNAME}-mithril-signer.service</code> with your node's
+service prefix. Use <code>-D</code> to run the signer interactively as a daemon process.</p>
 
 
 

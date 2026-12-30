@@ -88,7 +88,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#how-to-run-a-cardano-node-with-docker" class="md-skip">
+        <a href="#docker-operational-tips" class="md-skip">
           Skip to content
         </a>
       
@@ -624,8 +624,6 @@
       
         
       
-        
-      
     
     
     
@@ -828,34 +826,6 @@
     
   
     gLiveView
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../Scripts/topologyupdater/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Topology Updater
   
 
     
@@ -1245,6 +1215,8 @@
       <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
       
       
+        
+      
       
         <label class="md-nav__link md-nav__link--active" for="__toc">
           
@@ -1287,6 +1259,8 @@
   
   
   
+    
+  
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
@@ -1295,10 +1269,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#how-to-run-a-cardano-node-with-docker" class="md-nav__link">
+  <a href="#open-a-shell-in-a-running-container" class="md-nav__link">
     <span class="md-ellipsis">
       
-        How to run a Cardano Node with Docker
+        Open a shell in a running container
       
     </span>
   </a>
@@ -1306,10 +1280,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#how-to-operate-interactively-within-the-container" class="md-nav__link">
+  <a href="#common-docker-flags" class="md-nav__link">
     <span class="md-ellipsis">
       
-        How to operate interactively within the container
+        Common Docker flags
       
     </span>
   </a>
@@ -1317,10 +1291,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#docker-flags-explained" class="md-nav__link">
+  <a href="#cnode-backup-and-restore" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Docker flags explained
+        cnode backup and restore
       
     </span>
   </a>
@@ -1328,10 +1302,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#custom-container-with-your-own-cfg" class="md-nav__link">
+  <a href="#runtime-update-checks" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Custom container with your own cfg
+        Runtime update checks
       
     </span>
   </a>
@@ -1339,127 +1313,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#docker-cli-managment" class="md-nav__link">
+  <a href="#workflow-builds-from-forks" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Docker CLI managment
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Docker CLI managment">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#official" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Official
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#un-official-docker-managment-cli-tool" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Un-Official Docker managment cli tool
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#docker-backups-and-restores" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Docker backups and restores
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Docker backups and restores">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#creating-a-backup" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Creating a Backup
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#restoring-from-a-backup" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Restoring from a Backup
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#configuration-update-check-functionality" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Configuration Update Check Functionality
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Configuration Update Check Functionality">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#persistently-updating-configuration-files" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Persistently updating configuration files
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#dynamically-updating-configuration-files" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Dynamically updating configuration files
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#building-images-from-forked-repositories" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Building Images from Forked Repositories
+        Workflow builds from forks
       
     </span>
   </a>
@@ -1642,6 +1499,8 @@
   
   
   
+    
+  
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
@@ -1650,10 +1509,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#how-to-run-a-cardano-node-with-docker" class="md-nav__link">
+  <a href="#open-a-shell-in-a-running-container" class="md-nav__link">
     <span class="md-ellipsis">
       
-        How to run a Cardano Node with Docker
+        Open a shell in a running container
       
     </span>
   </a>
@@ -1661,10 +1520,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#how-to-operate-interactively-within-the-container" class="md-nav__link">
+  <a href="#common-docker-flags" class="md-nav__link">
     <span class="md-ellipsis">
       
-        How to operate interactively within the container
+        Common Docker flags
       
     </span>
   </a>
@@ -1672,10 +1531,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#docker-flags-explained" class="md-nav__link">
+  <a href="#cnode-backup-and-restore" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Docker flags explained
+        cnode backup and restore
       
     </span>
   </a>
@@ -1683,10 +1542,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#custom-container-with-your-own-cfg" class="md-nav__link">
+  <a href="#runtime-update-checks" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Custom container with your own cfg
+        Runtime update checks
       
     </span>
   </a>
@@ -1694,127 +1553,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#docker-cli-managment" class="md-nav__link">
+  <a href="#workflow-builds-from-forks" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Docker CLI managment
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Docker CLI managment">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#official" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Official
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#un-official-docker-managment-cli-tool" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Un-Official Docker managment cli tool
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#docker-backups-and-restores" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Docker backups and restores
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Docker backups and restores">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#creating-a-backup" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Creating a Backup
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#restoring-from-a-backup" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Restoring from a Backup
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#configuration-update-check-functionality" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Configuration Update Check Functionality
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Configuration Update Check Functionality">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#persistently-updating-configuration-files" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Persistently updating configuration files
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#dynamically-updating-configuration-files" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Dynamically updating configuration files
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#building-images-from-forked-repositories" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Building Images from Forked Repositories
+        Workflow builds from forks
       
     </span>
   </a>
@@ -1841,103 +1583,129 @@
   
 
 
-  <h1>Tips</h1>
-
-<h3 id="how-to-run-a-cardano-node-with-docker">How to run a <strong>Cardano Node</strong> with Docker<a class="headerlink" href="#how-to-run-a-cardano-node-with-docker" title="Permanent link">⚓︎</a></h3>
-<p>With this quick guide you will be able to run a cardano node in seconds and also have the powerfull Koios SPO scripts <em>built-in</em>.</p>
-<h3 id="how-to-operate-interactively-within-the-container">How to operate interactively within the container<a class="headerlink" href="#how-to-operate-interactively-within-the-container" title="Permanent link">⚓︎</a></h3>
-<p>Once executed the container as a deamon with attached tty you are then able to enter the container by using the flag <code>-dit</code> .</p>
-<p>While if you have a hook within the container console, use the following command (change <code>CN</code> with your container name):</p>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>CN<span class="w"> </span>bash<span class="w"> </span>
+<h1 id="docker-operational-tips">Docker operational tips<a class="headerlink" href="#docker-operational-tips" title="Permanent link">⚓︎</a></h1>
+<p>The cnode image includes the established Guild helper set. Dingo and Amaru
+images contain their node-specific launcher, configuration, common runtime,
+gLiveView, and healthcheck. Dingo additionally contains CNTools and its
+isolated <code>cardano-cli</code> companion; the remaining cnode-only helpers do not
+apply. Amaru contains the managed OpenTelemetry Collector required by its
+dashboard adapter and a minimal profile derived from Amaru's reference
+Prometheus bridge, but not CNTools.</p>
+<h2 id="open-a-shell-in-a-running-container">Open a shell in a running container<a class="headerlink" href="#open-a-shell-in-a-running-container" title="Permanent link">⚓︎</a></h2>
+<p>Start the container with a name, then open a shell when needed:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>&lt;container-name&gt;<span class="w"> </span>bash
 </code></pre></div>
-<p>This command will bring you within the container bash env ready to use the Koios tools.</p>
-<h3 id="docker-flags-explained">Docker flags explained<a class="headerlink" href="#docker-flags-explained" title="Permanent link">⚓︎</a></h3>
-<div class="highlight"><pre><span></span><code><span class="s2">&quot;docker build&quot;</span><span class="w"> </span>options<span class="w"> </span>explained:
-<span class="w"> </span>-t<span class="w"> </span>:<span class="w"> </span>option<span class="w"> </span>is<span class="w"> </span>to<span class="w"> </span><span class="s2">&quot;tag&quot;</span><span class="w"> </span>the<span class="w"> </span>image<span class="w"> </span>you<span class="w"> </span>can<span class="w"> </span>name<span class="w"> </span>the<span class="w"> </span>image<span class="w"> </span>as<span class="w"> </span>you<span class="w"> </span>prefer<span class="w"> </span>as<span class="w"> </span>long<span class="w"> </span>as<span class="w"> </span>you<span class="w"> </span>maintain<span class="w"> </span>the<span class="w"> </span>references<span class="w"> </span>between<span class="w"> </span>dockerfiles.
-
-<span class="s2">&quot;docker run&quot;</span><span class="w"> </span>options<span class="w"> </span>explained:
-<span class="w"> </span>-d<span class="w"> </span>:<span class="w"> </span><span class="k">for</span><span class="w"> </span>detach<span class="w"> </span>the<span class="w"> </span>container
-<span class="w"> </span>-i<span class="w"> </span>:<span class="w"> </span>interactive<span class="w"> </span>enabled<span class="w"> </span>
-<span class="w"> </span>-t<span class="w"> </span>:<span class="w"> </span>terminal<span class="w"> </span>session<span class="w"> </span>enabled
-<span class="w"> </span>-e<span class="w"> </span>:<span class="w"> </span><span class="nb">set</span><span class="w"> </span>an<span class="w"> </span>Env<span class="w"> </span>Variable
-<span class="w"> </span>-p<span class="w"> </span>:<span class="w"> </span><span class="nb">set</span><span class="w"> </span>exposed<span class="w"> </span>ports<span class="w"> </span><span class="o">(</span>by<span class="w"> </span>default<span class="w"> </span><span class="k">if</span><span class="w"> </span>not<span class="w"> </span>specified<span class="w"> </span>the<span class="w"> </span>ports<span class="w"> </span>will<span class="w"> </span>be<span class="w"> </span>reachable<span class="w"> </span>only<span class="w"> </span>internally<span class="o">)</span>
-<span class="w"> </span>--hostname<span class="w"> </span>:<span class="w"> </span>Container<span class="s1">&#39;s hostname</span>
-<span class="s1"> --name : Container&#39;</span>s<span class="w"> </span>name
+<p>The image also supports a one-off shell that bypasses the Guild entrypoint:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-it<span class="w"> </span>--entrypoint<span class="o">=</span>bash<span class="w"> </span>&lt;image&gt;
 </code></pre></div>
-<h3 id="custom-container-with-your-own-cfg">Custom container with your own cfg<a class="headerlink" href="#custom-container-with-your-own-cfg" title="Permanent link">⚓︎</a></h3>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--init<span class="w"> </span>-itd<span class="w">  </span>
--name<span class="w"> </span>Relay<span class="w">                                   </span><span class="c1"># Optional (recommended for quick access): set a name for your newly created container.</span>
--p<span class="w"> </span><span class="m">9000</span>:6000<span class="w">                                  </span><span class="c1"># Optional: to expose the internal container&#39;s port (6000) to the host &lt;IP&gt; port 9000</span>
--e<span class="w"> </span><span class="nv">NETWORK</span><span class="o">=</span>mainnet<span class="w">                            </span><span class="c1"># Mandatory: mainnet / preprod / guild-mainnet / guild</span>
---security-opt<span class="o">=</span>no-new-privileges<span class="w">              </span><span class="c1"># Option to prevent privilege escalations</span>
--v<span class="w"> </span>&lt;YourNetPath&gt;:/opt/cardano/cnode/sockets<span class="w">   </span><span class="c1"># Optional: useful to share the node socket with other containers</span>
--v<span class="w"> </span>&lt;YourCfgPath&gt;:/opt/cardano/cnode/priv<span class="w">      </span><span class="c1"># Optional: if used has to contain all the sensitive keys needed to run a node as core</span>
--v<span class="w"> </span>&lt;YourDBbk&gt;:/opt/cardano/cnode/db<span class="w">           </span><span class="c1"># Optional: if not set a fresh DB will be downloaded from scratch</span>
-cardanocommunity/cardano-node:latest<span class="w">          </span><span class="c1"># Mandatory: image to run</span>
+<p>Every image defines a <code>gLiveView</code> alias in its interactive shell. cnode and
+Dingo images also define <code>cntools</code>. From the host, the explicit script path is
+also convenient:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">implementation</span><span class="o">=</span>dingo
+docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>&lt;container-name&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s2">&quot;/opt/cardano/</span><span class="si">${</span><span class="nv">implementation</span><span class="si">}</span><span class="s2">/scripts/gLiveView.sh&quot;</span>
 </code></pre></div>
-<div class="admonition info">
-<p class="admonition-title">Note</p>
-<p>To be able to use the CNTools encryption key feature you need to manually change in "cntools.config" ENABLE_CHATTR to "true" and not use the <code>--security-opt=no-new-privileges</code> docker run option.</p>
+<p>For Amaru, use this against the normal running container. A one-off shell that
+bypasses the entrypoint does not start either the node or its collector.</p>
+<h2 id="common-docker-flags">Common Docker flags<a class="headerlink" href="#common-docker-flags" title="Permanent link">⚓︎</a></h2>
+<ul>
+<li><code>--detach</code> (<code>-d</code>): run in the background.</li>
+<li><code>--interactive</code> (<code>-i</code>): keep standard input open.</li>
+<li><code>--tty</code> (<code>-t</code>): allocate a terminal.</li>
+<li><code>--env</code> (<code>-e</code>): set a runtime environment variable.</li>
+<li><code>--publish</code> (<code>-p</code>): publish a container port on the host.</li>
+<li><code>--volume</code> (<code>-v</code>): mount persistent host or named-volume storage.</li>
+<li><code>--name</code>: assign a stable container name.</li>
+<li><code>--hostname</code>: set the hostname visible inside the container.</li>
+</ul>
+<p>Behind an HTTP forward proxy, pass the proxy variables at build and run time
+as described in
+<a href="../../Appendix/forward-proxy/#containers">Running behind a forward proxy</a>.</p>
+<p>For example, run the default cnode/mainnet image as a relay while persisting
+its database and private directory:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--init<span class="w"> </span>--detach<span class="w"> </span>--interactive<span class="w"> </span>--tty<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--name<span class="w"> </span>relay<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--security-opt<span class="o">=</span>no-new-privileges<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--publish<span class="w"> </span><span class="m">9000</span>:6000<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--env<span class="w"> </span><span class="nv">NETWORK</span><span class="o">=</span>mainnet<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--volume<span class="w"> </span>cnode-db:/opt/cardano/cnode/db<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--volume<span class="w"> </span>/secure/host/path:/opt/cardano/cnode/priv<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--volume<span class="w"> </span>/host/socket-share:/opt/cardano/cnode/sockets<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>cardanocommunity/cardano-node:latest
+</code></pre></div>
+<p><code>NETWORK</code> is optional and must match the network selected when the image was
+built. It cannot convert an image to another network. Mounting a private
+directory does not by itself configure a block producer; the cnode pool name
+and required operational keys must also be configured correctly.</p>
+<p>The container entrypoint deliberately disables CNTools <code>chattr</code> and dialog
+integration. Do not weaken <code>no-new-privileges</code> merely to re-enable those
+features; use a reviewed custom image and threat model if they are required.</p>
+<p>Useful management commands include:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>ps
+docker<span class="w"> </span>logs<span class="w"> </span>--follow<span class="w"> </span>&lt;container-name&gt;
+docker<span class="w"> </span>inspect<span class="w"> </span>&lt;container-name&gt;
+docker<span class="w"> </span>stop<span class="w"> </span>&lt;container-name&gt;
+docker<span class="w"> </span>image<span class="w"> </span>ls
+docker<span class="w"> </span>volume<span class="w"> </span>ls
+</code></pre></div>
+<h2 id="cnode-backup-and-restore">cnode backup and restore<a class="headerlink" href="#cnode-backup-and-restore" title="Permanent link">⚓︎</a></h2>
+<p>The entrypoint supports a simple cnode database copy before the node starts.
+It is disabled by default and does not apply to Dingo or Amaru.</p>
+<p>Persist both the live database and backup directory:</p>
+<div class="highlight"><pre><span></span><code>--volume cnode-db:/opt/cardano/cnode/db
+--volume cnode-backup:/opt/cardano/cnode/backup
+</code></pre></div>
+<ul>
+<li><code>ENABLE_BACKUP=Y</code> copies the live database to
+  <code>/opt/cardano/cnode/backup/&lt;network&gt;-db</code> when the live database is larger
+  than the existing backup.</li>
+<li><code>ENABLE_RESTORE=Y</code> restores that directory when the backup is larger than the
+  live database.</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>A backup can require approximately the same space as the database. Stop the
+node and verify the resulting data before treating this simple directory
+copy as a recovery plan. Test restoration before relying on it.</p>
 </div>
-<h3 id="docker-cli-managment">Docker CLI managment<a class="headerlink" href="#docker-cli-managment" title="Permanent link">⚓︎</a></h3>
-<h4 id="official">Official<a class="headerlink" href="#official" title="Permanent link">⚓︎</a></h4>
+<h2 id="runtime-update-checks">Runtime update checks<a class="headerlink" href="#runtime-update-checks" title="Permanent link">⚓︎</a></h2>
+<p>Implementation, network, and deployment root are immutable image properties
+recorded in <code>.deployment.json</code>. Runtime <code>NETWORK</code>, <code>NODE_IMPLEMENTATION</code>, and
+<code>NODE_HOME</code> values must agree with that manifest.</p>
+<p><code>UPDATE_CHECK=N</code> is the default:</p>
 <ul>
-<li>docker inspect</li>
-<li>docker ps</li>
-<li>docker ls</li>
-<li>docker stop</li>
+<li>cnode restores its selected network configuration from the image's <code>/conf</code>
+  cache before starting;</li>
+<li>Dingo and Amaru use the native configuration installed when the image was
+  built;</li>
+<li>no helper or binary download occurs.</li>
 </ul>
-<h4 id="un-official-docker-managment-cli-tool">Un-Official Docker managment cli tool<a class="headerlink" href="#un-official-docker-managment-cli-tool" title="Permanent link">⚓︎</a></h4>
+<p>With <code>UPDATE_CHECK=Y</code>, the entrypoint runs the installed <code>guild-deploy.sh</code>
+against the repository and branch recorded in <code>.deployment.json</code>. It refreshes
+compatible scripts and configuration but does not select a different
+implementation, change network, or install a new node binary.</p>
+<p>To opt in:</p>
+<div class="highlight"><pre><span></span><code>--env UPDATE_CHECK=Y
+</code></pre></div>
+<p>Advanced fork testing may also set <code>G_ACCOUNT</code> and <code>BRANCH</code>, but the selected
+source must contain a complete compatible deployment layout. The refresh
+updates the recorded source after it succeeds.</p>
+<p>To roll back scripts as well as configuration, recreate the container from a
+known image. Switching <code>UPDATE_CHECK</code> back to <code>N</code> restores cnode's cached
+configuration, but it does not undo scripts already changed in that
+container's writable layer.</p>
+<h2 id="workflow-builds-from-forks">Workflow builds from forks<a class="headerlink" href="#workflow-builds-from-forks" title="Permanent link">⚓︎</a></h2>
+<p>The <strong>Docker Image</strong> workflow accepts the Guild branch, implementation,
+network, and a testing toggle:</p>
 <ul>
-<li><a href="https://github.com/jesseduffield/lazydocker">Lazydocker</a></li>
+<li>only cnode/mainnet on <code>master</code> with testing disabled is published as the
+  production Docker Hub image;</li>
+<li>testing, non-master, alternate-network, Dingo, and Amaru builds are
+  published to GitHub Container Registry;</li>
+<li>Dingo and Amaru support only <code>preprod</code> and <code>preview</code>.</li>
 </ul>
-<h3 id="docker-backups-and-restores">Docker backups and restores<a class="headerlink" href="#docker-backups-and-restores" title="Permanent link">⚓︎</a></h3>
-<p>The docker container has an optional backup and restore functionality that can be used to backup the <code>/opt/cardano/cnode/db</code> directory. To have the 
-backup persist longer than the countainer, the backup directory should be mounted as a volume.</p>
-<p>[!NOTE]
-The backup and restore functionality is disabled by default.</p>
-<p>[!WARNING]
-Make sure adequate space exists on the host as the backup will double the space consumed by the database. </p>
-<h4 id="creating-a-backup">Creating a Backup<a class="headerlink" href="#creating-a-backup" title="Permanent link">⚓︎</a></h4>
-<p>When the container is started with the <strong>ENABLE_BACKUP</strong> environment variable set to <strong>Y</strong> the container will automatically create a
-backup in the <code>/opt/cardano/cnode/backup/$NETWORK-db</code> directory. The backup will be created when the container is started and if the
-backup directory is smaller than the db directory.</p>
-<h4 id="restoring-from-a-backup">Restoring from a Backup<a class="headerlink" href="#restoring-from-a-backup" title="Permanent link">⚓︎</a></h4>
-<p>When the container is started with the <strong>ENABLE_RESTORE</strong> environment variable set to <strong>Y</strong> the container will automatically restore
-the latest backup from the <code>/opt/cardano/cnode/backup/$NETWORK-db</code> directory. The database will be restored when the container is started
-and if the backup directory is larger than the db directory.</p>
-<h3 id="configuration-update-check-functionality">Configuration Update Check Functionality<a class="headerlink" href="#configuration-update-check-functionality" title="Permanent link">⚓︎</a></h3>
-<p>The container now includes a static copy of each network's configuration files (Mainnet, Preprod, Preview and Guild networks). The <code>NETWORK</code> environment variable passed into the container determines which configuration files
-are copied into <code>$CNODE_HOME/files</code>.</p>
-<p>The <code>UPDATE_CHECK</code> environment variable controls whether the container updates these configuration files from GitHub
-before starting. By default, the container has the environment variable set to <code>UPDATE_CHECK=N</code>, meaning the container
-uses the configuration files it was built with. This can be overriden either persistently or dynamically.</p>
-<h4 id="persistently-updating-configuration-files">Persistently updating configuration files<a class="headerlink" href="#persistently-updating-configuration-files" title="Permanent link">⚓︎</a></h4>
-<p>To always update the configuration files from GitHub, set the <code>UPDATE_CHECK</code> environment variable when creating the
-container by using the <code>--env</code> option, for example <code>--env UPDATE_CHECK=Y</code>.</p>
-<p>To always update the configuration files from a specific GitHub account, set the <code>G_ACCOUNT</code> environment variable when
-creating the container by using the <code>--env</code> option, for example <code>--env G_ACCOUNT=gh-fork-user</code>.</p>
-<p>[!NOTE]
-There is no way to change the environment variable of an already running container. To rollback the configuration files and scripts stop and remove the container and start it without setting the environment variable.</p>
-<h4 id="dynamically-updating-configuration-files">Dynamically updating configuration files<a class="headerlink" href="#dynamically-updating-configuration-files" title="Permanent link">⚓︎</a></h4>
-<p>Set an environment file during create/run using <code>--env-file=file</code>, for example <code>--env-file=/opt/cardano/cnode/.env</code>.</p>
-<ul>
-<li>When <code>UPDATE_CHECK</code> is not defined in the environment file, the container will use the built-in configs.</li>
-<li>When <code>UPDATE_CHECK=Y</code> is defined in the environment file the container will update configs and scripts from the
-  <code>cardano-community</code> GitHub repository.</li>
-<li>When <code>G_ACCOUNT</code> is defined in the environment file, the container will update configs and scripts from the GitHub
-  repository of the specified account.</li>
-</ul>
-<p>To rollback the configuration files to the built-in versions, remove the <code>UPDATE_CHECK=Y</code> or set it to <code>UPDATE_CHECK=N</code> in the environment file. The static configuration files in the container will be used, however the scripts will remain updated. If you want both the configuration files and scripts to be rolled back, you will need to stop and remove the container and create a new one.</p>
-<h3 id="building-images-from-forked-repositories">Building Images from Forked Repositories<a class="headerlink" href="#building-images-from-forked-repositories" title="Permanent link">⚓︎</a></h3>
-<p>Run the <strong>Docker Image</strong> GitHub Action to build and push images to the <code>ghcr.io</code> registry.</p>
-<ul>
-<li>The <code>G_ACCOUNT</code> will be inherited from the <code>GITHUB_REPOSITORY_OWNER</code>.</li>
-<li>It will be all lowercase so it matches container image name requirements.</li>
-<li>All images not from <strong>master</strong> branch or when <strong>Testing workflow</strong> is checked will be pushed to <code>ghcr.io</code>.</li>
-<li>Images from the master branch will also be pushed to the <code>ghcr.io</code> registry as long as the <strong>Testing workflow</strong>
-remains checked.</li>
-</ul>
+<p>See <a href="../build/">Build</a> for build arguments, image names, and tag behavior, and
+<a href="../security/">Security</a> before exposing ports or mounting sensitive data.</p>
 
 
 

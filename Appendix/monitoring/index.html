@@ -21,7 +21,7 @@
     
     
       
-        <title>Monitoring - Guild Operators</title>
+        <title>cnode monitoring bootstrap - Guild Operators</title>
       
     
     
@@ -84,7 +84,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#download-setup_monsh" class="md-skip">
+        <a href="#cnode-monitoring-bootstrap" class="md-skip">
           Skip to content
         </a>
       
@@ -119,7 +119,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Monitoring
+              cnode monitoring bootstrap
             
           </span>
         </div>
@@ -620,8 +620,6 @@
       
         
       
-        
-      
     
     
     
@@ -824,34 +822,6 @@
     
   
     gLiveView
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../Scripts/topologyupdater/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Topology Updater
   
 
     
@@ -1421,6 +1391,8 @@
   
   
   
+    
+  
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
@@ -1429,10 +1401,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#download-setup_monsh" class="md-nav__link">
+  <a href="#download" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Download setup_mon.sh
+        Download
       
     </span>
   </a>
@@ -1440,10 +1412,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#customise-any-environment-variables" class="md-nav__link">
+  <a href="#configuration" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Customise any Environment Variables
+        Configuration
       
     </span>
   </a>
@@ -1454,7 +1426,7 @@
   <a href="#view-dashboards" class="md-nav__link">
     <span class="md-ellipsis">
       
-        View Dashboards
+        View dashboards
       
     </span>
   </a>
@@ -1481,100 +1453,117 @@
   
 
 
-  <h1>Monitoring</h1>
-
+<h1 id="cnode-monitoring-bootstrap">cnode monitoring bootstrap<a class="headerlink" href="#cnode-monitoring-bootstrap" title="Permanent link">⚓︎</a></h1>
 <blockquote>
-<p>Ensure the <a href="../../basics/#pre-requisites">Pre-Requisites</a> are in place before you proceed.</p>
+<p>Ensure the <a href="../../basics/#pre-requisites">prerequisites</a> are in place before
+proceeding.</p>
 </blockquote>
-<p>This is an easy-to-use script to automate setting up of monitoring tools. Tasks automates the following tasks:
-- Installs Prometheus, Node Exporter and Grafana Servers for your respective Linux architecture.
-- Configure Prometheus to connect to cardano node and node exporter jobs.
-- Provisions the installed prometheus server to be automatically available as data source in Grafana.
-- Provisions two of the common grafana dashboards used to monitor <code>cardano-node</code> by <a href="https://oqulent.com/skylight-pool/">SkyLight</a> and IOHK to be readily consumed from Grafana.
-- Deploy <code>prometheus</code>,<code>node_exporter</code> and <code>grafana-server</code> as systemd service on Linux.
-- Start and enable those services.</p>
-<p>Note that securing prometheus/grafana servers via TLS encryption and other security best practices are out of scope for this document, and its mainly aimed to help you get started with monitoring without much fuss.</p>
-<p>!&gt; Ensure that you've opened the firewall port for grafana server (default used in this script is 5000)</p>
-<h4 docsify-ignore="docsify-ignore" id="download-setup_monsh">Download setup_mon.sh<a class="headerlink" href="#download-setup_monsh" title="Permanent link">⚓︎</a></h4>
-<p>If you have run <code>guild-deploy.sh</code>, you can skip this step. To download monitoring script, you can execute the commands below:
-<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span><span class="nv">$CNODE_HOME</span>/scripts
+<p><code>setup_mon.sh</code> is a cnode-only convenience script that installs and configures:</p>
+<ul>
+<li>the latest Prometheus release</li>
+<li>the latest Dashglass release with the Prometheus data source preconfigured
+  and a bootstrapped admin user</li>
+<li>a Cardano node dashboard for the local Prometheus scrape target</li>
+<li>systemd units for both services</li>
+</ul>
+<p>The <code>prometheus</code> and <code>dashglass</code> binaries are installed to <code>/usr/local/bin</code>.</p>
+<div class="admonition warning">
+<p class="admonition-title">Legacy bootstrap helper</p>
+<p>This helper fetches the latest Prometheus and Dashglass releases. It does
+not configure TLS, authentication hardening, or lifecycle management.
+Review the installed versions and secure the services before exposing them
+outside a trusted network. It is not part of the Dingo or Amaru deployment
+profiles.</p>
+</div>
+<p>The default endpoints are:</p>
+<table>
+<thead>
+<tr>
+<th>Service</th>
+<th>Address</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Prometheus</td>
+<td><code>http://127.0.0.1:9090</code></td>
+</tr>
+<tr>
+<td>Cardano node metrics</td>
+<td><code>http://127.0.0.1:12798</code></td>
+</tr>
+<tr>
+<td>Dashglass</td>
+<td><code>http://0.0.0.0:5000</code></td>
+</tr>
+</tbody>
+</table>
+<p>Open only the ports that are required for your deployment. In particular,
+Dashglass listens on all interfaces by default.</p>
+<h2 id="download">Download<a class="headerlink" href="#download" title="Permanent link">⚓︎</a></h2>
+<p>The cnode deployment profile installs <code>setup_mon.sh</code> in the selected node's
+<code>scripts</code> directory. If you need to download it manually:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">CNODE_HOME</span><span class="si">}</span><span class="s2">/scripts&quot;</span>
 wget<span class="w"> </span>https://raw.githubusercontent.com/cardano-community/guild-operators/master/scripts/cnode-helper-scripts/setup_mon.sh
 chmod<span class="w"> </span><span class="m">750</span><span class="w"> </span>setup_mon.sh
-</code></pre></div></p>
-<h4 id="customise-any-environment-variables">Customise any Environment Variables<a class="headerlink" href="#customise-any-environment-variables" title="Permanent link">⚓︎</a></h4>
-<p>The default selection may not always be usable for everyone. You can customise further environment variable settings by opening in editor (eg: <code>vi setup_mon.sh</code> ), and updating variables below to your liking:</p>
-<div class="highlight"><pre><span></span><code><span class="ch">#!/usr/bin/env bash</span>
-<span class="c1"># shellcheck disable=SC2209,SC2164</span>
-
-<span class="c1">######################################################################</span>
-<span class="c1">#### Environment Variables</span>
-<span class="c1">######################################################################</span>
-<span class="nv">CNODE_IP</span><span class="o">=</span><span class="m">127</span>.0.0.1
+</code></pre></div>
+<h2 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">⚓︎</a></h2>
+<p>The editable defaults are at the top of <code>setup_mon.sh</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">CNODE_IP</span><span class="o">=</span><span class="m">127</span>.0.0.1
 <span class="nv">CNODE_PORT</span><span class="o">=</span><span class="m">12798</span>
-<span class="nv">GRAFANA_HOST</span><span class="o">=</span><span class="m">0</span>.0.0.0
-<span class="nv">GRAFANA_PORT</span><span class="o">=</span><span class="m">5000</span>
+<span class="nv">DASHGLASS_HOST</span><span class="o">=</span><span class="m">0</span>.0.0.0
+<span class="nv">DASHGLASS_PORT</span><span class="o">=</span><span class="m">5000</span>
 <span class="nv">PROJ_PATH</span><span class="o">=</span>/opt/cardano/monitoring
 <span class="nv">PROM_HOST</span><span class="o">=</span><span class="m">127</span>.0.0.1
 <span class="nv">PROM_PORT</span><span class="o">=</span><span class="m">9090</span>
-<span class="nv">NEXP_PORT</span><span class="o">=</span><span class="k">$((</span><span class="w"> </span><span class="nv">PROM_PORT</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="k">))</span>
-<span class="sb">````</span>
-
-<span class="c1">#### Set up Monitoring</span>
-
-Execute<span class="w"> </span>setup_mon.sh<span class="w"> </span>with<span class="w"> </span>full<span class="w"> </span>path<span class="w"> </span>to<span class="w"> </span>destination<span class="w"> </span>folder<span class="w"> </span>you<span class="w"> </span>want<span class="w"> </span>to<span class="w"> </span>setup<span class="w"> </span>monitoring<span class="w"> </span><span class="k">in</span>.<span class="w"> </span>If<span class="w"> </span>you<span class="s1">&#39;re following guild folder structure, you do not need to specify `-d`. Read the usage comments below before you run the actual script.</span>
-
-<span class="s1">Note that to deploy services as systemd, the script expect sudo access is available to the user running the script.</span>
-
-<span class="s1">``` bash</span>
-<span class="s1">cd $CNODE_HOME/scripts</span>
-<span class="s1"># To check Usage parameters:</span>
-<span class="s1"># ./setup_mon.sh -h</span>
-<span class="s1">#Usage: setup_mon.sh [-d directory] [-h hostname] [-p port]</span>
-<span class="s1">#Setup monitoring using Prometheus and Grafana for Cardano Node</span>
-<span class="s1">#-d directory      Directory where you&#39;</span>d<span class="w"> </span>like<span class="w"> </span>to<span class="w"> </span>deploy<span class="w"> </span>the<span class="w"> </span>packages<span class="w"> </span><span class="k">for</span><span class="w"> </span>prometheus<span class="w"> </span>,<span class="w"> </span>node<span class="w"> </span>exporter<span class="w"> </span>and<span class="w"> </span>grafana
-<span class="c1">#-i IP/hostname    IPv4 address or a FQDN/DNS name where your cardano-node (relay) is running (check for hasPrometheus in config.json; eg: 127.0.0.1 if same machine as cardano-node)</span>
-<span class="c1">#-p port           Port at which your cardano-node is exporting stats (check for hasPrometheus in config.json; eg: 12798)</span>
-./setup_mon.sh
-<span class="c1"># </span>
-<span class="c1"># Downloading prometheus v2.18.1...</span>
-<span class="c1"># Downloading grafana v7.0.0...</span>
-<span class="c1"># Downloading exporter v0.18.1...</span>
-<span class="c1"># Downloading grafana dashboard(s)...</span>
-<span class="c1">#   - SKYLight Monitoring Dashboard</span>
-<span class="c1">#   - IOHK Monitoring Dashboard</span>
-<span class="c1"># </span>
-<span class="c1"># NOTE: Could not create directory as rdlrt, attempting sudo ..</span>
-<span class="c1"># NOTE: No worries, sudo worked !! Moving on ..</span>
-<span class="c1"># Configuring components</span>
-<span class="c1"># Registering Prometheus as datasource in Grafana..</span>
-<span class="c1"># Creating service files as root..</span>
-<span class="c1"># </span>
-<span class="c1"># =====================================================</span>
-<span class="c1"># Installation is completed</span>
-<span class="c1"># =====================================================</span>
-<span class="c1"># </span>
-<span class="c1"># - Prometheus (default): http://127.0.0.1:9090/metrics</span>
-<span class="c1">#     Node metrics:       http://127.0.0.1:12798</span>
-<span class="c1">#     Node exp metrics:   http://127.0.0.1:9091</span>
-<span class="c1"># - Grafana (default):    http://0.0.0.0:5000</span>
-<span class="c1"># </span>
-<span class="c1"># </span>
-<span class="c1"># You need to do the following to configure grafana:</span>
-<span class="c1"># 0. The services should already be started, verify if you can login to grafana, and prometheus. If using 127.0.0.1 as IP, you can check via curl</span>
-<span class="c1"># 1. Login to grafana as admin/admin (http://0.0.0.0:5000)</span>
-<span class="c1"># 2. Add &quot;prometheus&quot; (all lowercase) datasource (http://127.0.0.1:9090)</span>
-<span class="c1"># 3. Create a new dashboard by importing dashboards (left plus sign).</span>
-<span class="c1">#   - Sometimes, the individual panel&#39;s &quot;prometheus&quot; datasource needs to be refreshed.</span>
-<span class="c1"># </span>
-<span class="c1"># Enjoy...</span>
-<span class="c1"># </span>
-<span class="c1"># Cleaning up...</span>
 </code></pre></div>
-<h4 id="view-dashboards">View Dashboards<a class="headerlink" href="#view-dashboards" title="Permanent link">⚓︎</a></h4>
-<p>You should now be able to Login to grafana dashboard, using the public IP of your server, at port 5000.
-The initial credentials to login would be <em>admin/admin</em>, and you will be asked to update your password upon first login.
-Once logged on, you should be able to go to <code>Manage &gt; Dashboards</code> and select the dashboard you'd like to view. Note that if you've just started the server, you might see graphs as empty, as initial interval for dashboards is 12 hours. You can change it to 5 minutes by looking at top right section of the page.</p>
-<p>Thanks to <a href="https://github.com/ilap">Pal Dorogi</a> for the original setup instructions used for modifying.</p>
+<p>The command-line interface can override the deployment directory and Cardano
+node metrics endpoint:</p>
+<div class="highlight"><pre><span></span><code>Usage: setup_mon.sh [-d directory] [-i IP/hostname] [-p port]
+
+-d directory      Monitoring installation directory
+-i IP/hostname    Address exporting cardano-node Prometheus metrics
+-p port           Port exporting cardano-node Prometheus metrics
+</code></pre></div>
+<p>Confirm the node metrics address and port in the cnode <code>config.json</code>. Current
+Guild configs declare it in the root <code>TraceOptions</code> backend, for example
+<code>PrometheusSimple suffix 127.0.0.1 12798</code>. The user running the script needs
+<code>sudo</code> access because the script installs units in <code>/etc/systemd/system</code>.</p>
+<p>On a new deployment, the script prompts for a password for the Dashglass
+<code>admin</code> user. The password must be at least 8 characters and is stored hashed
+in <code>$PROJ_PATH/auth.yaml</code>; an existing <code>auth.yaml</code> is left unchanged on re-runs.
+To supply the password non-interactively, set <code>DASHGLASS_PWD</code> before running the
+script:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">DASHGLASS_PWD</span><span class="o">=</span><span class="s1">&#39;choose-a-strong-password&#39;</span><span class="w"> </span>./setup_mon.sh<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-d<span class="w"> </span>/opt/cardano/monitoring<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-i<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-p<span class="w"> </span><span class="m">12798</span>
+</code></pre></div>
+<p>Run it from the deployed scripts directory:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">CNODE_HOME</span><span class="si">}</span><span class="s2">/scripts&quot;</span>
+./setup_mon.sh
+</code></pre></div>
+<p>For a custom location or metrics endpoint:</p>
+<div class="highlight"><pre><span></span><code>./setup_mon.sh<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-d<span class="w"> </span>/opt/cardano/monitoring<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-i<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-p<span class="w"> </span><span class="m">12798</span>
+</code></pre></div>
+<p>On success, the script installs, starts, and enables <code>prometheus.service</code> and
+<code>dashglass.service</code>. The script can be re-run safely to update the binaries:
+existing configuration (<code>prometheus.yml</code>, <code>auth.yaml</code>, service units) and data
+folders (<code>prometheus/data</code>, <code>dashboards</code>) are preserved, and only missing files
+are created.</p>
+<h2 id="view-dashboards">View dashboards<a class="headerlink" href="#view-dashboards" title="Permanent link">⚓︎</a></h2>
+<p>Open Dashglass using the server address and configured port, which is <code>5000</code> by
+default. Sign in as <code>admin</code> with the password entered during setup (or supplied
+via <code>DASHGLASS_PWD</code>). The script provisions Prometheus as the data source and
+installs <code>cardano-application-dashboard-v2.yaml</code> into <code>$PROJ_PATH/dashboards</code>.
+The dashboard queries the local Prometheus instance scraping the configured
+Cardano node metrics endpoint; existing dashboard files are preserved on
+re-runs.</p>
+<p>Thanks to <a href="https://github.com/ilap">Pal Dorogi</a> for the original setup
+instructions.</p>
 
 
 

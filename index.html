@@ -687,8 +687,6 @@
       
         
       
-        
-      
     
     
     
@@ -891,34 +889,6 @@
     
   
     gLiveView
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="Scripts/topologyupdater/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Topology Updater
   
 
     
@@ -1539,21 +1509,47 @@
 
   <h1>Home</h1>
 
-<p>This documentation site (rather the repository itself) is created by some of the well known and experienced community members and contains instructions/information about various guild tools which simplify various stake-ops (setting up, managing and monitoring pools) for operators. Note that the guides are present to help you simplify your tasks - but as an entity responsible for creating blocks on a financial platform, we expect some basic pre-requisite skill sets - at professional level - before entering the portal:</p>
+<div class="admonition warning">
+<p class="admonition-title">Running a deployment made before CNTools 14?</p>
+<p>Deployments with binaries in <code>~/.local/bin</code> and services from
+<code>deploy-as-systemd.sh</code> use the earlier layout. Follow the
+<a href="upgrade/#from-master">upgrade guide</a>. Until you upgrade, accept the <code>env</code>
+update your scripts offer: they keep working, but get no more updates.</p>
+</div>
+<p>Guild Operators provides community-maintained deployment, management, and
+monitoring tools for Cardano node operators. <code>cardano-node</code> (<code>cnode</code>) remains
+the default implementation. Experimental Dingo and Amaru relays and block
+producers are also available for the networks documented in their
+implementation guides.
+All three profiles include gLiveView; its adapter identifies the selected node
+implementation and hides measurements that implementation does not export.
+Dingo also includes experimental CNTools wallet and pool workflows through an
+independently pinned <code>cardano-cli</code> companion.
+These tools simplify recurring tasks, but operating infrastructure on a
+financial network still requires professional system administration and
+security skills:</p>
 <ul>
-<li>Learn about working with architecture, setup and essentials (SysOps);</li>
-<li>Understand how to secure your server (SecOps);</li>
-<li>Be comfortable with working with <code>cardano-cli</code>, and have worked on preview/preprod/guild networks for pool operations without use of wrapper scripts - as an education exercise;</li>
-<li>Read the documentation and disclaimers. The guide and tools only aim to simplify your tasks, it will not try to do everything for you - neither scope best practices;</li>
-<li>We recommend anyone using these instructions to use offline workflow, and <strong>NEVER</strong> have their wallet keys and pool keys to be made available to online servers, as supported by the tools.</li>
+<li>Understand system architecture, setup, and operations.</li>
+<li>Know how to secure and maintain a public server.</li>
+<li>For cnode pool operation, be comfortable with <code>cardano-cli</code> and first
+  practise on a test network without wrapper scripts.</li>
+<li>Read the documentation and disclaimers. The tools do not replace an
+  environment-specific security and operations plan.</li>
+<li>Keep payment, stake, and pool cold keys offline. Copy only the minimum
+  operational hot-key material required by a block producer to that online
+  host.</li>
 </ul>
-<p>Everyone is welcome to contribute to the repository (via documentation, testing, code, videos, etc). Our aim is to work together and reduce confusion rather than hosting 100 versions of documentation - each marketing their pool in a way.</p>
+<p>Documentation, testing, code, and other contributions are welcome. The project
+aims to maintain one shared, reviewable source of operational guidance.</p>
 <h4 docsify-ignore="docsify-ignore" id="support">Support<a class="headerlink" href="#support" title="Permanent link">⚓︎</a></h4>
 <p>The <a href="https://t.me/CardanoKoios/9759">Telegram Support channel</a> is used to announce new releases and changes to the code base. This is also the place to ask general questions regarding the documentation and scripts on this site.  </p>
-<p>To report <strong>bugs</strong> and <strong>issues</strong> with scripts and documentation please open a <a href="https://github.com/cardano-community/guild-operators/issues/new/choose">GitHub Issue</a>.<br />
-<strong>Feature requests</strong> are best opened as a <a href="https://github.com/cardano-community/guild-operators/discussions/new">discussion thread</a>.</p>
+<p>To report bugs, documentation problems, or feature requests, use the
+<a href="https://github.com/cardano-community/guild-operators/issues/new/choose">GitHub issue chooser</a>.</p>
 <h4 docsify-ignore="docsify-ignore" id="getting-started">Getting Started<a class="headerlink" href="#getting-started" title="Permanent link">⚓︎</a></h4>
-<p>Use the sidebar to navigate through the topics. Note that the instructions assume the folder structure as per <a href="basics/#folder-structure">here</a>.</p>
+<p>Use the sidebar to navigate through the topics. The
+<a href="basics/#folder-structure">folder structure in Basics</a> shows the default
+cnode deployment. Dingo and Amaru use the implementation-specific layouts
+linked from that section.</p>
 <div class="admonition question">
 <p>Again, Feedback/Contribution and ownership of tasks is <em>always welcome</em>. If you're interested in collaborating regularly, make a start - and you should be part of the guild already <img alt="😄" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/1f604.svg" title=":smile:" />.</p>
 </div>

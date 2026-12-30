@@ -620,8 +620,6 @@
       
         
       
-        
-      
     
     
     
@@ -824,34 +822,6 @@
     
   
     gLiveView
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../topologyupdater/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Topology Updater
   
 
     
@@ -1461,8 +1431,15 @@
 
   <h1>Sendalerts</h1>
 
-<p>!&gt; Ensure the <a href="../../basics/#pre-requisites">Pre-Requisites</a> are in place before you proceed.</p>
-<p>This section describes the ways in which CNTools can send important messages to the operator.</p>
+<div class="admonition info">
+<p class="admonition-title">Reminder</p>
+<p>Ensure the <a href="../../basics/#pre-requisites">Pre-Requisites</a> are in place
+before you proceed.</p>
+</div>
+<p>This page configures the shared <code>telegramSend</code> function used by CNTools; there
+is no separate <code>sendAlerts.sh</code> executable. CNTools is installed by cnode and
+by the experimental Dingo testnet profile. Alert delivery is a shared CNTools
+feature; it does not add support for Dingo features that remain cnode-only.</p>
 <h4 id="telegram-alerts">Telegram alerts<a class="headerlink" href="#telegram-alerts" title="Permanent link">⚓︎</a></h4>
 <p>If known but unwanted errors occur on your node, or if characteristic values indicate an unusual status , CNTools can send you Telegram alert messages. </p>
 <p>To do this, you first have to activate your own bot and link it to your own Telegram user. Here is an explanation of how this works:</p>
@@ -1489,14 +1466,15 @@
 <div class="highlight"><pre><span></span><code>https://api.telegram.org/bot&lt;your-access-token&gt;/getUpdates
 </code></pre></div>
 <ol>
-<li>the result is a JSON. Look for the value of <code>result.message.chat.id</code>. 
+<li>The result is JSON. Look for the value of <code>result[].message.chat.id</code>.
    This <strong>chat id</strong> should be a large integer number.</li>
 </ol>
-<p>This is all you need to enable your Telegram alerts in the <code>scripts/env</code> file - uncomment and add the chat ID to the <code>TG_CHAT_ID</code> user variable in the <code>env</code> file:
-<div class="highlight"><pre><span></span><code>...
-TG_CHAT_ID=&quot;&lt;YOUR_TG_CHAT_ID&gt;&quot;
-...  
-</code></pre></div></p>
+<p>Enable alerts by setting both values in <code>${NODE_HOME}/scripts/env</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">TG_BOT_TOKEN</span><span class="o">=</span><span class="s2">&quot;&lt;YOUR_BOT_TOKEN&gt;&quot;</span>
+<span class="nv">TG_CHAT_ID</span><span class="o">=</span><span class="s2">&quot;&lt;YOUR_TG_CHAT_ID&gt;&quot;</span>
+</code></pre></div>
+<p>Keep the bot token secret. If either value is empty, <code>telegramSend</code> warns and
+does not send a message.</p>
 
 
 

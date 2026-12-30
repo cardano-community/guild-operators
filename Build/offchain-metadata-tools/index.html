@@ -575,34 +575,6 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Build Instructions">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#clone-the-repository" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Clone the repository
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#build-token-metadata-creator" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Build token-metadata-creator
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
 </li>
       
         <li class="md-nav__item">
@@ -725,8 +697,6 @@
   
     
     
-      
-        
       
         
       
@@ -934,34 +904,6 @@
     
   
     gLiveView
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../Scripts/topologyupdater/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Topology Updater
   
 
     
@@ -1558,34 +1500,6 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Build Instructions">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#clone-the-repository" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Clone the repository
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#build-token-metadata-creator" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Build token-metadata-creator
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
 </li>
       
         <li class="md-nav__item">
@@ -1624,30 +1538,39 @@
 <div class="admonition important">
 <p class="admonition-title">Important</p>
 <ul>
-<li>An average pool operator may not require offline-metadata-tools at all. Please verify if it is required for your use as mentioned <a href="../../build/#components">here</a></li>
+<li>An average pool operator may not require off-chain metadata tools. Verify
+  whether they are required for your use
+  <a href="../../build/#components">here</a>.</li>
 <li>Ensure the <a href="../../basics/#pre-requisites">Pre-Requisites</a> are in place before you proceed.</li>
 </ul>
 </div>
-<p>In the Cardano multi-asset era, this project helps you create and submit metadata describing your assets, storing them off-chain.</p>
+<p>This upstream project provides tools for creating and submitting off-chain
+asset metadata. Guild Operators does not deploy it or pin its version in a
+node release manifest; select and review an upstream release independently.</p>
 <h3 id="download-pre-built-binaries">Download pre-built binaries<a class="headerlink" href="#download-pre-built-binaries" title="Permanent link">⚓︎</a></h3>
-<p>Go to <a href="https://github.com/input-output-hk/offchain-metadata-tools#pre-built-binaries">input-output-hk/offchain-metadata-tools</a> to download the binaries and place in a directory specified by <code>PATH</code>, e.g. <code>$HOME/.local/bin/</code>. </p>
+<p>Use the
+<a href="https://github.com/input-output-hk/offchain-metadata-tools/releases">official releases</a>
+for stable binaries and place the reviewed executable in a directory on
+<code>PATH</code>, such as <code>$HOME/.local/bin</code>.</p>
 <h3 id="build-instructions">Build Instructions<a class="headerlink" href="#build-instructions" title="Permanent link">⚓︎</a></h3>
-<p>An alternative to pre-built binaries - instructions describe how to build the <code>token-metadata-creator</code> tool but the offchain-metadata-tools repository contains other tools as well. Build the ones needed for your installation.</p>
-<h4 id="clone-the-repository">Clone the repository<a class="headerlink" href="#clone-the-repository" title="Permanent link">⚓︎</a></h4>
-<p>Execute the below to clone the offchain-metadata-tools repository to $HOME/git folder on your system:</p>
-<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>~/git
+<p>The upstream project uses Nix for reproducible builds. The Guild
+<code>cabal-build-all.sh</code> helper is not its supported build path.</p>
+<p>Clone the repository, select a reviewed tag or immutable commit, and build
+<code>token-metadata-creator</code> from the repository root:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$HOME</span><span class="s2">/git&quot;</span>
 git<span class="w"> </span>clone<span class="w"> </span>https://github.com/input-output-hk/offchain-metadata-tools.git
-<span class="nb">cd</span><span class="w"> </span>offchain-metadata-tools/token-metadata-creator
+<span class="nb">cd</span><span class="w"> </span>offchain-metadata-tools
+git<span class="w"> </span>fetch<span class="w"> </span>--tags<span class="w"> </span>--force<span class="w"> </span>--prune<span class="w"> </span>origin
+<span class="nv">METADATA_TOOLS_REF</span><span class="o">=</span><span class="s1">&#39;&lt;reviewed tag or commit&gt;&#39;</span>
+git<span class="w"> </span>checkout<span class="w"> </span>--detach<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$METADATA_TOOLS_REF</span><span class="s2">&quot;</span>
+nix-build<span class="w"> </span>-A<span class="w"> </span>token-metadata-creator
+mkdir<span class="w"> </span>-p<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$HOME</span><span class="s2">/.local/bin&quot;</span>
+install<span class="w"> </span>-m<span class="w"> </span><span class="m">0755</span><span class="w"> </span>result/bin/token-metadata-creator<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s2">&quot;</span><span class="nv">$HOME</span><span class="s2">/.local/bin/token-metadata-creator&quot;</span>
 </code></pre></div>
-<h4 id="build-token-metadata-creator">Build token-metadata-creator<a class="headerlink" href="#build-token-metadata-creator" title="Permanent link">⚓︎</a></h4>
-<p>You can use the instructions below to build <code>token-metadata-creator</code>, same steps can be executed in future to update the binaries (replacing appropriate tag) as well.</p>
-<p><div class="highlight"><pre><span></span><code>git<span class="w"> </span>fetch<span class="w"> </span>--tags<span class="w"> </span>--all
-git<span class="w"> </span>pull
-<span class="c1"># Replace master with appropriate tag if you&#39;d like to avoid compiling against master</span>
-git<span class="w"> </span>checkout<span class="w"> </span>master
-<span class="nv">$CNODE_HOME</span>/scripts/cabal-build-all.sh
-</code></pre></div>
-The above would copy the binaries into <code>~/.local/bin</code> folder.</p>
+<p>See the
+<a href="https://input-output-hk.github.io/offchain-metadata-tools/">upstream manual</a>
+for Nix cache setup and other project components.</p>
 <h3 id="verify">Verify<a class="headerlink" href="#verify" title="Permanent link">⚓︎</a></h3>
 <p>Verify that the tool is executable from anywhere by running:</p>
 <div class="highlight"><pre><span></span><code>token-metadata-creator<span class="w"> </span>-h

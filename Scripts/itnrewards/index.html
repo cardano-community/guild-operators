@@ -376,18 +376,6 @@
   </span>
 </a>
 </li>
-<li class="md-nav__item">
-<a class="md-nav__link" href="../topologyupdater/">
-<span class="md-ellipsis">
-    
-  
-    Topology Updater
-  
-
-    
-  </span>
-</a>
-</li>
 </ul>
 </nav>
 </li>
@@ -656,8 +644,17 @@
 <div class="md-content" data-md-component="content">
 <article class="md-content__inner md-typeset">
 <h1>Itnrewards</h1>
+<div class="admonition warning">
+<p class="admonition-title">Historical documentation</p>
+<p>This page describes the retired Incentivized Testnet reward workflow.
+<code>itnRewards.sh</code> is no longer present in the repository or installed by any
+current node profile. The commands below are retained only as historical
+reference and must not be treated as a supported deployment workflow.</p>
+</div>
 <h4 id="concept">Concept<a class="headerlink" href="#concept" title="Permanent link">⚓︎</a></h4>
-<p>To claim rewards earned during the Incentivized TestNet the private and public keys from ITN must be converted to Shelley stake keys. A script called <code>itnRewards.sh</code> has been created to guide you through the process of converting the keys and to create a CNTools compatible wallet from were the rewards can be withdrawn. </p>
+<p>The historical workflow converted Incentivized Testnet private and public keys
+to Shelley stake keys, then used <code>itnRewards.sh</code> to create a CNTools-compatible
+wallet.</p>
 <div class="mermaid">graph TB
     A(["itnRewards.sh"])
     A --x B(["ITN Owner skey (ed25519[e]_sk).."]) --x D(["cardano-cli shelley key <br/>convert-itn-key .."])
@@ -672,7 +669,8 @@
 </div>
 <h4 id="steps">Steps<a class="headerlink" href="#steps" title="Permanent link">⚓︎</a></h4>
 <ul>
-<li>If the secret key used for <code>jcli</code> account in ITN was ed25519_sk (not extended), you can run the <code>itnRewards.sh</code> script providing the name for the CNTools wallet and ITN owner <em>public</em>/<em>secret</em> keys that were used to register your pool as below.
+<li>The retired workflow invoked <code>itnRewards.sh</code> with the CNTools wallet name and
+  the ITN owner public and secret keys:
   <div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span><span class="nv">$CNODE_HOME</span>/scripts
 ./itnRewards.sh<span class="w"> </span>MyITNWallet<span class="w"> </span>~/jormu/account/priv/owner.sk<span class="w"> </span>~/jormu/account/priv/owner.pk
 </code></pre></div></li>

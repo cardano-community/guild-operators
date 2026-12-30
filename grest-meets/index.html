@@ -626,8 +626,6 @@
       
         
       
-        
-      
     
     
     
@@ -830,34 +828,6 @@
     
   
     gLiveView
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../Scripts/topologyupdater/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Topology Updater
   
 
     
@@ -2402,6 +2372,11 @@
 
 
 <h1 id="grest-meeting-summaries">GRest Meeting summaries<a class="headerlink" href="#grest-meeting-summaries" title="Permanent link">⚓︎</a></h1>
+<div class="admonition note">
+<p class="admonition-title">Historical archive</p>
+<p>These notes preserve GRest community meetings held in 2021. They are not
+current deployment or support instructions.</p>
+</div>
 <p>Thank you all for joining and contributing to the project <img alt="😄" class="twemoji" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/1f604.svg" title=":smile:" /></p>
 <p>Below you can find a short summary of every GRest meeting held, both for logging purposes and for those who were not able to attend.</p>
 <h3 id="participants">Participants:<a class="headerlink" href="#participants" title="Permanent link">⚓︎</a></h3>
@@ -2741,7 +2716,7 @@
 <p>Individual</p>
 <ul>
 <li>sync db-sync instances to commit <code>84226d33eed66be8e61d50b7e1dacebdc095cee9</code> on <code>release/10.1.x</code></li>
-<li>update setups to reflect recent directory restructuring and <a href="https://rdlrt.ga/guild2/Build/grest/">updated instructions</a></li>
+<li>update setups to reflect the then-current directory restructuring and deployment instructions</li>
 </ul>
 </li>
 </ol>
@@ -2749,7 +2724,7 @@
 <input id="__tabbed_1_8" name="__tabbed_1" type="radio" /><label for="__tabbed_1_8">15Jul2021</label><div class="tabbed-content">
 <h3 id="introduction-for-new-joiner-paddy">Introduction for new joiner - Paddy<a class="headerlink" href="#introduction-for-new-joiner-paddy" title="Permanent link">⚓︎</a></h3>
 <ul>
-<li>from Shamrock stake pool / <a href="https://poolpeek.com/">poolpeek</a></li>
+<li>from Shamrock stake pool / PoolPeek (historical reference; link no longer available)</li>
 <li>gRest project could be helpful for pool peek</li>
 <li>Paddy will probably run an individual instance</li>
 </ul>
@@ -2774,7 +2749,7 @@
 <h3 id="supported-networks">Supported Networks<a class="headerlink" href="#supported-networks" title="Permanent link">⚓︎</a></h3>
 <p>Just for the record here, a 16GB (or even 8GB) instance is enough to support both testnet and guild networks.</p>
 <h3 id="db-sync-versioning">db-sync versioning<a class="headerlink" href="#db-sync-versioning" title="Permanent link">⚓︎</a></h3>
-<p>We agreed to use the <code>release/10.1.x</code> branch which is not yet released but built to include Alonzo migrations to avoid rework later. This version does require Alonzo config and hash to be in the node's <code>config.json</code>. This has to be done manually and the files are available <a href="https://hydra.iohk.io/job/Cardano/cardano-node/cardano-deployment/latest-finished/download/1/index.html">here</a>. Once fully released, all members should rebuild the released version to ensure each instance is running the same code.</p>
+<p>We agreed to use the <code>release/10.1.x</code> branch which is not yet released but built to include Alonzo migrations to avoid rework later. This version does require Alonzo config and hash to be in the node's <code>config.json</code>. This had to be done manually using files from the former IOHK Hydra build service (historical link no longer available). Once fully released, all members should rebuild the released version to ensure each instance is running the same code.</p>
 <h3 id="dns-naming">DNS naming<a class="headerlink" href="#dns-naming" title="Permanent link">⚓︎</a></h3>
 <p>For the <a href="https://trello.com/c/imnlrIaz/1-create-agent-config-file-for-haproxy-come-to-an-agreement-regarding-how-to-handle-dns-and-set-it-up">DNS setup ticket</a>, we started to think about the instance names for the 2 DNS instances (orange in the graph). Submissions for names will be made in the Telegram group, and will probably make a poll once we have the entries finalised.</p>
 <h3 id="monitoring-system">Monitoring System<a class="headerlink" href="#monitoring-system" title="Permanent link">⚓︎</a></h3>

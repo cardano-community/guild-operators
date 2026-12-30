@@ -624,8 +624,6 @@
       
         
       
-        
-      
     
     
     
@@ -828,34 +826,6 @@
     
   
     gLiveView
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../Scripts/topologyupdater/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Topology Updater
   
 
     
@@ -1270,38 +1240,54 @@
   <a href="#os-requirements" class="md-nav__link">
     <span class="md-ellipsis">
       
-        OS Requirements
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="OS Requirements">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#use-cases" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Use Cases
+        OS requirements
       
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#use-cases_1" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#cnode" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Use Cases:
+        cnode
       
     </span>
   </a>
   
 </li>
-        
-      </ul>
-    </nav>
+      
+        <li class="md-nav__item">
+  <a href="#dingo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dingo
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#amaru" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amaru
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#entrypoint-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Entrypoint options
+      
+    </span>
+  </a>
   
 </li>
       
@@ -1520,38 +1506,54 @@
   <a href="#os-requirements" class="md-nav__link">
     <span class="md-ellipsis">
       
-        OS Requirements
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="OS Requirements">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#use-cases" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Use Cases
+        OS requirements
       
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#use-cases_1" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#cnode" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Use Cases:
+        cnode
       
     </span>
   </a>
   
 </li>
-        
-      </ul>
-    </nav>
+      
+        <li class="md-nav__item">
+  <a href="#dingo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dingo
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#amaru" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Amaru
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#entrypoint-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Entrypoint options
+      
+    </span>
+  </a>
   
 </li>
       
@@ -1577,64 +1579,166 @@
 
   <h1>Run</h1>
 
-<h3 id="os-requirements">OS Requirements<a class="headerlink" href="#os-requirements" title="Permanent link">⚓︎</a></h3>
+<h3 id="os-requirements">OS requirements<a class="headerlink" href="#os-requirements" title="Permanent link">⚓︎</a></h3>
 <ul>
-<li><code>docker-ce</code> installed - <a href="https://docs.docker.com/get-docker/">Get Docker</a>.</li>
+<li><code>docker-ce</code> installed — <a href="https://docs.docker.com/get-docker/">Get Docker</a>.</li>
 </ul>
-<div class="tabbed-set" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><label for="__tabbed_1_1">Private mode</label><div class="tabbed-content">
-<h4 id="use-cases">Use Cases<a class="headerlink" href="#use-cases" title="Permanent link">⚓︎</a></h4>
-<ul>
-<li>Pool Management</li>
-<li>Wallet Management</li>
-<li>Node testing</li>
-</ul>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--init<span class="w"> </span>-dit
---name<span class="w"> </span>&lt;YourCName&gt;
---security-opt<span class="o">=</span>no-new-privileges
--e<span class="w"> </span><span class="nv">NETWORK</span><span class="o">=</span>mainnet
--v<span class="w"> </span>&lt;your_custom_path&gt;:/opt/cardano/cnode/priv
--v<span class="w"> </span>&lt;your_custom_db_path&gt;:/opt/cardano/cnode/db
-cardanocommunity/cardano-node
+<p>The implementation and network are selected when the image is built. <code>NETWORK</code>
+may be omitted when running a container; if supplied, it must match the image.
+It is no longer supported as a way to switch one image between networks.</p>
+<p>The Dingo and Amaru commands below use the local example tags from the
+<a href="../build/">build guide</a>. The GitHub workflow instead publishes testing images
+as <code>ghcr.io/&lt;owner&gt;/dingo-node</code> or <code>ghcr.io/&lt;owner&gt;/amaru-node</code>, with the
+network included in each non-mainnet tag.</p>
+<h3 id="cnode">cnode<a class="headerlink" href="#cnode" title="Permanent link">⚓︎</a></h3>
+<p>The default image remains a cnode mainnet image. To run without publishing the
+node port:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--init<span class="w"> </span>--detach<span class="w"> </span>--interactive<span class="w"> </span>--tty<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--name<span class="w"> </span>&lt;container-name&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--security-opt<span class="o">=</span>no-new-privileges<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--volume<span class="w"> </span>&lt;private-path&gt;:/opt/cardano/cnode/priv<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--volume<span class="w"> </span>&lt;database-path&gt;:/opt/cardano/cnode/db<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>cardanocommunity/cardano-node
 </code></pre></div>
-</div>
-<input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><label for="__tabbed_1_2">Public mode</label><div class="tabbed-content">
-<h4 id="use-cases_1">Use Cases:<a class="headerlink" href="#use-cases_1" title="Permanent link">⚓︎</a></h4>
-<ul>
-<li>Node Relay</li>
-</ul>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--init<span class="w"> </span>-dit
---name<span class="w"> </span>&lt;YourCName&gt;
---security-opt<span class="o">=</span>no-new-privileges
--e<span class="w"> </span><span class="nv">NETWORK</span><span class="o">=</span>mainnet
--p<span class="w"> </span><span class="m">6000</span>:6000
--v<span class="w"> </span>&lt;your_custom_path&gt;:/opt/cardano/cnode/priv
--v<span class="w"> </span>&lt;your_custom_db_path&gt;:/opt/cardano/cnode/db
-cardanocommunity/cardano-node
+<p>Relay mode:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--init<span class="w"> </span>--detach<span class="w"> </span>--interactive<span class="w"> </span>--tty<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--name<span class="w"> </span>&lt;container-name&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--security-opt<span class="o">=</span>no-new-privileges<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--publish<span class="w"> </span><span class="m">6000</span>:6000<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--volume<span class="w"> </span>&lt;private-path&gt;:/opt/cardano/cnode/priv<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--volume<span class="w"> </span>&lt;database-path&gt;:/opt/cardano/cnode/db<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>cardanocommunity/cardano-node
 </code></pre></div>
-<ul>
-<li>Node Relay with custom permanent cfg by passing the env variable CONFIG 
-  (Mapping your configuration folder as below will allow you to retain configurations if you update or delete your container)</li>
-</ul>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--init<span class="w"> </span>-dit
---name<span class="w"> </span>&lt;YourCName&gt;
---security-opt<span class="o">=</span>no-new-privileges
--e<span class="w"> </span><span class="nv">NETWORK</span><span class="o">=</span>mainnet
--e<span class="w"> </span><span class="nv">CONFIG</span><span class="o">=</span>/opt/cardano/cnode/priv/&lt;your<span class="w"> </span>own<span class="w"> </span>configuration<span class="w"> </span>files&gt;.yml
--p<span class="w"> </span><span class="m">6000</span>:6000
--v<span class="w"> </span>&lt;your_custom_path&gt;:/opt/cardano/cnode/priv
--v<span class="w"> </span>&lt;your_custom_db_path&gt;:/opt/cardano/cnode/db
-cardanocommunity/cardano-node
+<p>Mounting <code>priv</code> only makes an existing operational-key directory available to
+the container; it does not configure or register a block-producing pool.</p>
+<p>For an image built with another cnode network, passing the same network is
+allowed but optional:</p>
+<div class="highlight"><pre><span></span><code>--env NETWORK=preprod
 </code></pre></div>
-</div>
-</div>
-<div class="admonition info">
-<p class="admonition-title">Note</p>
-<p>1) <code>--entrypoint=bash</code> # This option won't start the node's container but only the OS running (the node software wont actually start, you'll need to manually execute entrypoint.sh ), ready to get in (trough the command <code>docker exec -it &lt; container name or hash &gt;  /bin/bash</code>) and play/explore around with it in command line mode.
-2) all guild tools env variable can be used to start a new container using custom values by using the "-e" option.
-3) CPU and RAM and Shared Memory allocation option for the container can be used when you start the container (i.e. --shm-size or --memory or --cpus <a href="https://docs.docker.com/config/containers/resource_constraints/">official docker resource docs</a>)
-4) <code>--env MITHRIL_DOWNLOAD=Y</code> # This option will allow Mithril client to download the latest Mithril snapshot of the blockchain when the container starts and does not have a copy of the blockchain yet. This is useful when you want to start a new node from scratch and don't want to wait for the node to sync from the network. This option is not currently available for the guild network.
-5) <code>--env ENTRYPOINT_PROCESS=mithril-signer.sh</code> # This option will allow the container to start the Mithril signer process instead of the node process. This is useful when you want to run a Mithril signer node and have the container setup the configuration files based on the NETWORK environment varaible.</p>
-</div>
+<p>Passing a different value fails before the node starts.</p>
+<h3 id="dingo">Dingo<a class="headerlink" href="#dingo" title="Permanent link">⚓︎</a></h3>
+<p>Dingo images are experimental testnet nodes. With no operational key set they
+run as relays. Persist the database and expose the configured relay port:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--init<span class="w"> </span>--detach<span class="w"> </span>--interactive<span class="w"> </span>--tty<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--name<span class="w"> </span>dingo-preprod<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--stop-timeout<span class="w"> </span><span class="m">60</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--security-opt<span class="o">=</span>no-new-privileges<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--publish<span class="w"> </span><span class="m">3001</span>:3001<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--volume<span class="w"> </span>dingo-preprod-db:/opt/cardano/dingo/db<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>guild-operators/dingo:preprod
+</code></pre></div>
+<p>Importing a Mithril snapshot before the first run is optional:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--init<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--security-opt<span class="o">=</span>no-new-privileges<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--volume<span class="w"> </span>dingo-preprod-db:/opt/cardano/dingo/db<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>guild-operators/dingo:preprod<span class="w"> </span>bootstrap
+</code></pre></div>
+<p>To test block production, mount only an existing testnet pool's operational
+hot-key directory and select the matching folder name:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--init<span class="w"> </span>--detach<span class="w"> </span>--interactive<span class="w"> </span>--tty<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--name<span class="w"> </span>dingo-preprod-producer<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--stop-timeout<span class="w"> </span><span class="m">60</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--security-opt<span class="o">=</span>no-new-privileges<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--env<span class="w"> </span><span class="nv">POOL_NAME</span><span class="o">=</span>my-pool<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--publish<span class="w"> </span><span class="m">3001</span>:3001<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--volume<span class="w"> </span>dingo-preprod-db:/opt/cardano/dingo/db<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--volume<span class="w"> </span>&lt;online-pool-path&gt;:/opt/cardano/dingo/priv/pool/my-pool:ro<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>guild-operators/dingo:preprod
+</code></pre></div>
+<p>The mounted directory must contain <code>hot.skey</code>, <code>vrf.skey</code>, and <code>op.cert</code>.
+The two signing keys must be owned by the container's <code>guild</code> user and have no
+group or other permissions. Keep all cold keys and the operational-certificate
+counter offline. A partial set fails startup; the bootstrap command always
+suppresses block production.</p>
+<p>The Dingo image installs gLiveView, the CNTools 14 interface skeleton, and the
+isolated <code>cardano-cli</code> companion. It does not install Mithril helper
+scripts, db-sync, Ogmios, or the remaining cnode-only suite. Its healthcheck
+verifies deployment identity, Dingo process liveness, and the native Prometheus
+endpoint on loopback port 12798; it does not determine whether chain sync is
+current.</p>
+<p>Open the dashboard in the running container with:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>dingo-preprod<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>/opt/cardano/dingo/scripts/gLiveView.sh
+</code></pre></div>
+<p>Open the CNTools interface with:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>dingo-preprod<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>/opt/cardano/dingo/scripts/cntools.sh
+</code></pre></div>
+<p>Dingo binds its Prometheus listener to loopback inside the container, so
+publishing TCP 12798 alone does not expose it. For a remote Prometheus server,
+pass <code>--env DINGO_METRICS_BIND_ADDR=0.0.0.0</code> together with
+<code>--env DINGO_METRICS_AUTH_TOKEN=&lt;token&gt;</code>, publish the port, and restrict who can
+reach it. gLiveView and the healthcheck send the token automatically. The
+<code>/healthz</code> and <code>/readyz</code> probe listener is disabled in the Guild profile.</p>
+<p><code>--stop-timeout 60</code> gives Dingo time to finish its 30-second graceful shutdown;
+Docker's default of 10 seconds can interrupt it.</p>
+<h3 id="amaru">Amaru<a class="headerlink" href="#amaru" title="Permanent link">⚓︎</a></h3>
+<p>Amaru images are experimental relays. Amaru must be bootstrapped before it can
+run. Persist the state parent while bootstrapping:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--init<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--security-opt<span class="o">=</span>no-new-privileges<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--volume<span class="w"> </span>amaru-preprod-state:/var/lib/amaru<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>guild-operators/amaru:preprod<span class="w"> </span>bootstrap
+</code></pre></div>
+<p>Then start the relay with the same volumes:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--init<span class="w"> </span>--detach<span class="w"> </span>--interactive<span class="w"> </span>--tty<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--name<span class="w"> </span>amaru-preprod<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--stop-timeout<span class="w"> </span><span class="m">90</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--security-opt<span class="o">=</span>no-new-privileges<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--publish<span class="w"> </span><span class="m">3000</span>:3000<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--volume<span class="w"> </span>amaru-preprod-state:/var/lib/amaru<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>guild-operators/amaru:preprod
+</code></pre></div>
+<p>The container sets <code>AMARU_STATE_ROOT=/var/lib/amaru</code>, causing Amaru to create
+<code>chain/</code> and <code>ledger/</code> below the mounted parent, so one volume holds both
+databases. Amaru can take up to about a minute to shut down cleanly, which is
+why the relay uses <code>--stop-timeout 90</code>.</p>
+<p>For the default <code>amaru.sh run</code> entrypoint, the container starts and supervises
+two processes: Amaru and <code>amaru.sh metrics</code> running the local OpenTelemetry
+Collector with the minimal Amaru reference-bridge profile. Signals are
+forwarded to both, and the remaining process is stopped if either exits.
+SIGHUP is ignored because Amaru has nothing to reload and would otherwise exit
+without a clean shutdown. Amaru's built-in terminal dashboard is switched off
+with <code>AMARU_TUI_OFF=true</code> so container logs stay readable; use gLiveView
+instead. The healthcheck verifies the deployment identity, both processes, and
+the loopback Prometheus endpoint on port 8889; it does not determine whether
+chain sync is current.</p>
+<p>The Amaru image installs gLiveView and the CNTools 14 interface skeleton, but
+does not install Mithril helper scripts, db-sync, or Ogmios. Open the dashboard
+with:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>amaru-preprod<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>/opt/cardano/amaru/scripts/gLiveView.sh
+</code></pre></div>
+<p>Open CNTools with:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>amaru-preprod<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>/opt/cardano/amaru/scripts/cntools.sh
+</code></pre></div>
+<p>The CNTools operational actions are placeholders in this release for every
+node implementation.</p>
+<p>The OTLP/gRPC receiver on 4317 and Prometheus exporter on 8889 bind inside the
+container to loopback and do not need host port publishing.</p>
+<h3 id="entrypoint-options">Entrypoint options<a class="headerlink" href="#entrypoint-options" title="Permanent link">⚓︎</a></h3>
+<ul>
+<li><code>--entrypoint=bash</code> bypasses the Guild entrypoint; combine it with <code>-it</code> for
+  an interactive shell.</li>
+<li><code>ENTRYPOINT_PROCESS</code> selects an installed script. The default is <code>cnode.sh</code>,
+  <code>dingo.sh</code>, or <code>amaru.sh</code>, matching the image implementation. Additional
+  helper entrypoints are cnode-only except for the common <code>gLiveView.sh</code> and
+  <code>cntools.sh</code> launchers.
+  Amaru node/collector supervision applies only to the default <code>amaru.sh run</code>
+  path.</li>
+<li><code>UPDATE_CHECK=Y</code> refreshes compatible scripts and configuration from the
+  branch stored in <code>.deployment.json</code> without changing implementation or
+  network.</li>
+<li>cnode retains <code>ENABLE_BACKUP</code>, <code>ENABLE_RESTORE</code>, and its supported cnode
+  helper entrypoints. The stock image contains Mithril wrapper scripts but not
+  the Mithril binaries, so <code>MITHRIL_DOWNLOAD</code> requires a derived image that
+  also installs the cnode <code>m</code> selection. These settings do not apply to Dingo
+  or Amaru.</li>
+<li>CPU, memory, and shared-memory limits can be supplied with Docker's standard
+  resource flags.</li>
+</ul>
+<p>See <a href="../build/">Build</a> for selecting an implementation and network.</p>
 
 
 

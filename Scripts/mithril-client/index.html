@@ -626,8 +626,6 @@
       
         
       
-        
-      
     
     
     
@@ -830,34 +828,6 @@
     
   
     gLiveView
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../topologyupdater/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Topology Updater
   
 
     
@@ -1594,31 +1564,42 @@
 <li><strong>environment</strong> - Creates a new <code>mithril.env</code> file with all the necessary environment variables for the Mithril client.</li>
 <li><strong>cardano-db</strong> - Download, list all or show a specific available Mithril snapshot.</li>
 <li><strong>stake-distribution</strong> - Download or list available Mithril stake distributions.</li>
-<li><strong>-u</strong> - Skip script update check.</li>
 </ul>
+<div class="admonition warning">
+<p class="admonition-title">cnode-only deployment</p>
+<p>The standalone Mithril helpers are currently installed only by the cnode
+profile. Dingo and Amaru profiles do not install or support them.</p>
+</div>
+<p>Install or refresh the Mithril signer and client binaries with
+<code>guild-deploy.sh -s m</code>. The release selector comes from
+<code>${NODE_HOME}/files/cnode-release.json</code> and can be changed from <code>latest</code> to a
+pinned artifact without changing this deployment command. The executables are
+installed in <code>${NODE_HOME}/bin</code>; the generated environment defaults to
+<code>${NODE_HOME}/mithril/mithril.env</code>.</p>
 <h2 id="usage">Usage<a class="headerlink" href="#usage" title="Permanent link">⚓︎</a></h2>
-<div class="highlight"><pre><span></span><code>Usage:<span class="w"> </span>mithril-client.sh<span class="w"> </span><span class="o">[</span>-u<span class="o">]</span><span class="w"> </span>&lt;command&gt;<span class="w"> </span>&lt;subcommand&gt;<span class="w"> </span><span class="o">[</span>&lt;sub<span class="w"> </span>arg&gt;<span class="o">]</span>
+<div class="highlight"><pre><span></span><code>Usage:<span class="w"> </span>mithril-client.sh<span class="w"> </span><span class="o">[</span>-h<span class="o">]</span><span class="w"> </span><span class="o">[</span>-u<span class="o">]</span><span class="w"> </span>&lt;command&gt;<span class="w"> </span>&lt;subcommand&gt;<span class="w"> </span><span class="o">[</span>&lt;sub<span class="w"> </span>arg&gt;<span class="o">]</span>
 A<span class="w"> </span>script<span class="w"> </span>to<span class="w"> </span>run<span class="w"> </span>Cardano<span class="w"> </span>Mithril<span class="w"> </span>Client
 
--u<span class="w">          </span>Skip<span class="w"> </span>script<span class="w"> </span>update<span class="w"> </span>check<span class="w"> </span>overriding<span class="w"> </span>UPDATE_CHECK<span class="w"> </span>value<span class="w"> </span><span class="k">in</span><span class="w"> </span>env<span class="w"> </span><span class="o">(</span>must<span class="w"> </span>be<span class="w"> </span>first<span class="w"> </span>argument<span class="w"> </span>to<span class="w"> </span>script<span class="o">)</span>
+-h,<span class="w"> </span>--help<span class="w">          </span>Print<span class="w"> </span>this<span class="w"> </span><span class="nb">help</span>
+-u,<span class="w"> </span>--skip-update<span class="w">   </span>Skip<span class="w"> </span>the<span class="w"> </span>script<span class="w"> </span>update<span class="w"> </span>check<span class="w"> </span><span class="o">(</span>must<span class="w"> </span>be<span class="w"> </span>the<span class="w"> </span>first<span class="w"> </span>argument<span class="o">)</span>
 
 Commands:
 environment<span class="w">           </span>Manage<span class="w"> </span>mithril<span class="w"> </span>environment<span class="w"> </span>file
 <span class="w">  </span>setup<span class="w">               </span>Setup<span class="w"> </span>mithril<span class="w"> </span>environment<span class="w"> </span>file
-<span class="w">  </span>override<span class="w">            </span>Override<span class="w"> </span>default<span class="w"> </span>variable<span class="w"> </span><span class="k">in</span><span class="w"> </span>the<span class="w"> </span>mithril<span class="w"> </span>environment<span class="w"> </span>file
+<span class="w">  </span>override<span class="w"> </span>NAME<span class="w"> </span>VALUE<span class="w"> </span>Override<span class="w"> </span>a<span class="w"> </span>variable<span class="w"> </span><span class="k">in</span><span class="w"> </span>the<span class="w"> </span>mithril<span class="w"> </span>environment<span class="w"> </span>file
 <span class="w">  </span>update<span class="w">              </span>Update<span class="w"> </span>mithril<span class="w"> </span>environment<span class="w"> </span>file
 cardano-db<span class="w">            </span>Interact<span class="w"> </span>with<span class="w"> </span>Cardano<span class="w"> </span>DB
 <span class="w">  </span>download<span class="w">            </span>Download<span class="w"> </span>Cardano<span class="w"> </span>DB<span class="w"> </span>from<span class="w"> </span>Mithril<span class="w"> </span>snapshot<span class="w"> </span><span class="o">(</span>Full<span class="o">)</span>
 <span class="w">    </span>skip-ancillary<span class="w">    </span>Download<span class="w"> </span>Cardano<span class="w"> </span>DB<span class="w"> </span>from<span class="w"> </span>Mithril<span class="w"> </span>snapshot<span class="w"> </span><span class="o">(</span>Immutable<span class="w"> </span>DB<span class="w"> </span>only<span class="o">)</span>
 <span class="w">  </span>snapshot<span class="w">            </span>Interact<span class="w"> </span>with<span class="w"> </span>Mithril<span class="w"> </span>snapshots
 <span class="w">    </span>list<span class="w">              </span>List<span class="w"> </span>available<span class="w"> </span>Mithril<span class="w"> </span>snapshots
-<span class="w">      </span>json<span class="w">            </span>List<span class="w"> </span>availble<span class="w"> </span>Mithril<span class="w"> </span>snapshots<span class="w"> </span><span class="k">in</span><span class="w"> </span>JSON<span class="w"> </span>format
-<span class="w">    </span>show<span class="w">              </span>Show<span class="w"> </span>details<span class="w"> </span>of<span class="w"> </span>a<span class="w"> </span>Mithril<span class="w"> </span>snapshot
-<span class="w">      </span>json<span class="w">            </span>Show<span class="w"> </span>details<span class="w"> </span>of<span class="w"> </span>a<span class="w"> </span>Mithril<span class="w"> </span>snapshot<span class="w"> </span><span class="k">in</span><span class="w"> </span>JSON<span class="w"> </span>format
+<span class="w">      </span>json<span class="w">            </span>List<span class="w"> </span>available<span class="w"> </span>Mithril<span class="w"> </span>snapshots<span class="w"> </span><span class="k">in</span><span class="w"> </span>JSON<span class="w"> </span>format
+<span class="w">    </span>show<span class="w"> </span>DIGEST<span class="w">       </span>Show<span class="w"> </span>details<span class="w"> </span>of<span class="w"> </span>a<span class="w"> </span>Mithril<span class="w"> </span>snapshot
+<span class="w">      </span>json<span class="w">            </span>Show<span class="w"> </span>those<span class="w"> </span>details<span class="w"> </span><span class="k">in</span><span class="w"> </span>JSON<span class="w"> </span>format
 stake-distribution<span class="w">    </span>Interact<span class="w"> </span>with<span class="w"> </span>Mithril<span class="w"> </span>stake<span class="w"> </span>distributions
 <span class="w">  </span>download<span class="w">            </span>Download<span class="w"> </span>latest<span class="w"> </span>stake<span class="w"> </span>distribution
 <span class="w">  </span>list<span class="w">                </span>List<span class="w"> </span>available<span class="w"> </span>stake<span class="w"> </span>distributions
-<span class="w">    </span>json<span class="w">              </span>Output<span class="w"> </span>latest<span class="w"> </span>Mithril<span class="w"> </span>snapshot<span class="w"> </span><span class="k">in</span><span class="w"> </span>JSON<span class="w"> </span>format
+<span class="w">    </span>json<span class="w">              </span>List<span class="w"> </span>available<span class="w"> </span>stake<span class="w"> </span>distributions<span class="w"> </span><span class="k">in</span><span class="w"> </span>JSON<span class="w"> </span>format
 </code></pre></div>
 <h2 id="preparing-a-relay-or-block-producer-node">Preparing a Relay or Block Producer Node<a class="headerlink" href="#preparing-a-relay-or-block-producer-node" title="Permanent link">⚓︎</a></h2>
 <p>To prepare a relay or block producer node, you should follow these steps:</p>
@@ -1628,15 +1609,15 @@ stake-distribution<span class="w">    </span>Interact<span class="w"> </span>wit
 <div class="highlight"><pre><span></span><code>./mithril-client.sh<span class="w"> </span>environment<span class="w"> </span>setup
 </code></pre></div>
 <ol>
-<li><strong>Download the latest Mithril snapshot:</strong> Once the environment file is set up, you can download the latest Mithril snapshot by running the script with the <code>snapshot download</code> command. This snapshot contains the latest state of the Cardano blockchain db from a Mithril Aggregator.</li>
+<li><strong>Download the latest Mithril snapshot:</strong> Once the environment file is set up, you can download the latest Mithril snapshot by running the script with the <code>cardano-db download</code> command. This snapshot contains the latest state of the Cardano blockchain db from a Mithril Aggregator.</li>
 </ol>
 <div class="highlight"><pre><span></span><code>./mithril-client.sh<span class="w"> </span>cardano-db<span class="w"> </span>download
 </code></pre></div>
 <ol>
 <li><strong>Download the Mithril snapshot without the ledger state (skip-ancillary):</strong> This option downloads only the immutable db files. The ledger state will be computed from the genesis block when the Cardano node starts, which results in a longer bootstrap time.</li>
 </ol>
-<p>```bash
-   ./mithril-client.sh cardano-db download skip-ancillary</p>
+<div class="highlight"><pre><span></span><code>./mithril-client.sh<span class="w"> </span>cardano-db<span class="w"> </span>download<span class="w"> </span>skip-ancillary
+</code></pre></div>
 <h2 id="investigating-available-snapshots">Investigating Available Snapshots<a class="headerlink" href="#investigating-available-snapshots" title="Permanent link">⚓︎</a></h2>
 <p>You can investigate the available snapshots by using the <code>snapshot list</code> and <code>snapshot show</code> commands:</p>
 <ul>

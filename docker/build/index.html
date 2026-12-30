@@ -88,7 +88,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#intro" class="md-skip">
+        <a href="#building-a-node-image" class="md-skip">
           Skip to content
         </a>
       
@@ -624,8 +624,6 @@
       
         
       
-        
-      
     
     
     
@@ -828,34 +826,6 @@
     
   
     gLiveView
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../Scripts/topologyupdater/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Topology Updater
   
 
     
@@ -1239,38 +1209,16 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#intro" class="md-nav__link">
+  <a href="#building-a-node-image" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Intro
+        Building a node image
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Intro">
+    <nav class="md-nav" aria-label="Building a node image">
       <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#how-to-build" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        How to build
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#for-windows-users" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        For Windows Users
-      
-    </span>
-  </a>
-  
-</li>
         
           <li class="md-nav__item">
   <a href="#see-also" class="md-nav__link">
@@ -1528,38 +1476,16 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#intro" class="md-nav__link">
+  <a href="#building-a-node-image" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Intro
+        Building a node image
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Intro">
+    <nav class="md-nav" aria-label="Building a node image">
       <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#how-to-build" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        How to build
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#for-windows-users" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        For Windows Users
-      
-    </span>
-  </a>
-  
-</li>
         
           <li class="md-nav__item">
   <a href="#see-also" class="md-nav__link">
@@ -1599,18 +1525,116 @@
 
   <h1>Build</h1>
 
-<h3 id="intro">Intro<a class="headerlink" href="#intro" title="Permanent link">⚓︎</a></h3>
-<p>💡 Docker containers are the fastest way to run a Cardano node in both "Relay" and "Block-Producing" (Pool) mode.</p>
-<h4 id="how-to-build">How to build<a class="headerlink" href="#how-to-build" title="Permanent link">⚓︎</a></h4>
-<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>build<span class="w"> </span>-t<span class="w"> </span>cardanocommunity/cardano-node:latest<span class="w"> </span>-<span class="w"> </span>&lt;<span class="w"> </span>dockerfile_bin
+<h3 id="building-a-node-image">Building a node image<a class="headerlink" href="#building-a-node-image" title="Permanent link">⚓︎</a></h3>
+<p><code>dockerfile_bin</code> uses the same implementation dispatcher as a host deployment.
+The implementation and network are image build properties because they are
+recorded as authoritative values in <code>.deployment.json</code>.</p>
+<p>The defaults remain <code>cnode</code> and <code>mainnet</code>:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>build<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--file<span class="w"> </span>files/docker/node/dockerfile_bin<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--tag<span class="w"> </span>cardanocommunity/cardano-node:latest<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>.
 </code></pre></div>
-<h4 id="for-windows-users">For Windows Users<a class="headerlink" href="#for-windows-users" title="Permanent link">⚓︎</a></h4>
-<p>With Powershell on Windows, you can run docker by typing the following command:</p>
-<div class="highlight"><pre><span></span><code>Get-Content dockerfile_bin  | docker build -t guild-operators/cardano-node:latest -
+<p>Select a different cnode network at build time:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>build<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--file<span class="w"> </span>files/docker/node/dockerfile_bin<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--build-arg<span class="w"> </span><span class="nv">NODE_NETWORK</span><span class="o">=</span>preprod<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--tag<span class="w"> </span>guild-operators/cnode:preprod<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>.
 </code></pre></div>
+<p>Dingo and Amaru images are experimental and currently support only <code>preprod</code>
+and <code>preview</code>. Dingo can run as a relay or testnet block producer; Amaru is
+relay-only:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>build<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--file<span class="w"> </span>files/docker/node/dockerfile_bin<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--build-arg<span class="w"> </span><span class="nv">NODE_IMPLEMENTATION</span><span class="o">=</span>dingo<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--build-arg<span class="w"> </span><span class="nv">NODE_NETWORK</span><span class="o">=</span>preprod<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--tag<span class="w"> </span>guild-operators/dingo:preprod<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>.
+
+docker<span class="w"> </span>build<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--file<span class="w"> </span>files/docker/node/dockerfile_bin<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--build-arg<span class="w"> </span><span class="nv">NODE_IMPLEMENTATION</span><span class="o">=</span>amaru<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--build-arg<span class="w"> </span><span class="nv">NODE_NETWORK</span><span class="o">=</span>preview<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--tag<span class="w"> </span>guild-operators/amaru:preview<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>.
+</code></pre></div>
+<p>The accepted build combinations are:</p>
+<table>
+<thead>
+<tr>
+<th>Implementation</th>
+<th>Networks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cnode</code> (default)</td>
+<td><code>mainnet</code> (default), <code>preprod</code>, <code>preview</code></td>
+</tr>
+<tr>
+<td><code>dingo</code></td>
+<td><code>preprod</code>, <code>preview</code></td>
+</tr>
+<tr>
+<td><code>amaru</code></td>
+<td><code>preprod</code>, <code>preview</code></td>
+</tr>
+</tbody>
+</table>
+<p>An unsupported combination fails during the build. A container also rejects
+runtime <code>NETWORK</code>, <code>NODE_IMPLEMENTATION</code>, or <code>NODE_HOME</code> values that contradict
+its deployment manifest. Rebuild the image to change implementation or network.
+The Dockerfile uses Docker's target platform for its base image rather than
+forcing the builder platform, so a Buildx target cannot silently receive
+binaries for the build host's architecture.</p>
+<p>All supported images install the common gLiveView dashboard and an
+implementation-aware healthcheck. The Dingo image reads its native Prometheus
+listener. The Amaru image additionally installs the checksummed
+<code>otelcol-contrib</code> artifact from the Amaru release manifest; its entrypoint
+supervises the node and collector as two processes, using the minimal
+host-safe form of Amaru's reference bridge. The alternate images do not
+install the other cnode-only helper suite. Dingo does install CNTools and its
+independently pinned <code>cardano-cli</code>; Amaru does not.</p>
+<p>To build from a fork or non-default Guild Operators branch, add:</p>
+<div class="highlight"><pre><span></span><code>--build-arg G_ACCOUNT=&lt;github-account&gt;
+--build-arg GUILD_DEPLOY_BRANCH=&lt;branch&gt;
+</code></pre></div>
+<p>The build looks up latest-tracking tools through GitHub's API, which allows 60
+requests an hour per IP address without a token. If builds share an address
+and hit that limit, set <code>GUILD_GITHUB_TOKEN</code> in your environment to a GitHub
+token, which needs no permissions, and add:</p>
+<div class="highlight"><pre><span></span><code>--secret id=github_token,env=GUILD_GITHUB_TOKEN
+</code></pre></div>
+<p>The token is used only for those lookups. As a build secret it is not stored
+in the image or shown in the build log. The Docker image workflow passes its
+own token this way.</p>
+<p>For cnode images, node, companion, optional-tool, and source-build version
+choices come from the same compact
+<code>files/node-implementations/cnode/release.json</code> manifest used by host
+deployments. Pinned binaries record a <code>version</code> and architecture-keyed HTTPS
+<code>url</code>/<code>sha256</code> artifacts. A direct-binary tool with <code>version: "latest"</code>
+resolves its declared <code>github</code> repository, architecture <code>assets</code>, and optional
+<code>channel</code> only when that tool is selected, and accepts an asset only when
+GitHub supplies a SHA-256 digest. To pin such a tool, replace its latest
+selector fields with a concrete <code>version</code> and checksummed <code>artifacts</code>.</p>
+<p>An upstream release does not itself create a Guild Operators repository event.
+Run the Docker workflow manually when an image should pick up a newer
+latest-tracking tool. Changes to deployment scripts, release manifests,
+implementation configs, or Docker assets trigger the default cnode/mainnet
+push workflow; Dingo, Amaru, and other networks remain manual workflow
+selections.</p>
+<p>The image workflow defaults to cnode/mainnet and continues to publish only that
+combination as the production <code>cardanocommunity/cardano-node</code> image. A manual
+workflow dispatch can select another supported combination. Testing images are
+published to GitHub Container Registry as <code>cardano-node</code>, <code>dingo-node</code>, or
+<code>amaru-node</code>, with the network included in non-mainnet tags.</p>
 <h4 id="see-also">See also<a class="headerlink" href="#see-also" title="Permanent link">⚓︎</a></h4>
-<p><a href="../tips/">Docker Tips</a></p>
-<p><a href="https://docs.docker.com/">Docker Official Docs</a></p>
+<ul>
+<li><a href="../run/">Run the images</a></li>
+<li><a href="../tips/">Docker tips</a></li>
+<li><a href="https://docs.docker.com/">Docker documentation</a></li>
+</ul>
 
 
 

@@ -624,8 +624,6 @@
       
         
       
-        
-      
     
     
     
@@ -828,34 +826,6 @@
     
   
     gLiveView
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../Scripts/topologyupdater/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Topology Updater
   
 
     
@@ -1222,43 +1192,26 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#built-in-cardano-software" class="md-nav__link">
+  <a href="#node-implementations" class="md-nav__link">
     <span class="md-ellipsis">
       
-        🔔 Built-in Cardano software
+        Node implementations
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="🔔 Built-in Cardano software">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#mithril" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Mithril
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#built-in-tools" class="md-nav__link">
+  <a href="#cnode-software-and-tools" class="md-nav__link">
     <span class="md-ellipsis">
       
-        🔔 Built-in tools
+        cnode software and tools
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="🔔 Built-in tools">
+    <nav class="md-nav" aria-label="cnode software and tools">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1320,7 +1273,7 @@
   <a href="#strategy" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Guild Operators Docker strategy ( mainnet/ preview / preprod / guild)
+        Guild Operators Docker strategy
       
     </span>
   </a>
@@ -1633,43 +1586,26 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#built-in-cardano-software" class="md-nav__link">
+  <a href="#node-implementations" class="md-nav__link">
     <span class="md-ellipsis">
       
-        🔔 Built-in Cardano software
+        Node implementations
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="🔔 Built-in Cardano software">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#mithril" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Mithril
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#built-in-tools" class="md-nav__link">
+  <a href="#cnode-software-and-tools" class="md-nav__link">
     <span class="md-ellipsis">
       
-        🔔 Built-in tools
+        cnode software and tools
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="🔔 Built-in tools">
+    <nav class="md-nav" aria-label="cnode software and tools">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1731,7 +1667,7 @@
   <a href="#strategy" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Guild Operators Docker strategy ( mainnet/ preview / preprod / guild)
+        Guild Operators Docker strategy
       
     </span>
   </a>
@@ -1796,75 +1732,111 @@
 <li><a href="https://hub.docker.com/u/cardanocommunity">DockerHub Guild's images</a></li>
 <li><a href="https://www.youtube.com/channel/UC1eg3ljUWjIHeU0Vpqicj6A">YouTube Guild's Videos</a></li>
 </ul>
-<h3 id="built-in-cardano-software">🔔 Built-in Cardano software<a class="headerlink" href="#built-in-cardano-software" title="Permanent link">⚓︎</a></h3>
+<h3 id="node-implementations">Node implementations<a class="headerlink" href="#node-implementations" title="Permanent link">⚓︎</a></h3>
+<p>The Dockerfile uses the node-agnostic Guild Operators dispatcher and accepts
+<code>NODE_IMPLEMENTATION=cnode|dingo|amaru</code> as a build argument. cnode remains the
+default and carries the broader cnode helper payload described below. Dingo
+and Amaru images are experimental and limited to preprod and preview. Dingo
+can run as a relay or testnet block producer; Amaru is relay-only.</p>
+<p>Implementation and network are fixed at build time and recorded in
+<code>.deployment.json</code>. A runtime override that contradicts the manifest is
+rejected; build another image to change either value.</p>
+<p>See <a href="../build/">Docker Build Documentation</a> for examples and the distinction
+between the production Docker Hub image and testing images in GitHub Container
+Registry.</p>
+<h3 id="cnode-software-and-tools">cnode software and tools<a class="headerlink" href="#cnode-software-and-tools" title="Permanent link">⚓︎</a></h3>
+<p>The default cnode image includes the established Cardano and Guild Operators
+payload:</p>
 <ul>
-<li>cardano-address</li>
-<li>cardano-cli</li>
-<li>cardano-hw-cli</li>
-<li>cardano-node</li>
-<li>cardano-submit-api</li>
-<li>mithril-client</li>
-<li>mithril-signer</li>
+<li>cardano-node and cardano-cli</li>
+<li>cardano-address and cardano-submit-api</li>
+<li>CNTools and gLiveView</li>
+<li>CNCLI and Ogmios</li>
+<li>Cardano Hardware CLI and Cardano Signer</li>
+<li>Prometheus-ready monitoring</li>
 </ul>
-<h4 id="mithril">Mithril<a class="headerlink" href="#mithril" title="Permanent link">⚓︎</a></h4>
-<h3 id="built-in-tools">🔔 Built-in tools<a class="headerlink" href="#built-in-tools" title="Permanent link">⚓︎</a></h3>
-<ul>
-<li>CNTools</li>
-<li>gLiveView</li>
-<li>CNCLI</li>
-<li>Ogmios</li>
-<li>Cardano Hardware CLI</li>
-<li>Cardano Signer</li>
-<li>Monitoring ready (Prometheus)</li>
-</ul>
+<p>The stock image copies the Mithril client, signer, and relay wrapper scripts
+for compatibility, but its current build flags do not install the corresponding
+Mithril binaries. Those wrappers and <code>MITHRIL_DOWNLOAD</code> are usable only in a
+reviewed derived image that also runs the cnode <code>m</code> deployment selection.</p>
+<p>The release artifacts installed directly by <code>guild-deploy.sh</code> are selected
+through the single cnode release manifest described in
+<a href="../../Build/cnode/#release-metadata">the cnode deployment guide</a>. This applies
+the same concrete/latest selection and checksum verification to host and image
+builds.</p>
+<p>Dingo and Amaru images install their node binary, native configuration,
+common deployment runtime, launcher, gLiveView, and container healthcheck.
+Their image builds resolve the newest published non-draft node release,
+including prereleases, and enforce the selected GitHub asset digest. Dingo
+also installs CNTools and an independently pinned <code>cardano-cli</code>, and
+uses its native Prometheus endpoint. Amaru includes the pinned
+OpenTelemetry Collector and Amaru-derived bridge profile used to provide
+gLiveView metrics. Compatibility with the remaining cnode-oriented tools has
+not been verified, so those tools are intentionally not included.</p>
 <h4 id="docker-splash-screen">Docker Splash screen<a class="headerlink" href="#docker-splash-screen" title="Permanent link">⚓︎</a></h4>
 <p><img alt="Docker Splash screen" src="../imgs/container_splashscreen.png" /></p>
 <h4 id="cntools">Cntools<a class="headerlink" href="#cntools" title="Permanent link">⚓︎</a></h4>
 <p><img alt="CNTools" src="../imgs/cntools.png" /></p>
 <h4 id="gliveview">gLiveView<a class="headerlink" href="#gliveview" title="Permanent link">⚓︎</a></h4>
 <p><img alt="gLiveView" src="../imgs/gLiveView.png" /></p>
+<p>The screenshot shows the established cnode layout. Dingo and Amaru use the
+same dashboard entrypoint with an implementation label and dynamically hide
+metrics their adapters do not expose.</p>
 <h4 id="gliveview-peers-analyzer">gLiveView Peers analyzer<a class="headerlink" href="#gliveview-peers-analyzer" title="Permanent link">⚓︎</a></h4>
 <p><img alt="gLiveView" src="../imgs/gLiveView_peers.png" /></p>
 <h4 id="cncli">CNCLI<a class="headerlink" href="#cncli" title="Permanent link">⚓︎</a></h4>
 <p><img alt="CNCLI" src="../imgs/cncli.png" /></p>
-<h4 id="strategy">Guild Operators Docker strategy ( mainnet/ preview / preprod / guild)<a class="headerlink" href="#strategy" title="Permanent link">⚓︎</a></h4>
+<h4 id="strategy">Guild Operators Docker strategy<a class="headerlink" href="#strategy" title="Permanent link">⚓︎</a></h4>
 <p>Modular docker images based on Debian.</p>
-<p>Based on the Guild's work the Cardano Node image is built in a single stage: -&gt; <a href="https://github.com/cardano-community/guild-operators/blob/master/files/docker/node/dockerfile_bin">dockerfile_bin</a></p>
+<p>The node image is built in a single stage using
+<a href="https://github.com/cardano-community/guild-operators/blob/master/files/docker/node/dockerfile_bin">dockerfile_bin</a>.</p>
 <ul>
 <li>Uses <code>guild-deploy.sh</code> to:</li>
 <li>Install the os prerequisites</li>
-<li>Add the cardano software from release binaries</li>
-<li>Add the guild's SPO tools and the node's configuration files.</li>
+<li>Deploy the selected node implementation from verified release binaries</li>
+<li>Install the implementation's configuration and compatible helper set</li>
+<li>Create authoritative deployment metadata</li>
 </ul>
 <h3 id="additional-docs">Additional docs<a class="headerlink" href="#additional-docs" title="Permanent link">⚓︎</a></h3>
-<p>If you prefer to build the images your own than you can check:</p>
+<p>To build and run the images yourself, see:</p>
 <ul>
 <li><a href="../build/">Docker Build Documentation</a></li>
+<li><a href="../run/">Run the images</a></li>
 <li><a href="../tips/">Docker Tips</a></li>
+<li><a href="../security/">Docker security</a></li>
 </ul>
 <h3 id="port-mapping">Port mapping<a class="headerlink" href="#port-mapping" title="Permanent link">⚓︎</a></h3>
-<p>The dockerfiles are located in ./files/docker/</p>
+<p>The Docker assets are under <code>files/docker/node/</code>. Ports below are internal
+defaults; publish only the endpoints the host actually needs.</p>
 <table>
 <thead>
 <tr>
-<th style="text-align: right;">Node Ports</th>
-<th style="text-align: right;">Wallet Ports</th>
-<th style="text-align: center;">Flavor</th>
+<th>Implementation</th>
+<th style="text-align: right;">Relay port</th>
+<th>Metrics/API</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td style="text-align: right;">Node  (6000)</td>
-<td style="text-align: right;">Wallet (8090)</td>
-<td style="text-align: center;">Debian</td>
+<td>cnode</td>
+<td style="text-align: right;">6000</td>
+<td>Prometheus 12798</td>
 </tr>
 <tr>
-<td style="text-align: right;">Prometheus (12798)</td>
-<td style="text-align: right;">Prometheus (12798)</td>
-<td style="text-align: center;"></td>
+<td>Dingo</td>
+<td style="text-align: right;">3001</td>
+<td>Prometheus 12798 on loopback; health probes disabled</td>
+</tr>
+<tr>
+<td>Amaru</td>
+<td style="text-align: right;">3000</td>
+<td>Loopback OTLP/gRPC 4317 and Prometheus 8889; submit API disabled</td>
 </tr>
 </tbody>
 </table>
+<p>The Amaru telemetry ports are internal loopback listeners and should not be
+published. The container entrypoint supervises both Amaru and its local
+collector; if either exits, the entrypoint stops the other process and exits.</p>
 
 
 

@@ -626,8 +626,6 @@
       
         
       
-        
-      
     
     
     
@@ -830,34 +828,6 @@
     
   
     gLiveView
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../Scripts/topologyupdater/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Topology Updater
   
 
     
@@ -1095,22 +1065,22 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#participating-in-mithril-network" class="md-nav__link">
+  <a href="#participating-in-the-mithril-network" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Participating in Mithril Network
+        Participating in the Mithril network
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Participating in Mithril Network">
+    <nav class="md-nav" aria-label="Participating in the Mithril network">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#deploying-the-squid-mithril-relay" class="md-nav__link">
+  <a href="#deploy-squid-mithril-relays" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Deploying the Squid Mithril Relay
+        Deploy Squid Mithril relays
       
     </span>
   </a>
@@ -1118,10 +1088,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#deploying-the-mithril-signer" class="md-nav__link">
+  <a href="#optional-multi-relay-load-balancer" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Deploying the Mithril Signer
+        Optional multi-relay load balancer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#configure-and-deploy-the-signer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configure and deploy the signer
       
     </span>
   </a>
@@ -1654,22 +1635,22 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#participating-in-mithril-network" class="md-nav__link">
+  <a href="#participating-in-the-mithril-network" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Participating in Mithril Network
+        Participating in the Mithril network
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Participating in Mithril Network">
+    <nav class="md-nav" aria-label="Participating in the Mithril network">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#deploying-the-squid-mithril-relay" class="md-nav__link">
+  <a href="#deploy-squid-mithril-relays" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Deploying the Squid Mithril Relay
+        Deploy Squid Mithril relays
       
     </span>
   </a>
@@ -1677,10 +1658,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#deploying-the-mithril-signer" class="md-nav__link">
+  <a href="#optional-multi-relay-load-balancer" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Deploying the Mithril Signer
+        Optional multi-relay load balancer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#configure-and-deploy-the-signer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configure and deploy the signer
       
     </span>
   </a>
@@ -1717,56 +1709,56 @@
   
 
 
-<h1 id="mithril-overview">Mithril Overview<a class="headerlink" href="#mithril-overview" title="Permanent link">⚓︎</a></h1>
-<p><a href="https://mithril.network/docs">Mithril Networks</a> provide the ability to download and bootstrap cardano nodes via snapshots of the the Cardano blockchain. This is a great way to speed up the process of syncing a new node, especially for stake pool operators. The tools provided by Guild Operators are designed to facilitate the ease of use
-in setting up and managing the:</p>
+<h1 id="mithril-overview">Mithril overview<a class="headerlink" href="#mithril-overview" title="Permanent link">⚓︎</a></h1>
+<p><a href="https://mithril.network/doc/">Mithril</a> provides certified Cardano database snapshots
+that can substantially reduce the time needed to bootstrap a new node. The Guild
+Operators wrappers help install and manage:</p>
 <ul>
-<li><a href="https://mithril.network/doc/mithril/mithril-network/client">Mithril Client</a> to
-download a snapshot for the given network the node is attached to via the
+<li><a href="https://mithril.network/doc/manual/develop/nodes/mithril-client/">Mithril Client</a> to
+download a snapshot for the network the node is attached to via the
 <a href="../../Scripts/mithril-client/">mithril-client.sh</a> script.</li>
-<li><a href="https://mithril.network/doc/mithril/mithril-network/signer">Mithril Signer</a> to
-participate in the creation of stake based singatures of snapshots via the
+<li><a href="https://mithril.network/doc/manual/operate/run-signer-node/">Mithril Signer</a> to
+participate in the creation of stake-based signatures via the
 <a href="../../Scripts/mithril-signer/">mithril-signer.sh</a> script.</li>
-<li>Squid Mithril Relay to provide a relay for submitting the snapshots signatures to a
-Mithril Aggregator, as described in <a href="https://mithril.network/doc/manual/getting-started/run-signer-node">Run a Mithril signer as an
-SPO</a> documentation
+<li>Squid-based Mithril relay to forward signer traffic to a Mithril aggregator, as
+described in the upstream <a href="https://mithril.network/doc/manual/operate/run-signer-node/">signer deployment
+guide</a>,
 via the <a href="../../Scripts/mithril-relay/">mithril-relay.sh</a> script.</li>
 </ul>
-<p>The <code>env</code> file contains a new environment variable <code>MITHRIL_DOWNLOAD</code> that when enabled
-allows the <code>cnode.sh</code> script to automatically download the latest Mithril snapshot if
-the local <code>db</code> directory is empty. This is useful for new nodes that need to be 
-bootstrapped with the latest snapshot to avoid synchronizing the entire blockchain
-from scratch. While also providing a high level of trust that the snapshot is valid
-since it is signed by multiple pool operators.</p>
+<div class="admonition note">
+<p class="admonition-title">Node implementation support</p>
+<p>The Guild Mithril integration currently supports <code>cnode</code> only. The alternative-node
+deployment profiles reject the cnode-specific <code>-s m</code> component flag.</p>
+</div>
+<p>When <code>MITHRIL_DOWNLOAD="Y"</code> is set in the deployed <code>scripts/env</code> file, <code>cnode.sh</code>
+automatically invokes <code>mithril-client.sh</code> if the local database directory is empty.
+The downloaded snapshot is certified by the Mithril network.</p>
 <h2 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">⚓︎</a></h2>
-<p>The architecture for Mithril Networks is described in detail at <a href="https://mithril.network/doc/mithril/mithril-network/architecture">Mithril network
-architecture</a> by
-CF/IOHK. However the architecture suggested and supported by the Guild Operators tools
-is not identical to the upstream documentation in that we provide a more simplified
-approach to the setup and management of the Mithril Network components and tools that
-allow setting up a Squid Mithril relays and an Nginx loadbalancer (aka sidecar) local to
-the Mithril signer. The Nginx sidecar provides the ability to loadbalance requests to
-multiple Squid based Mithril Relays running on each of the SPO's Cardano Relay nodes.</p>
+<p>The upstream <a href="https://mithril.network/doc/mithril/mithril-network/architecture">Mithril network
+architecture</a>
+describes the protocol components. The Guild tooling additionally supports Squid-based
+relays and an optional Nginx load balancer local to the signer. The Nginx sidecar can
+distribute requests over multiple Squid relays running on the SPO's Cardano relay nodes.</p>
 <h3 id="single-relay-architecture">Single Relay Architecture<a class="headerlink" href="#single-relay-architecture" title="Permanent link">⚓︎</a></h3>
-<p>For SPO's who only have a single Cardano relay node, an Squid based Mithril relay can be
-run on the same node as the Cardano relay. This can be used by the Mithril signer to
-submit the snapshot signatures to the Mithril Aggregator.</p>
+<p>For SPOs with a single Cardano relay node, a Squid-based Mithril relay can run on that
+node. The signer uses it to submit signatures to the Mithril aggregator.</p>
 <p><img alt="Single Cardano Relay" src="https://raw.githubusercontent.com/cardano-community/guild-operators/images/mithril_single_relay.png" /></p>
 <h3 id="multi-relay-architecture">Multi Relay Architecture<a class="headerlink" href="#multi-relay-architecture" title="Permanent link">⚓︎</a></h3>
-<p>For SPO's who have multiple Cardano relay nodes, a Nginx relay sidecar can be run on the
-Block Producer and load balance requests over mutliple Cardano relay nodes, each running
-its own Nginx Mithril relay to pass the signature along to the Mithril aggregator. This
-can be used to avoid a single point of failure in case a Relay server is offline for any
-reason. This provides high availability for the Mithril signer through multiple relays
-as long as the local Nginx Mithril relay is running on the same server as the Cardano
-Block Producer node.</p>
+<p>For SPOs with multiple Cardano relay nodes, an Nginx sidecar can run on the block
+producer and load balance requests over those nodes, each of which runs a Squid Mithril
+relay. This removes an individual Cardano relay as a single point of failure.</p>
 <p><img alt="Multi Cardano Relay" src="https://raw.githubusercontent.com/cardano-community/guild-operators/images/mithril_multi_relay.png" /></p>
 <h2 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">⚓︎</a></h2>
-<p>The installation of the Mithril tools is automated via <code>guild-deploy.sh</code>. To participate
-in a Mithril network include the <code>-s m</code> flag which will install the Mithril Client and
-Mithril Signer release binaries to <code>"${HOME}"/.local/bin</code>.</p>
-<div class="highlight"><pre><span></span><code>guild-deploy.sh<span class="w"> </span>-s<span class="w"> </span>m
+<p>The installation of the Mithril tools is automated by <code>guild-deploy.sh</code>. For a cnode
+deployment, include the <code>-s m</code> component flag. It installs the Mithril Client and Signer
+binaries in <code>"${NODE_HOME}"/bin</code> and installs the Guild wrapper scripts in the
+selected node's <code>scripts</code> directory.</p>
+<div class="highlight"><pre><span></span><code>/opt/cardano/cnode/scripts/guild-deploy.sh<span class="w"> </span>-s<span class="w"> </span>m
 </code></pre></div>
+<p>On a first deployment, add <code>m</code> to the flags of that run instead.</p>
+<p>On preview this installs Mithril's newest numbered release, pre-releases included.
+Preview enters a new era before the other networks, and Mithril supports it in a
+pre-release first. The other networks get Mithril's latest stable release.</p>
 <h3 id="bootstrapping-a-node-using-mithril-client">Bootstrapping a node using Mithril Client<a class="headerlink" href="#bootstrapping-a-node-using-mithril-client" title="Permanent link">⚓︎</a></h3>
 <p>The Mithril client is used to download a snapshot of the Cardano blockchain from a
 Mithril Aggregator. The snapshot is then used to bootstrap a new Cardano node. The
@@ -1775,9 +1767,9 @@ snapshots, or show details of a specific snapshot.</p>
 <p>To bootstrap a Cardano node using the Mithril client, follow these steps:</p>
 <ol>
 <li>
-<p><strong>Setup the Cardano Node:</strong> Use the guild tools to setup the Cardano node, either by
+<p><strong>Set up the Cardano node:</strong> Use the Guild tools to set up the Cardano node, either by
 building the binaries or using pre-compiled binaries. Follow the instructions in the
-<a href="https://cardano-community.github.io/guild-operators/Build/node-cli/">guild-operators documentation</a>.</p>
+<a href="../../Build/cnode/">cnode build documentation</a>.</p>
 </li>
 <li>
 <p><strong>Create the Mithril environment file:</strong> Run the script with the <code>environment setup</code>
@@ -1787,161 +1779,72 @@ variables for the Mithril client.</p>
 </ol>
 <div class="highlight"><pre><span></span><code>./mithril-client.sh<span class="w"> </span>environment<span class="w"> </span>setup
 </code></pre></div>
-<ul>
-<li>
-<p>Override a default variable in the Mithril environment file: Run the script with the environment override <VARIABLE> <VALUE> command to override a default variable in the mithril.env file.</p>
+<p>To override a value later, use:</p>
 <div class="highlight"><pre><span></span><code>./mithril-client.sh<span class="w"> </span>environment<span class="w"> </span>override<span class="w"> </span>&lt;VARIABLE&gt;<span class="w"> </span>&lt;VALUE&gt;
 </code></pre></div>
-</li>
-<li>
-<p><strong>Download the latest Mithril snapshot:</strong> Once the environment file is set up, you
-can download the latest Mithril snapshot by running the script with the <code>snapshot
-download</code> command. This snapshot contains the latest state of the Cardano blockchain db
-from a Mithril Aggregator.</p>
-</li>
-</ul>
+<ol>
+<li><strong>Download the latest Mithril snapshot:</strong> Once the environment file is set up, you
+can download the latest Mithril snapshot by running the <code>cardano-db download</code> command.
+This snapshot contains the latest certified state of the Cardano blockchain database
+from a Mithril Aggregator.</li>
+</ol>
 <div class="highlight"><pre><span></span><code>./mithril-client.sh<span class="w"> </span>cardano-db<span class="w"> </span>download
 </code></pre></div>
 <ol>
 <li><strong>Download the Mithril snapshot without the ledger state (skip-ancillary):</strong> This option downloads only the immutable db files. The ledger state will be computed from the genesis block when the Cardano node starts, which results in a longer bootstrap time.</li>
 </ol>
-<p>```bash
-   ./mithril-client.sh cardano-db download skip-ancillary</p>
-<h3 id="participating-in-mithril-network">Participating in Mithril Network<a class="headerlink" href="#participating-in-mithril-network" title="Permanent link">⚓︎</a></h3>
-<p>The Mithril signer is used to participate in the creation of stake based signatures of
-snapshots. The Mithril signer can be used to sign a snapshots. The signed snapshot is
-then submitted to a Mithril Aggregator, via a Squid based Mithril Relay.</p>
-<p>The first step to participate in the Mithril network is to deploy your Squid based
-Mithril Relays. The Mithril relay is used to provide a private and highly available
-network for submitting the snapshots to a Mithril Aggregator.</p>
-<h4 id="deploying-the-squid-mithril-relay">Deploying the Squid Mithril Relay<a class="headerlink" href="#deploying-the-squid-mithril-relay" title="Permanent link">⚓︎</a></h4>
-<p>To deploy your Squid based Mithril Relays with your Cardano relay node, follow these
-steps:</p>
-<ol>
-<li>
-<p><strong>Deploy the Squid Mithril Relay:</strong> Run the <code>mithril-relay.sh</code> script:</p>
-</li>
-<li>
-<p>Use the <code>-d</code> flag to deploy the Squid Mithril Relay.</p>
-</li>
-<li>Provide the IP address of your Block Producer when prompted to secure
-      the Mithril Relay to only accept traffic from your Block Producer.</li>
-<li>Optionally provide the relays listening port when prompted to use a port
-      other than the default 3132, or just press enter to use the default.</li>
-<li>Create the appropriate firewall rule to allow traffic from your Block
-      Producer to the Mithril Relay.</li>
-</ol>
+<div class="highlight"><pre><span></span><code>./mithril-client.sh<span class="w"> </span>cardano-db<span class="w"> </span>download<span class="w"> </span>skip-ancillary
+</code></pre></div>
+<h3 id="participating-in-the-mithril-network">Participating in the Mithril network<a class="headerlink" href="#participating-in-the-mithril-network" title="Permanent link">⚓︎</a></h3>
+<p>In the upstream production deployment model, the signer runs on the block
+producer and sends traffic through a relay on a Cardano relay host. Consult the
+upstream <a href="https://mithril.network/doc/manual/operate/run-signer-node/">signer deployment
+guide</a> before
+deploying keys or services.</p>
+<h4 id="deploy-squid-mithril-relays">Deploy Squid Mithril relays<a class="headerlink" href="#deploy-squid-mithril-relays" title="Permanent link">⚓︎</a></h4>
+<p>Run the relay installer on each Cardano relay host:</p>
 <div class="highlight"><pre><span></span><code>./mithril-relay.sh<span class="w"> </span>-d
-
-Installing<span class="w"> </span>squid<span class="w"> </span>proxy
-Enter<span class="w"> </span>the<span class="w"> </span>IP<span class="w"> </span>address<span class="w"> </span>of<span class="w"> </span>your<span class="w"> </span>Block<span class="w"> </span>Producer:<span class="w"> </span><span class="m">1</span>.2.3.4
-Enter<span class="w"> </span>the<span class="w"> </span>relays<span class="w"> </span>listening<span class="w"> </span>port<span class="w"> </span><span class="o">(</span>press<span class="w"> </span>Enter<span class="w"> </span>to<span class="w"> </span>use<span class="w"> </span>default<span class="w"> </span><span class="m">3132</span><span class="o">)</span>:
-Using<span class="w"> </span>port<span class="w"> </span><span class="m">3132</span><span class="w"> </span><span class="k">for</span><span class="w"> </span>relays<span class="w"> </span>listening<span class="w"> </span>port.
-Create<span class="w"> </span>the<span class="w"> </span>appropriate<span class="w"> </span>firewall<span class="w"> </span>rule:<span class="w"> </span>sudo<span class="w"> </span>ufw<span class="w"> </span>allow<span class="w"> </span>from<span class="w"> </span><span class="m">1</span>.2.3.4<span class="w"> </span>to<span class="w"> </span>any<span class="w"> </span>port<span class="w"> </span><span class="m">3132</span><span class="w"> </span>proto<span class="w"> </span>tcp
 </code></pre></div>
-<ol>
-<li>Enable the Systemd Squid Mithril Relay service to start on boot.</li>
-</ol>
-<div class="highlight"><pre><span></span><code><span class="w">   </span>sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>--now<span class="w"> </span>squid
+<p>The installer prompts for one or more permitted block-producer addresses,
+optional additional permitted addresses, and a listening port (default
+<code>3132</code>). It installs and restarts Squid. Restrict that port to the expected
+block-producer address at the host or network firewall, then enable Squid at
+boot:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>--now<span class="w"> </span>squid
 </code></pre></div>
-<ol>
-<li><strong>Repeat the process for each of your Cardano relay nodes.</strong></li>
-</ol>
-<h4 id="deploying-the-mithril-signer">Deploying the Mithril Signer<a class="headerlink" href="#deploying-the-mithril-signer" title="Permanent link">⚓︎</a></h4>
-<h5 id="mithril-signer-with-single-relay">Mithril Signer with Single Relay<a class="headerlink" href="#mithril-signer-with-single-relay" title="Permanent link">⚓︎</a></h5>
-<ol>
-<li>
-<p><strong>Deploy the Mithril Signer:</strong> Run the <code>mithril-signer.sh</code> script:</p>
-</li>
-<li>
-<p>Use the <code>-e</code> flag to update the <code>mithril.env</code> file with the Mithril
-      Signer environment variables.</p>
-</li>
-<li>Provide the IP address of your Mithril Relay when prompted.</li>
-<li>
-<p>Optionally provide the relays listening port when prompted to use a port.</p>
-<div class="highlight"><pre><span></span><code><span class="w">  </span>./mithril-signer.sh<span class="w"> </span>-e
-<span class="w">  </span>Enter<span class="w"> </span>the<span class="w"> </span>IP<span class="w"> </span>address<span class="w"> </span>of<span class="w"> </span>the<span class="w"> </span>relay<span class="w"> </span>endpoint:<span class="w"> </span><span class="m">4</span>.5.6.7
-<span class="w">  </span>Enter<span class="w"> </span>the<span class="w"> </span>port<span class="w"> </span>of<span class="w"> </span>the<span class="w"> </span>relay<span class="w"> </span>endpoint<span class="w"> </span><span class="o">(</span>press<span class="w"> </span>Enter<span class="w"> </span>to<span class="w"> </span>use<span class="w"> </span>default<span class="w"> </span><span class="m">3132</span><span class="o">)</span>:
-<span class="w">  </span>Using<span class="w"> </span><span class="nv">RELAY_ENDPOINT</span><span class="o">=</span><span class="m">4</span>.5.6.7:3132<span class="w"> </span><span class="k">for</span><span class="w"> </span>the<span class="w"> </span>Mithril<span class="w"> </span>signer<span class="w"> </span>relay<span class="w"> </span>endpoint.
-</code></pre></div>
-</li>
-<li>
-<p>Use the <code>-d</code> flag to deploy the Mithril Signer.</p>
-<div class="highlight"><pre><span></span><code><span class="w">  </span>./mithril-signer.sh<span class="w"> </span>-d
-<span class="w">  </span>Creating<span class="w"> </span>cnode-mithril-signer<span class="w"> </span>systemd<span class="w"> </span>service<span class="w"> </span>environment<span class="w"> </span>file..
-<span class="w">  </span>Mithril<span class="w"> </span>signer<span class="w"> </span>service<span class="w"> </span>successfully<span class="w"> </span>deployed
-</code></pre></div>
-</li>
-<li>
-<p>Enable the Systemd service to start the Mithril Signer on boot.</p>
-<div class="highlight"><pre><span></span><code><span class="w">  </span>sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>cnode-mithril-signer
-</code></pre></div>
-</li>
-</ol>
-<h5 id="mithril-signer-with-multi-relay">Mithril Signer with Multi Relay<a class="headerlink" href="#mithril-signer-with-multi-relay" title="Permanent link">⚓︎</a></h5>
-<ol>
-<li>
-<p><strong>Deploy the Nginx sidecar loadbalancer:</strong> Run the <code>mithril-relay.sh</code> script:</p>
-</li>
-<li>
-<p>Use the <code>-l</code> flag to deploy the Nginx Mithril Relay.</p>
-</li>
-<li>Provide the IP address of your Mithril Relay(s) when prompted.</li>
-<li>Provide an IP address for your nginx loadbalancer (default 127.0.0.1)</li>
-<li>Optionally provide the relays listening port when prompted to use a port
-      other than the default 3132, or just press enter to use the default.</li>
-<li>
-<p>Create the appropriate firewall rule to allow traffic from your Block
-      Producer to the Mithril Relay(s).</p>
+<h4 id="optional-multi-relay-load-balancer">Optional multi-relay load balancer<a class="headerlink" href="#optional-multi-relay-load-balancer" title="Permanent link">⚓︎</a></h4>
+<p>For multiple Squid relays, run the Nginx sidecar installer on the block
+producer:</p>
 <div class="highlight"><pre><span></span><code>./mithril-relay.sh<span class="w"> </span>-l
-
-Installing<span class="w"> </span>nginx<span class="w"> </span>load<span class="w"> </span>balancer
-Enter<span class="w"> </span>the<span class="w"> </span>IP<span class="w"> </span>address<span class="w"> </span>of<span class="w"> </span>a<span class="w"> </span>relay:<span class="w"> </span><span class="m">4</span>.5.6.7
-Are<span class="w"> </span>there<span class="w"> </span>more<span class="w"> </span>relays?<span class="w"> </span><span class="o">(</span>y/n<span class="o">)</span><span class="w"> </span>y
-Enter<span class="w"> </span>the<span class="w"> </span>IP<span class="w"> </span>address<span class="w"> </span>of<span class="w"> </span>a<span class="w"> </span>relay:<span class="w"> </span><span class="m">8</span>.9.10.11
-Are<span class="w"> </span>there<span class="w"> </span>more<span class="w"> </span>relays?<span class="w"> </span><span class="o">(</span>y/n<span class="o">)</span><span class="w"> </span>n
-Enter<span class="w"> </span>the<span class="w"> </span>IP<span class="w"> </span>address<span class="w"> </span>of<span class="w"> </span>the<span class="w"> </span>load<span class="w"> </span>balancer<span class="w"> </span><span class="o">(</span>press<span class="w"> </span>Enter<span class="w"> </span>to<span class="w"> </span>use<span class="w"> </span>default<span class="w"> </span><span class="m">127</span>.0.0.1<span class="o">)</span>:
-Using<span class="w"> </span>IP<span class="w"> </span>address<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span><span class="k">for</span><span class="w"> </span>the<span class="w"> </span>load<span class="w"> </span>balancer<span class="w"> </span>configuration.
-Enter<span class="w"> </span>the<span class="w"> </span>relays<span class="w"> </span>listening<span class="w"> </span>port<span class="w"> </span><span class="o">(</span>press<span class="w"> </span>Enter<span class="w"> </span>to<span class="w"> </span>use<span class="w"> </span>default<span class="w"> </span><span class="m">3132</span><span class="o">)</span>:
-Using<span class="w"> </span>port<span class="w"> </span><span class="m">3132</span><span class="w"> </span><span class="k">for</span><span class="w"> </span>relays<span class="w"> </span>listening<span class="w"> </span>port.
-Starting<span class="w"> </span>Mithril<span class="w"> </span>relay<span class="w"> </span>sidecar<span class="w"> </span><span class="o">(</span>nginx<span class="w"> </span>load<span class="w"> </span>balancer<span class="o">)</span>
 </code></pre></div>
-</li>
-<li>
-<p>Enable the Systemd Nginx Mithril Relay service to start on boot.</p>
+<p>Enter each relay address, the sidecar listen address (default <code>127.0.0.1</code>), and
+the common relay port (default <code>3132</code>). The installer restarts Nginx; enable it
+at boot:</p>
 <div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>--now<span class="w"> </span>nginx
 </code></pre></div>
-</li>
-<li>
-<p><strong>Deploy the Mithril Signer:</strong> Run the <code>mithril-signer.sh</code> script:</p>
-</li>
-<li>
-<p>Use the <code>-e</code> flag to update the <code>mithril.env</code> file with the Mithril
-      Signer environment variables.</p>
-</li>
-<li>Provide the IP address of your nginx loadbalancer when prompted.</li>
-<li>
-<p>Optionally provide the loadbalancer listening port when prompted to use a port.</p>
-<div class="highlight"><pre><span></span><code><span class="w">    </span>./mithril-signer.sh<span class="w"> </span>-e
-<span class="w">    </span>Enter<span class="w"> </span>the<span class="w"> </span>IP<span class="w"> </span>address<span class="w"> </span>of<span class="w"> </span>the<span class="w"> </span>relay<span class="w"> </span>endpoint:<span class="w"> </span><span class="m">127</span>.0.0.1
-<span class="w">    </span>Enter<span class="w"> </span>the<span class="w"> </span>port<span class="w"> </span>of<span class="w"> </span>the<span class="w"> </span>relay<span class="w"> </span>endpoint<span class="w"> </span><span class="o">(</span>press<span class="w"> </span>Enter<span class="w"> </span>to<span class="w"> </span>use<span class="w"> </span>default<span class="w"> </span><span class="m">3132</span><span class="o">)</span>:
-<span class="w">    </span>Using<span class="w"> </span><span class="nv">RELAY_ENDPOINT</span><span class="o">=</span><span class="m">127</span>.0.0.1:3132<span class="w"> </span><span class="k">for</span><span class="w"> </span>the<span class="w"> </span>Mithril<span class="w"> </span>signer<span class="w"> </span>relay<span class="w"> </span>endpoint.
+<h4 id="configure-and-deploy-the-signer">Configure and deploy the signer<a class="headerlink" href="#configure-and-deploy-the-signer" title="Permanent link">⚓︎</a></h4>
+<p>On the block producer, generate or update <code>mithril.env</code>:</p>
+<div class="highlight"><pre><span></span><code>./mithril-signer.sh<span class="w"> </span>-e
 </code></pre></div>
-</li>
-<li>
-<p>Use the <code>-d</code> flag to deploy the Mithril Signer.</p>
-<div class="highlight"><pre><span></span><code><span class="w">    </span>./mithril-signer.sh<span class="w"> </span>-d
-<span class="w">    </span>Creating<span class="w"> </span>cnode-mithril-signer<span class="w"> </span>systemd<span class="w"> </span>service<span class="w"> </span>environment<span class="w"> </span>file..
-<span class="w">    </span>Mithril<span class="w"> </span>signer<span class="w"> </span>service<span class="w"> </span>successfully<span class="w"> </span>deployed
+<p>For a single relay, provide that relay's address. For a multi-relay deployment,
+provide the Nginx sidecar address, normally <code>127.0.0.1</code>. The command also asks
+whether to expose signer metrics. On an upstream-supported testnet naive
+deployment, answer <code>n</code> when asked whether a relay endpoint is used.</p>
+<p>With a relay endpoint, the signer sends its aggregator traffic to the relay and
+ignores <code>https_proxy</code> and the other proxy variables. If the block producer
+otherwise reaches the internet through a forward proxy of your own, or the
+client has to download snapshots through one, see
+<a href="../../Appendix/forward-proxy/#mithril">Running behind a forward proxy</a>.</p>
+<p>Install the component-owned systemd unit, then start it:</p>
+<div class="highlight"><pre><span></span><code>./mithril-signer.sh<span class="w"> </span>systemd<span class="w"> </span>install
+sudo<span class="w"> </span>systemctl<span class="w"> </span>start<span class="w"> </span>cnode-mithril-signer
 </code></pre></div>
-</li>
-<li>
-<p>Enable the Systemd service to start the Mithril Signer on boot.</p>
-<div class="highlight"><pre><span></span><code><span class="w">    </span>sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>cnode-mithril-signer
+<p>The installer enables the unit for boot but does not start it. The legacy
+<code>./mithril-signer.sh -d</code> form remains an alias for <code>systemd install</code>.</p>
+<p>Inspect or remove the Guild-owned unit with:</p>
+<div class="highlight"><pre><span></span><code>./mithril-signer.sh<span class="w"> </span>systemd<span class="w"> </span>status
+./mithril-signer.sh<span class="w"> </span>systemd<span class="w"> </span>remove
 </code></pre></div>
-</li>
-</ol>
 
 
 

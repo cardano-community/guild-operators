@@ -735,8 +735,6 @@
       
         
       
-        
-      
     
     
     
@@ -939,34 +937,6 @@
     
   
     gLiveView
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../Scripts/topologyupdater/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Topology Updater
   
 
     
@@ -1634,8 +1604,13 @@
 <div class="admonition important">
 <p class="admonition-title">Important</p>
 <ul>
-<li>An average pool operator may not require this component at all. Please verify if it is required for your use as mentioned <a href="../../build/#components">here</a></li>
-<li>Ensure that you have setup <a href="../dbsync/">DBSync</a> and that it is in sync atleast to Mary fork before you proceed. <em>IF</em> you're participating in Koios services, ensure that you're using <a href="https://github.com/intersectmbo/cardano-db-sync/releases/latest">latest dbsync release</a></li>
+<li>An average pool operator may not require this component. Verify whether
+  it is required for your use <a href="../../build/#components">here</a>.</li>
+<li>The Guild gRest deployment is currently supported only by the <code>cnode</code>
+  profile.</li>
+<li>Set up <a href="../dbsync/">db-sync</a>, let it reach the chain tip, and use the
+  version selected by the installed cnode release manifest before
+  proceeding.</li>
 </ul>
 </div>
 <h3 id="what-is-grest">What is gRest<a class="headerlink" href="#what-is-grest" title="Permanent link">⚓︎</a></h3>
@@ -1647,59 +1622,98 @@
 <h3 id="components">Components<a class="headerlink" href="#components" title="Permanent link">⚓︎</a></h3>
 <ol>
 <li>
-<p><a href="https://postgrest.org/en/latest">PostgREST</a>:<br />
+<p><a href="https://postgrest.org/en/latest">PostgREST</a>:
     An RPC JSON interface for any PostgreSQL database (in our case, database served via <code>cardano-db-sync</code>) to provide a RESTful Web Service. The endpoints of PostgREST in itself are essentially the table/functions defined in elected schema via grest config file. You can read more about advanced query syntax using PostgREST API <a href="https://postgrest.org/en/latest/api.html">here</a>, but we will provide a simpler view using examples towards the end of the page. It is an easy alternative - with almost no overhead as it directly serves the underlying database as an API, as compared to <code>Cardano GraphQL</code> component (which may often have lags). Some of the other advantages of PostgREST over graphql based projects are also performance, being stateless, 0 overhead, support for JWT / native Postgres DB authentication against the Rest Interface as well.</p>
 </li>
 <li>
-<p><a href="http://cbonte.github.io/haproxy-dconv/2.4/configuration.html">HAProxy</a>:<br />
+<p><a href="https://docs.haproxy.org/3.2/configuration.html">HAProxy</a>:
     An easy gateway proxy that automatically provides failover/basic DDoS protection, specify rules management for load balancing, setup multiple frontend/backends, provide easy means to have TLS enabled for public facing instances, etc. You may alter the settings for proxy layer as per your SecOps preferences. This component is optional (eg: if you prefer to expose your PostgREST server itself, you can do so using similar steps below).</p>
 </li>
 </ol>
+<p>When the local PostgREST instance is down, HAProxy fails over to the public Koios
+instance for the same network: mainnet, preprod or preview. Other networks,
+such as Dijkstra, have none, so requests fail until the local instance is back.</p>
 <h3 id="setup">Setup gRest services<a class="headerlink" href="#setup" title="Permanent link">⚓︎</a></h3>
 <p>To start with you'd want to ensure your current shell session has access to Postgres credentials, continuing from examples from the above mentioned <a href="../../Appendix/postgres/">Sample Postgres deployment guide</a>.</p>
 <div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span><span class="nv">$CNODE_HOME</span>/priv
-<span class="nv">PGPASSFILE</span><span class="o">=</span><span class="nv">$CNODE_HOME</span>/priv/.pgpass
+<span class="nb">export</span><span class="w"> </span><span class="nv">PGPASSFILE</span><span class="o">=</span><span class="nv">$CNODE_HOME</span>/priv/.pgpass
 psql<span class="w"> </span>cexplorer
 </code></pre></div>
-<p>Ensure that you can connect to your Postgres DB fine using above (quit from psql once validated using <code>\q</code>). As part of <code>guild-deploy.sh</code> execution, you'd find setup-grest.sh file made available in <code>${CNODE_HOME}/scripts</code> folder, which will help you automate installation of PostgREST, HAProxy as well as brings in latest queries/functions provided via Koios to your instances.</p>
-<div class="admonition warning">
-<p class="admonition-title">Warning</p>
-<p>As of now, gRest services are in alpha stage - while can be utilised, please remember there may be breaking changes and every collaborator is expected to work with the team to keep their instances up-to-date using alpha branch.</p>
+<p>Ensure that you can connect to PostgreSQL using the command above (quit with
+<code>\q</code>). <code>guild-deploy.sh</code> installs <code>setup-grest.sh</code> in
+<code>${CNODE_HOME}/scripts</code>. The setup script installs PostgREST and HAProxy and
+deploys the Koios query bundle pinned in that script.</p>
+<div class="admonition note">
+<p class="admonition-title">Release selection</p>
+<p>The setup script pins the Koios artifacts release it deploys. Its <code>-b</code> option selects and persists a Guild Operators source branch in <code>${CNODE_HOME}/.deployment.json</code>; it does not select a Koios artifact release. PostgREST, HAProxy, and <code>pg_cardano</code> versions are also constants owned by <code>setup-grest.sh</code>; they are not entries in the cnode release manifest. Inspect that script and the <a href="https://github.com/cardano-community/koios-artifacts/releases">upstream Koios artifacts releases</a> for the active versions.</p>
 </div>
-<p>Familiarise with the usage options for the setup script , the syntax can be viewed as below:</p>
-<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">CNODE_HOME</span><span class="si">}</span><span class="s2">&quot;</span>/scripts
-./setup-grest.sh<span class="w"> </span>-h
-<span class="c1">#</span>
-<span class="c1"># Usage: setup-grest.sh [-i [p][r][m][c][d]] [-u] [-b &lt;branch&gt;]</span>
-<span class="c1"># </span>
-<span class="c1"># Install and setup haproxy, PostgREST, polling services and create systemd services for haproxy, postgREST and monitoring</span>
-<span class="c1"># </span>
-<span class="c1"># -i    Set-up Components individually. If this option is not specified, components will only be installed if found missing (eg: -i prcd)</span>
-<span class="c1">#     p    Install/Update PostgREST binaries by downloading latest release from github.</span>
-<span class="c1">#     r    (Re-)Install Reverse Proxy Monitoring Layer (haproxy) binaries and config</span>
-<span class="c1">#     m    Install/Update Monitoring agent scripts</span>
-<span class="c1">#     c    Overwrite haproxy, postgREST configs</span>
-<span class="c1">#     d    Overwrite systemd definitions</span>
-<span class="c1"># -u    Skip update check for setup script itself</span>
-<span class="c1"># -r    Reset grest schema - drop all cron jobs and triggers, and remove all deployed RPC functions and cached tables</span>
-<span class="c1"># -q    Run all DB Queries to update on postgres (includes creating grest schema, and re-creating views/genesis table/functions/triggers and setting up cron jobs)</span>
-<span class="c1"># -b    Use alternate branch of scripts to download - only recommended for testing/development (Default: master)</span>
-<span class="c1"># </span>
+<p>The implemented command syntax is:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">CNODE_HOME</span><span class="si">}</span><span class="s2">/scripts&quot;</span>
+./setup-grest.sh<span class="w"> </span><span class="o">[</span>-i<span class="w"> </span>&lt;component-letters&gt;<span class="o">]</span><span class="w"> </span><span class="o">[</span>-u<span class="o">]</span><span class="w"> </span><span class="o">[</span>-r<span class="o">]</span><span class="w"> </span><span class="o">[</span>-q<span class="o">]</span><span class="w"> </span><span class="o">[</span>-b<span class="w"> </span>&lt;branch&gt;<span class="o">]</span>
 </code></pre></div>
-<p>To run the setup overwriting all standard deployment tasks from a branch (eg: <code>koios-1.3.2</code> branch), you may want to use:
-<div class="highlight"><pre><span></span><code>./setup-grest.sh<span class="w"> </span>-i<span class="w"> </span>prmcd<span class="w"> </span>-r<span class="w"> </span>-b<span class="w"> </span>koios-1.3.2
-</code></pre></div></p>
-<p>Similarly - if you'd like to re-install all components and force overwrite all configs but not reset cache tables, you may run:
-<div class="highlight"><pre><span></span><code>./setup-grest.sh<span class="w"> </span>-i<span class="w"> </span>prmcd<span class="w"> </span>-q
-</code></pre></div></p>
-<p>Another example could be to preserve your config, but only update queries using an alternate branch (eg: let's say you want to try the branch <code>alpha</code> prior to a tagged release). To do so, you may run:
+<p>The <code>-i</code> component letters are:</p>
+<table>
+<thead>
+<tr>
+<th>Letter</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>p</code></td>
+<td>Install or update PostgREST</td>
+</tr>
+<tr>
+<td><code>r</code></td>
+<td>Reinstall HAProxy and its monitoring layer</td>
+</tr>
+<tr>
+<td><code>m</code></td>
+<td>Install or update monitoring scripts</td>
+</tr>
+<tr>
+<td><code>g</code></td>
+<td>Install or update the <code>pg_cardano</code> extension</td>
+</tr>
+<tr>
+<td><code>c</code></td>
+<td>Overwrite HAProxy and PostgREST configuration</td>
+</tr>
+<tr>
+<td><code>d</code></td>
+<td>Overwrite systemd definitions</td>
+</tr>
+</tbody>
+</table>
+<p>Without <code>-i</code>, the current script repairs a missing HAProxy binary, monitoring
+scripts, or managed configuration detected by its default checks. <code>-u</code> skips
+the setup-script update check, <code>-r</code> resets the gRest schema, and <code>-q</code>
+redeploys database queries, views, functions, triggers, and cron jobs.</p>
+<p>To refresh all managed components and reset/redeploy the gRest schema:</p>
+<div class="highlight"><pre><span></span><code>./setup-grest.sh<span class="w"> </span>-i<span class="w"> </span>prmgcd<span class="w"> </span>-r
+</code></pre></div>
+<p>To reinstall all components and overwrite managed config and systemd units
+without resetting cache tables:</p>
+<div class="highlight"><pre><span></span><code>./setup-grest.sh<span class="w"> </span>-i<span class="w"> </span>prmgcd<span class="w"> </span>-q
+</code></pre></div>
+<p>To preserve configuration and update only database queries:</p>
 <div class="highlight"><pre><span></span><code>./setup-grest.sh<span class="w"> </span>-q
-</code></pre></div></p>
-<p>Please ensure to follow the on-screen instructions, if any (for example restarting deployed services, or updating configs to specify correct target postgres URLs/enable TLS/add peers etc in <code>${CNODE_HOME}/priv/grest.conf</code> and <code>${CNODE_HOME}/files/haproxy.cfg</code>).</p>
+</code></pre></div>
+<p>Use <code>-b &lt;branch&gt;</code> only for an existing Guild Operators development or release
+branch. Because the choice becomes the deployment-wide helper source, change
+it deliberately rather than using it as a gRest version selector.</p>
+<p>Follow the on-screen instructions, including any required service restart or
+configuration updates in <code>${CNODE_HOME}/priv/grest.conf</code> and
+<code>${CNODE_HOME}/files/haproxy.cfg</code>.</p>
 <p>The default ports used will make haproxy instance available at port 8053 or 8453 if TLS is enabled (you might want to enable firewall rule to open this port to services you would like to access). If you want to prevent unauthenticated access to grest schema, uncomment the jwt-secret and specify a custom <code>secret-token</code>.</p>
 <div class="admonition info">
 <p class="admonition-title">Reminder</p>
-<p>Once you've successfully deployed the grest instance, it will deploy certain cron jobs that will ensure the relevant cache tables are updated periodically. Until these have finished (especially on first run, it could take an hour or so on mainnet, your instance will likely not pass any tests from <code>grest-poll.sh</code> but that's expected.</p>
+<p>Once you've successfully deployed the grest instance, it will deploy certain cron jobs that will ensure the relevant cache tables are updated periodically. Until these have finished (especially on first run, when it could take an hour or so on mainnet), your instance will likely not pass any tests from <code>grest-poll.sh</code>, but that's expected.</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Pool metadata fetcher</p>
+<p><code>-q</code> also installs <code>koios-pool-meta-fetcher</code>, the daemon that fills <code>grest.pool_offchain_metadata</code>. <code>pool_info</code>, <code>pool_list</code> and <code>pool_metadata</code> read that table instead of <code>public.off_chain_pool_data</code>. It runs as the <code>grest_owner</code> OS/DB user from <code>${CNODE_VNAME}-pool-meta-fetcher.service</code>, using <code>${CNODE_HOME}/priv/pool-meta-fetcher.yaml</code> (created on first run and not overwritten later). It is installed on mainnet, preprod, preview and dijkstra; until its first fetch cycle completes, the pool metadata fields are empty.</p>
 </div>
 <h3 id="tls">Enable TLS on HAProxy<a class="headerlink" href="#tls" title="Permanent link">⚓︎</a></h3>
 <p>In order to enable SSL on your haproxy, all you need to do is edit the file <code>${CNODE_HOME}/files/haproxy.cfg</code> and update the <em>frontend app</em> section to uncomment ssl bind (and comment normal bind).</p>
@@ -1722,27 +1736,21 @@ psql<span class="w"> </span>cexplorer
 </code></pre></div>
 Restart haproxy service for changes to take effect.</p>
 <h3 id="validation">Validation<a class="headerlink" href="#validation" title="Permanent link">⚓︎</a></h3>
-<p>With the setup, you also have a <code>checkstatus.sh</code> script, which will query the Postgres DB instance via haproxy (coming through postgREST), and only show an instance up if the latest block in your DB instance is within 180 seconds.</p>
+<p>The installed <code>checkstatus.sh</code> opens a live terminal view of HAProxy backend
+statistics from <code>${CNODE_HOME}/sockets/haproxy.socket</code>. It displays the gRest,
+Ogmios, and submit-api backend states reported by HAProxy; it does not perform
+a chain-tip freshness query.</p>
 <div class="admonition warning">
 <p class="admonition-title">Important</p>
 <p>If you'd like to participate in joining to the elastic cluster via Koios, please raise a PR request by editing topology files in <a href="https://github.com/cardano-community/koios-artifacts/tree/main/topology">this folder</a> to do so!!</p>
 </div>
-<p>If you were using <code>guild</code> network, you could do a couple of very basic sanity checks as per below:</p>
-<ol>
-<li>
-<p>To query active stake for pool <code>pool1z2ry6kxywgvdxv26g06mdywynvs7jj3uemnxv273mr5esukljsr</code> in epoch <code>122</code>, we can execute the below:
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-d<span class="w"> </span><span class="nv">_pool_bech32</span><span class="o">=</span>pool1z2ry6kxywgvdxv26g06mdywynvs7jj3uemnxv273mr5esukljsr<span class="w"> </span>-d<span class="w"> </span><span class="nv">_epoch_no</span><span class="o">=</span><span class="m">122</span><span class="w"> </span>-s<span class="w"> </span>http://localhost:8053/rpc/pool_active_stake
-<span class="c1">## {&quot;active_stake_sum&quot; : 19409732875}</span>
-</code></pre></div></p>
-</li>
-<li>
-<p>To check latest owner key(s) for a given pool <code>pool1z2ry6kxywgvdxv26g06mdywynvs7jj3uemnxv273mr5esukljsr</code>, you can execute the below:
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-d<span class="w"> </span><span class="nv">_pool_bech32</span><span class="o">=</span>pool1z2ry6kxywgvdxv26g06mdywynvs7jj3uemnxv273mr5esukljsr<span class="w"> </span>-s<span class="w"> </span>http://localhost:8050/rpc/pool_owners
-<span class="c1">## [{&quot;owner&quot; : &quot;stake_test1upx5p04dn3t6dvhfh27744su35vvasgaaq565jdxwlxfq5sdjwksw&quot;}, {&quot;owner&quot; : &quot;stake_test1uqak99cgtrtpean8wqwp7d9taaqkt9gkkxga05m5azcg27chnzfry&quot;}]</span>
-</code></pre></div></p>
-</li>
-</ol>
-<p>You may want to explore what all endpoints come out of the box, and test them out, to do so - refer to <a href="https://api.koios.rest">API documentation</a> for OpenAPI3 documentation. Each endpoint has a pre-filled example for mainnet and connects by default to primary Koios endpoint, allowing you to test endpoints and if needed - grab the <code>curl</code> commands to start testing yourself against your local or remote instances.</p>
+<p>After the query deployment completes, perform a network-independent sanity
+check through HAProxy:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsS<span class="w"> </span>http://127.0.0.1:8053/rpc/tip<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq
+</code></pre></div>
+<p>Refer to the <a href="https://api.koios.rest">Koios API documentation</a> for the
+release's endpoint inputs and output schema before constructing further
+queries.</p>
 <h3 id="participating-in-koios-cluster-as-instance-provider">Participating in Koios Cluster as instance Provider<a class="headerlink" href="#participating-in-koios-cluster-as-instance-provider" title="Permanent link">⚓︎</a></h3>
 <p>If you're interested to participate in decentralised infrastructure by providing an instance, there are a few additional steps you'd need:</p>
 <ol>

@@ -691,8 +691,6 @@
       
         
       
-        
-      
     
     
     
@@ -895,34 +893,6 @@
     
   
     gLiveView
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../topologyupdater/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Topology Updater
   
 
     
@@ -1543,82 +1513,136 @@
 
   <h1>Common env</h1>
 
-<p>A common environment file called <code>env</code> is sourced by most scripts in the Guild Operators repository. This file holds common variables and functions needed by other scripts. There are several benefits to this, not having to specify duplicate settings and being able to reuse functions decreasing the risk of misconfiguration and inconsistency.</p>
+<p>A common environment file called <code>env</code> is sourced by most scripts in the
+Guild Operators repository. There is one canonical implementation under
+<code>scripts/common-helper-scripts</code>; it is shared by cnode, Dingo, and Amaru
+deployments rather than copied and maintained separately for every node.</p>
+<p>The small <code>env</code> entrypoint combines three layers:</p>
+<ol>
+<li><code>.deployment.json</code> identifies the deployment implementation, network, Guild
+   repository and branch, service name, and declared capabilities;</li>
+<li>common libraries provide implementation-neutral validation, update,
+   metadata, metrics, and systemd helpers;</li>
+<li><code>scripts/adapters/&lt;implementation&gt;.adapter</code> supplies node-specific paths,
+   process discovery, interfaces, and metric collection.</li>
+</ol>
+<p>This allows a shared script to request a capability and fail cleanly when the
+selected node cannot provide it. Loading the shared environment does not mean
+that every helper supports every implementation; see the
+<a href="../../Build/node-implementations/#current-helper-compatibility">compatibility table</a>.</p>
 <h4 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">⚓︎</a></h4>
-<p><code>env</code> file is downloaded together with the rest of the scripts when <a href="../../basics/#pre-requisites">Pre-Requisites</a> if followed and located in the <code>$CNODE_HOME/scripts/</code> directory. The file is also automatically downloaded/updated by some of the individual scripts if missing, like <code>cntools.sh</code>, <code>gLiveView.sh</code> and <code>topologyUpdater.sh</code>. All custom changes in User Variables section are untouched on updates unless a forced overwrite is selected when running <code>guild-deploy.sh</code>.</p>
+<p>The common <code>env</code>, its <code>scripts/lib</code> runtime, and the selected adapter are
+downloaded together with the rest of the deployment when
+<a href="../../basics/#pre-requisites">Pre-Requisites</a> are followed. The deployed
+entrypoint remains <code>${NODE_HOME}/scripts/env</code>; <code>${CNODE_HOME}</code> is retained as a
+compatibility alias for cnode-era scripts. Custom values in the User Variables
+section are preserved unless a forced script overwrite is selected.</p>
+<p>The former cnode-specific source URLs are retired. Deployments receive the
+canonical common file, and helper self-updates use the
+<code>common-helper-scripts</code> source folder. Existing flat cnode installations
+should be migrated with the current <code>guild-deploy.sh</code> before accepting
+individual helper updates.</p>
+<p>The old <code>${CNODE_HOME}/scripts/.env_branch</code> file is no longer used. Branch
+selection is stored in <code>${NODE_HOME}/.deployment.json</code>. Passing <code>-b</code> to
+gLiveView, CNTools, setup-grest, or the deployment dispatcher
+updates that manifest while preserving its other fields.</p>
+<p>An existing manifest is authoritative and must be valid schema version 1 with
+<code>deploymentStatus: "deployed"</code> and complete implementation, network,
+repository, branch, service, node-version, metrics, and capability data. The
+common environment stops on malformed, incomplete, future-schema, or
+interrupted metadata instead of silently loading the cnode adapter. A missing
+manifest is accepted for the legacy/source-tree fallback.</p>
+<p>The six runtime members (<code>env</code>, four common libraries, and the selected
+adapter) update as one locked transaction. They are all downloaded and
+shell-validated before the first replacement; a failed commit restores every
+previous member.</p>
+<p>The manifest branch is also the authoritative update source. If that branch
+is missing or cannot be reached, a manifest-backed helper or common-runtime
+update fails without replacing files instead of silently downloading
+<code>master</code>. Change to a reachable branch with the dispatcher or a compatible
+helper's <code>-b</code> option. The historical fallback to <code>master</code> remains only for
+legacy installations that have no <code>.deployment.json</code>.</p>
 <h4 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">⚓︎</a></h4>
-<p>Most variables can be left commented to use the automatically detected or default value. But there are some that need to be set as explained below.</p>
-<ul>
-<li><code>CNODE_PORT</code> - This is the most important variable and <strong>needs</strong> to be set. Used when launching the node through <code>cnode.sh</code> and to identify the correct process of the node.</li>
-<li><code>CNODE_HOME</code> - The root directory of the Cardano node holding all the files needed. Can be left commented if <code>guild-deploy.sh</code> has been run as this variable is then exported and added as a system environment variable.</li>
-<li><code>POOL_NAME</code> - If the node is to be started as a block producer by <code>cnode.sh</code> this variable needs to be uncommented and set. This is the name given to the pool in CNTools (not ticker), i.e. the pool directory name under <code>$CNODE_HOME/priv/pool/&lt;POOL_NAME&gt;</code></li>
-</ul>
-<p><strong>Take your time and look through the different variables</strong> and their explanations and decide if you need/want to change the default setting. For a default deployment using <code>guild-deploy.sh</code>, the <code>CNODE_PORT</code> (all installs) and <code>POOL_NAME</code> (only block producer) should be the only variables needed to be set.</p>
+<p>Leave a value commented to use deployment metadata, the selected adapter, or
+the runtime default. In particular, <code>.deployment.json</code> supplies the
+implementation, network, repository, branch, and service identity, while the
+entrypoint derives <code>NODE_HOME</code> from its installed location. Do not duplicate
+those values in <code>env</code>.</p>
+<p>For cnode, <code>CNODE_PORT</code> defaults to <code>6000</code>; override it only if the node uses a
+different port. Set <code>POOL_NAME</code> to the CNTools pool directory name, not the
+ticker, when the node should run as a block producer. <code>cnode.sh</code> and <code>dingo.sh</code>
+both use <code>${POOL_FOLDER}/${POOL_NAME}</code> from this file as the pool folder, so
+the launcher and CNTools always use the same one. Amaru runs only as a
+relay and ignores them. A <code>NODE_HOME</code> or <code>CNODE_HOME</code> override is honored only
+when <code>USESYSVARS=Y</code>.</p>
+<p>Dingo and Amaru keep the remaining launcher-specific values in <code>dingo.env</code> and
+<code>amaru.env</code>.
+The common cnode-era aliases remain available for compatibility, but setting
+one does not add a capability that an alternate adapter has not declared.</p>
+<p>The current common User Variables section is:</p>
 <div class="highlight"><pre><span></span><code><span class="c1">######################################</span>
 <span class="c1"># User Variables - Change as desired #</span>
 <span class="c1"># Leave as is if unsure              #</span>
 <span class="c1">######################################</span>
 
-<span class="c1">#CCLI=&quot;${HOME}/.local/bin/cardano-cli&quot;                  # Override automatic detection of path to cardano-cli executable</span>
-<span class="c1">#CNCLI=&quot;${HOME}/.local/bin/cncli&quot;                       # Override automatic detection of path to cncli executable (https://github.com/AndrewWestberg/cncli)</span>
-<span class="c1">#CNODE_HOME=&quot;/opt/cardano/cnode&quot;                        # Override default CNODE_HOME path (defaults to /opt/cardano/cnode)</span>
-<span class="nv">CNODE_PORT</span><span class="o">=</span><span class="m">6000</span><span class="w">                                         </span><span class="c1"># Set node port</span>
-<span class="c1">#CONFIG=&quot;${CNODE_HOME}/files/config.json&quot;               # Override automatic detection of node config path</span>
-<span class="c1">#SOCKET=&quot;${CNODE_HOME}/sockets/node.socket&quot;             # Override automatic detection of path to socket</span>
-<span class="c1">#TOPOLOGY=&quot;${CNODE_HOME}/files/topology.json&quot;           # Override default topology.json path</span>
-<span class="c1">#LOG_DIR=&quot;${CNODE_HOME}/logs&quot;                           # Folder where your logs will be sent to (must pre-exist)</span>
-<span class="c1">#DB_DIR=&quot;${CNODE_HOME}/db&quot;                              # Folder to store the cardano-node blockchain db</span>
-<span class="c1">#UPDATE_CHECK=&quot;Y&quot;                                       # Check for updates to scripts, it will still be prompted before proceeding (Y|N).</span>
-<span class="c1">#TMP_DIR=&quot;/tmp/cnode&quot;                                   # Folder to hold temporary files in the various scripts, each script might create additional subfolders</span>
-<span class="c1">#PROM_HOST=127.0.0.1                                    # Set node Prometheus host IP</span>
-<span class="c1">#PROM_PORT=12798                                        # Override automatic detection of node Prometheus port</span>
-<span class="c1">#CURL_TIMEOUT=10                                        # Maximum time in seconds that you allow curl file download to take before aborting (GitHub update process)</span>
-<span class="c1">#BLOCKLOG_DIR=&quot;${CNODE_HOME}/guild-db/blocklog&quot;         # Override default directory used to store block data for core node</span>
-<span class="c1">#BLOCKLOG_TZ=&quot;UTC&quot;                                      # TimeZone to use when displaying blocklog - https://en.wikipedia.org/wiki/List_of_tz_database_time_zones</span>
-<span class="c1">#SHELLEY_TRANS_EPOCH=208                                # Override automatic detection of shelley epoch start, e.g 208 for mainnet</span>
-<span class="c1">#TG_BOT_TOKEN=&quot;&quot;                                        # Uncomment and set to enable telegramSend function. To create your own BOT-token and Chat-Id follow guide at:</span>
-<span class="c1">#TG_CHAT_ID=&quot;&quot;                                          # https://cardano-community.github.io/guild-operators/Scripts/sendalerts</span>
-<span class="c1">#TIMEOUT_LEDGER_STATE=300                               # Timeout in seconds for querying and dumping ledger-state</span>
-<span class="c1">#IP_VERSION=4                                           # The IP version to use for push and fetch, valid options: 4 | 6 | mix (Default: 4)</span>
-
-<span class="c1">#WALLET_FOLDER=&quot;${CNODE_HOME}/priv/wallet&quot;              # Root folder for Wallets</span>
-<span class="c1">#POOL_FOLDER=&quot;${CNODE_HOME}/priv/pool&quot;                  # Root folder for Pools</span>
-<span class="w">                                                        </span><span class="c1"># Each wallet and pool has a friendly name and subfolder containing all related keys, certificates, ...</span>
-<span class="c1">#POOL_NAME=&quot;&quot;                                           # Set the pool&#39;s name to run node as a core node (the name, NOT the ticker, ie folder name)</span>
-
-<span class="c1">#WALLET_PAY_VK_FILENAME=&quot;payment.vkey&quot;                  # Standardized names for all wallet related files</span>
-<span class="c1">#WALLET_PAY_SK_FILENAME=&quot;payment.skey&quot;</span>
-<span class="c1">#WALLET_HW_PAY_SK_FILENAME=&quot;payment.hwsfile&quot;</span>
-<span class="c1">#WALLET_PAY_ADDR_FILENAME=&quot;payment.addr&quot;</span>
-<span class="c1">#WALLET_BASE_ADDR_FILENAME=&quot;base.addr&quot;</span>
-<span class="c1">#WALLET_STAKE_VK_FILENAME=&quot;stake.vkey&quot;</span>
-<span class="c1">#WALLET_STAKE_SK_FILENAME=&quot;stake.skey&quot;</span>
-<span class="c1">#WALLET_HW_STAKE_SK_FILENAME=&quot;stake.hwsfile&quot;</span>
-<span class="c1">#WALLET_STAKE_ADDR_FILENAME=&quot;reward.addr&quot;</span>
-<span class="c1">#WALLET_STAKE_CERT_FILENAME=&quot;stake.cert&quot;</span>
-<span class="c1">#WALLET_STAKE_DEREG_FILENAME=&quot;stake.dereg&quot;</span>
-<span class="c1">#WALLET_DELEGCERT_FILENAME=&quot;delegation.cert&quot;</span>
-
-<span class="c1">#POOL_ID_FILENAME=&quot;pool.id&quot;                             # Standardized names for all pool related files</span>
-<span class="c1">#POOL_HOTKEY_VK_FILENAME=&quot;hot.vkey&quot;</span>
-<span class="c1">#POOL_HOTKEY_SK_FILENAME=&quot;hot.skey&quot;</span>
-<span class="c1">#POOL_COLDKEY_VK_FILENAME=&quot;cold.vkey&quot;</span>
-<span class="c1">#POOL_COLDKEY_SK_FILENAME=&quot;cold.skey&quot;</span>
-<span class="c1">#POOL_OPCERT_COUNTER_FILENAME=&quot;cold.counter&quot;</span>
-<span class="c1">#POOL_OPCERT_FILENAME=&quot;op.cert&quot;</span>
-<span class="c1">#POOL_VRF_VK_FILENAME=&quot;vrf.vkey&quot;</span>
-<span class="c1">#POOL_VRF_SK_FILENAME=&quot;vrf.skey&quot;</span>
-<span class="c1">#POOL_CONFIG_FILENAME=&quot;pool.config&quot;</span>
-<span class="c1">#POOL_REGCERT_FILENAME=&quot;pool.cert&quot;</span>
-<span class="c1">#POOL_CURRENT_KES_START=&quot;kes.start&quot;</span>
-<span class="c1">#POOL_DEREGCERT_FILENAME=&quot;pool.dereg&quot;</span>
-
-<span class="c1">#ASSET_FOLDER=&quot;${CNODE_HOME}/priv/asset&quot;                # Root folder for Multi-Assets containing minted assets and subfolders for Policy IDs</span>
-<span class="c1">#ASSET_POLICY_VK_FILENAME=&quot;policy.vkey&quot;                 # Standardized names for all multi-asset related files</span>
-<span class="c1">#ASSET_POLICY_SK_FILENAME=&quot;policy.skey&quot;</span>
-<span class="c1">#ASSET_POLICY_SCRIPT_FILENAME=&quot;policy.script&quot;           # File extension &#39;.script&#39; mandatory</span>
-<span class="c1">#ASSET_POLICY_ID_FILENAME=&quot;policy.id&quot;</span>
+<span class="c1">#NODE_IMPLEMENTATION=&quot;cnode&quot;                            # Normally read from .deployment.json</span>
+<span class="c1">#USESYSVARS=&quot;N&quot;                                         # Set Y to honor root overrides</span>
+<span class="c1">#NODE_HOME=&quot;/opt/cardano/cnode&quot;                         # Effective only when USESYSVARS=Y</span>
+<span class="c1">#CNODE_HOME=&quot;${NODE_HOME}&quot;                              # Legacy alias; effective only when USESYSVARS=Y</span>
+<span class="c1">#CNODEBIN=&quot;${NODE_HOME}/bin/cardano-node&quot;               # Legacy cnode binary override</span>
+<span class="c1">#CCLI=&quot;${NODE_HOME}/bin/cardano-cli&quot;                    # Override adapter-selected cardano-cli executable</span>
+<span class="c1">#CNCLI=&quot;${NODE_HOME}/bin/cncli&quot;                         # Optional CNCLI executable</span>
+<span class="c1">#CNODE_PORT=6000                                        # Legacy node-to-node port alias</span>
+<span class="c1">#CONFIG=&quot;${NODE_HOME}/files/config.json&quot;                # Implementation configuration override</span>
+<span class="c1">#SOCKET=&quot;${NODE_HOME}/sockets/node.socket&quot;              # Node-to-client socket override</span>
+<span class="c1">#TOPOLOGY=&quot;${NODE_HOME}/files/topology.json&quot;            # Topology override</span>
+<span class="c1">#LOG_DIR=&quot;${NODE_HOME}/logs&quot;</span>
+<span class="c1">#DB_DIR=&quot;${NODE_HOME}/db&quot;</span>
+<span class="c1">#UPDATE_CHECK=&quot;Y&quot;</span>
+<span class="c1">#TMP_DIR=&quot;/tmp/cnode&quot;</span>
+<span class="c1">#PROM_HOST=127.0.0.1</span>
+<span class="c1">#PROM_PORT=12798</span>
+<span class="c1">#PROM_TIMEOUT=3</span>
+<span class="c1">#CURL_TIMEOUT=10</span>
+<span class="c1">#BLOCKLOG_DIR=&quot;${NODE_HOME}/guild-db/blocklog&quot;</span>
+<span class="c1">#BLOCKLOG_TZ=&quot;UTC&quot;</span>
+<span class="c1">#SHELLEY_TRANS_EPOCH=208</span>
+<span class="c1">#NETWORK_NAME=</span>
+<span class="c1">#TG_BOT_TOKEN=&quot;&quot;</span>
+<span class="c1">#TG_CHAT_ID=&quot;&quot;</span>
+<span class="c1">#TIMEOUT_LEDGER_STATE=300</span>
+<span class="c1">#IP_VERSION=4</span>
+<span class="c1">#ENABLE_KOIOS=Y</span>
+<span class="c1">#KOIOS_API=&quot;https://api.koios.rest/api/v1&quot;</span>
+<span class="c1">#KOIOS_API_TOKEN=&quot;&quot;</span>
+<span class="c1">#DBSYNC_QUERY_FOLDER=&quot;${NODE_HOME}/files/dbsync/queries&quot;</span>
+<span class="c1">#G_ACCOUNT=&quot;cardano-community&quot;</span>
+<span class="c1">#WALLET_FOLDER=&quot;${NODE_HOME}/priv/wallet&quot;</span>
+<span class="c1">#POOL_FOLDER=&quot;${NODE_HOME}/priv/pool&quot;</span>
+<span class="c1">#POOL_NAME=&quot;&quot;</span>
+<span class="c1">#ASSET_FOLDER=&quot;${NODE_HOME}/priv/asset&quot;</span>
+<span class="c1">#MITHRIL_DOWNLOAD=&quot;N&quot;</span>
+<span class="c1">#MITHRIL_HOME=&quot;${NODE_HOME}/mithril&quot;</span>
+<span class="c1">#MITHRIL_SIGNER_ENABLED=&quot;N&quot;</span>
+<span class="c1">#MITHRIL_SIGNER_HOST=&quot;&quot;</span>
+<span class="c1">#MITHRIL_SIGNER_PORT=&quot;&quot;</span>
+<span class="c1">#STRICT_VERSION_CHECK=&quot;Y&quot;</span>
 </code></pre></div>
+<p><code>MITHRIL_SIGNER_ENABLED=Y</code> shows the Mithril signer in gLiveView.
+<code>MITHRIL_SIGNER_HOST</code> and <code>MITHRIL_SIGNER_PORT</code> say where its metrics are when
+the signer runs on another host or pod; see
+<a href="../gliveview/#mithril-signer">gLiveView's Mithril signer panel</a>.</p>
+<p>Leave <code>CCLI</code> commented to use the selected adapter's default. Every
+implementation uses <code>${NODE_HOME}/bin/cardano-cli</code>; for Amaru that covers key and
+transaction operations that do not require a node socket. Uncommenting <code>CCLI</code> is an explicit operator override
+and is preserved by the adapters.</p>
+<p>For cnode, <code>STRICT_VERSION_CHECK=Y</code> requires the minimum node and CLI versions
+recorded in <code>${NODE_HOME}/files/cnode-release.json</code>. The comparison uses
+major.minor.patch and ignores additional version components. Set it to <code>N</code>
+only to run unsupported versions.</p>
+<p>The longer wallet, pool, and asset filename-convention list formerly shown on
+this page is still initialized by the cnode-compatible runtime, but is no
+longer part of the editable common <code>env</code> header.</p>
 
 
 
