@@ -2573,7 +2573,7 @@
 </ul>
 <h3 id="data-inputoutput-changes">Data Input/Output Changes:<a class="headerlink" href="#data-inputoutput-changes" title="Permanent link">⚓︎</a></h3>
 <ul>
-<li>Output - <code>/account_info</code> - Add <code>direct_deposit</code>; direct deposits are counted in the account balance and <code>rewards_available</code> is kept; <code>total_balance</code> includes proposal refunds, and cached accounts return proposal refunds as <code>proposal_refund</code> instead of treasury payouts</li>
+<li>Output - <code>/account_info</code>, <code>/account_info_cached</code> - Add <code>withdrawable_balance</code> (rewards, MIRs, proposal refunds and direct deposits less withdrawals) and <code>direct_deposit</code>; direct deposits are counted in the account balance and <code>rewards_available</code> is kept as a deprecated alias for <code>withdrawable_balance</code>; <code>total_balance</code> includes proposal refunds, and cached accounts return proposal refunds as <code>proposal_refund</code> instead of treasury payouts</li>
 <li>Output - <code>/account_txs</code> - Include direct deposits and transactions that only withdraw rewards for the stake address</li>
 <li>Output - <code>/account_update_history</code> - Include direct deposits</li>
 <li>Output - <code>/pool_info</code>, <code>/pool_registrations</code>, <code>/pool_updates</code> - Add <code>bls_key</code>, <code>bls_key_pop</code> and the current registration's <code>deposit</code></li>
@@ -2592,7 +2592,7 @@
 </ul>
 <h3 id="deprecations">Deprecations:<a class="headerlink" href="#deprecations" title="Permanent link">⚓︎</a></h3>
 <ul>
-<li>None</li>
+<li><code>/account_info</code>, <code>/account_info_cached</code> - <code>rewards_available</code> is deprecated in favour of <code>withdrawable_balance</code>, which holds the same figure; <code>rewards_available</code> will be removed in a later release</li>
 </ul>
 <h3 id="retirements">Retirements:<a class="headerlink" href="#retirements" title="Permanent link">⚓︎</a></h3>
 <ul>
