@@ -198,14 +198,8 @@ cntools_startup_load_env() {
   CNTOOLS_ENV_SOURCED="Y"
 }
 
-# The pre-release networks have no public Koios endpoint, so unless an operator
-# configures one, CNTools runs from the local node as with ENABLE_KOIOS=N.
 cntools_startup_resolve_koios_api() {
   if [[ -z "${CNTOOLS_KOIOS_API}" ]]; then
-    if [[ "${CNTOOLS_NETWORK}" =~ ^(dijkstra|musashi)$ ]]; then
-      CNTOOLS_KOIOS_ENABLED="N"
-      return 0
-    fi
     CNTOOLS_KOIOS_API="$(cntools_startup_default_koios_api "${CNTOOLS_NETWORK}")" || {
       cntools_startup_error \
         "No default Koios endpoint is available for network ${CNTOOLS_NETWORK}."

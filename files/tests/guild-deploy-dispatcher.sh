@@ -1895,7 +1895,7 @@ for network_config in "${REPO_ROOT}"/files/configs/{cnode,dingo,amaru}/*/; do
   dispatcher_network_supported "${implementation}" "${network}" ||
     fail "${implementation} has configuration for ${network}, but refuses to deploy it"
 done
-for unknown_network in cnode:guild cnode:prepord cnode: dingo:guild amaru:dijkstra; do
+for unknown_network in cnode:guild cnode:prepord cnode: dingo:guild cnode:dijkstra cnode:musashi dingo:dijkstra dingo:musashi amaru:dijkstra; do
   if dispatcher_network_supported "${unknown_network%%:*}" "${unknown_network#*:}"; then
     fail "${unknown_network%%:*} accepts the unknown network '${unknown_network#*:}'"
   fi
@@ -1919,6 +1919,66 @@ grep -qF "Unknown network 'guild' for cnode." "${unknown_network_log}" ||
   fail "guild-deploy.sh did not say that the network is unknown: $(< "${unknown_network_log}")"
 [[ ! -e "${TEST_DIR}/unknown_network" ]] ||
   fail "guild-deploy.sh changed the target before it refused the unknown network"
+
+# The testnets that are no longer supported are refused by name, and an existing
+# deployment on one of them stays exactly as it is.
+target_state() { (cd "$1" && find . -type f -exec cksum {} + | LC_ALL=C sort); }
+refuses_removed_testnet() { # $1 = network, $2 = target name, then more arguments
+  local network="$1" target="$2" log="${TEST_DIR}/removed-testnet.log" before=""
+  shift 2
+  [[ ! -d "${TEST_DIR}/${target}" ]] || before="$(target_state "${TEST_DIR}/${target}")"
+  if (
+    unset NODE_IMPLEMENTATION NODE_PARENT NODE_NAME NETWORK BRANCH G_ACCOUNT
+    TMPDIR="${TEST_DIR}"
+    SUDO="N"
+    export TMPDIR SUDO
+    configure_local_git_remote "${full_snapshot_remote}"
+    bash "${REPO_ROOT}/scripts/cnode-helper-scripts/guild-deploy.sh" \
+      -g fixture-account -p "${TEST_DIR}" -t "${target}" -b master "$@"
+  ) > "${log}" 2>&1; then
+    fail "guild-deploy.sh accepted ${network} for ${target}"
+  fi
+  grep -qF "The ${network} testnet is no longer supported. Nothing was changed" "${log}" ||
+    fail "guild-deploy.sh did not say that ${network} is no longer supported: $(< "${log}")"
+  if [[ -n "${before}" ]]; then
+    [[ "$(target_state "${TEST_DIR}/${target}")" == "${before}" ]] || fail "guild-deploy.sh changed the ${network} deployment it refused"
+  else
+    [[ ! -e "${TEST_DIR}/${target}" ]] || fail "guild-deploy.sh made a target for ${network}"
+  fi
+}
+for removed in dijkstra:6 musashi:164; do
+  network="${removed%%:*}"
+  refuses_removed_testnet "${network}" "new_${network}" -n "${network}" -s pd
+  for implementation in cnode dingo; do
+    # A deployment with a manifest, refreshed with and without its network.
+    target="${implementation}_${network}"
+    mkdir -p "${TEST_DIR}/${target}/files" "${TEST_DIR}/${target}/scripts"
+    jq --arg network "${network}" --arg service "${target}" --arg implementation "${implementation}" \
+      '.network = $network | .serviceName = $service | .implementation = $implementation' \
+      "${full_snapshot_target}/.deployment.json" > "${TEST_DIR}/${target}/.deployment.json"
+    printf '# kept\n' > "${TEST_DIR}/${target}/scripts/env"
+    refuses_removed_testnet "${network}" "${target}" -i "${implementation}"
+    refuses_removed_testnet "${network}" "${target}" -i "${implementation}" -n "${network}" -s f
+    # Another network does not take the deployment over.
+    if (
+      unset NODE_IMPLEMENTATION NODE_PARENT NODE_NAME NETWORK BRANCH G_ACCOUNT
+      SUDO="N"; export SUDO
+      configure_local_git_remote "${full_snapshot_remote}"
+      bash "${REPO_ROOT}/scripts/cnode-helper-scripts/guild-deploy.sh" \
+        -g fixture-account -p "${TEST_DIR}" -t "${target}" -b master -i "${implementation}" -n preview
+    ) >/dev/null 2>&1; then
+      fail "guild-deploy.sh moved the ${network} deployment to preview"
+    fi
+    [[ "$(jq -r '.network' "${TEST_DIR}/${target}/.deployment.json")" == "${network}" ]] ||
+      fail "guild-deploy.sh changed the network of the ${network} deployment"
+  done
+  # A deployment without a manifest is recognised by its genesis.
+  target="legacy_${network}"
+  mkdir -p "${TEST_DIR}/${target}/files" "${TEST_DIR}/${target}/scripts"
+  printf '{"networkMagic": %s}\n' "${removed#*:}" > "${TEST_DIR}/${target}/files/shelley-genesis.json"
+  printf '{}\n' > "${TEST_DIR}/${target}/files/config.json"
+  refuses_removed_testnet "${network}" "${target}"
+done
 
 installed_target="$(cd "${full_snapshot_target}" && pwd)"
 installed_dispatcher="${installed_target}/scripts/guild-deploy.sh"

@@ -21,5 +21,3 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash files/tests/network-binaries.sh
-        env:
-          GITHUB_TOKEN: ${{ github.token }}

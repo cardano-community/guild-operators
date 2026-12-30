@@ -294,7 +294,7 @@ mithril_resolve_release_policy() {
         echo "ERROR: failed to resolve the configured latest Mithril release." >&2
         return 1
       }
-      # The same choice as cnode_deploy_resolve_latest in deploy-cnode.sh.
+      # The same choice as cnode_deploy_resolve_latest_tool in deploy-cnode.sh.
       selected_release="$(
         jq -er --arg channel "${channel}" '
           def version_tag:

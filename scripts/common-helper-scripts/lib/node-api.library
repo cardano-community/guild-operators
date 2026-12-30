@@ -752,9 +752,7 @@ common_resolve_cardano_cli() {
 # Alternate implementations do not consume cardano-node genesis JSON on the
 # public networks, but gLiveView still needs their immutable timing constants.
 # Keep these values in the common adapter boundary so each implementation
-# presents the same monitoring contract. A network without them here, such as
-# Dijkstra and Musashi, whose genesis changes when they are restarted, gets its
-# timing from common_configure_genesis_network.
+# presents the same monitoring contract.
 common_configure_known_network() {
   local network="${1:-${NODE_NETWORK:-${NETWORK:-}}}"
   local normalized_network
@@ -827,33 +825,6 @@ common_configure_known_network() {
   NODE_NETWORK_NAME="${NETWORK_NAME}"
 }
 
-# common_configure_genesis_network <network> <folder>: the same settings, read
-# from the genesis files a deployment keeps for a network that is restarted with
-# a new genesis now and then.
-common_configure_genesis_network() {
-  local network="${1:?network required}"
-  local folder="${2:?genesis folder required}"
-
-  GENESIS_JSON="${folder}/shelley-genesis.json"
-  BYRON_GENESIS_JSON="${folder}/byron-genesis.json"
-  if [[ ! -r "${GENESIS_JSON}" || ! -r "${BYRON_GENESIS_JSON}" ]]; then
-    printf "The genesis files of network '%s' are missing from %s. Refresh the deployment with guild-deploy.sh.\n" \
-      "${network}" "${folder}" >&2
-    return 1
-  fi
-  command -v jq >/dev/null 2>&1 || {
-    printf "'jq' command is missing.\n" >&2
-    return 1
-  }
-  # Filled in from the network magic, as for the known networks. Neither network
-  # has a public Koios API, so only one the operator set is kept.
-  NETWORK_NAME=""
-  SHELLEY_TRANS_EPOCH=""
-  KOIOS_API="${KOIOS_API:-}"
-  common_select_network || return 1
-  NODE_NETWORK="${network}"
-}
-
 common_select_network() {
   read_genesis || return 1
 
@@ -878,14 +849,6 @@ common_select_network() {
       [[ -z ${NETWORK_NAME} ]] && NETWORK_NAME="Preview"
       [[ -z ${SHELLEY_TRANS_EPOCH} ]] && SHELLEY_TRANS_EPOCH=0
       [[ -z ${KOIOS_API} ]] && KOIOS_API="https://preview.koios.rest/api/v1"
-      ;;
-    6)
-      [[ -z ${NETWORK_NAME} ]] && NETWORK_NAME="Dijkstra"
-      [[ -z ${SHELLEY_TRANS_EPOCH} ]] && SHELLEY_TRANS_EPOCH=0
-      ;;
-    164)
-      [[ -z ${NETWORK_NAME} ]] && NETWORK_NAME="Musashi"
-      [[ -z ${SHELLEY_TRANS_EPOCH} ]] && SHELLEY_TRANS_EPOCH=0
       ;;
     *)
       [[ -z ${NETWORK_NAME} ]] && NETWORK_NAME="Custom"

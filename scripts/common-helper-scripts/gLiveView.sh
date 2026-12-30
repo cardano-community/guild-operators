@@ -705,7 +705,6 @@ glv_data_init() {
   D_BIN_REV=''
   D_BIN_BUILD=''
   D_BIN_PIN=''
-  D_BIN_TAG=''
   D_BIN_MANIFEST=''
   D_PARAMS=()
   D_PARAMS_SOURCE=''
@@ -2516,10 +2515,9 @@ glv_data_binary() {
   fi
   glv_binary_parse "${NODE_IMPLEMENTATION:-cnode}" "${output}" D_BIN_VERSION D_BIN_REV D_BIN_BUILD
   D_BIN_PIN=''
-  D_BIN_TAG=''
   manifest="${NODE_HOME}/files/${NODE_IMPLEMENTATION:-cnode}-release.json"
   if [[ -r "${manifest}" ]] && command -v jq >/dev/null 2>&1; then
-    { IFS= read -r D_BIN_PIN; IFS= read -r D_BIN_TAG; } < <(jq -r '(.version // ""), (.releaseTag // "")' "${manifest}" 2>/dev/null)
+    D_BIN_PIN="$(jq -r '.version // ""' "${manifest}" 2>/dev/null)"
     D_BIN_MANIFEST="${manifest##*/}"
   fi
 }
@@ -2564,7 +2562,6 @@ glv_binary_pin() {
     return 0
   fi
   _pin_text="${D_BIN_PIN}"
-  [[ -z "${D_BIN_TAG}" || "${D_BIN_TAG}" == "${D_BIN_PIN}" ]] || _pin_text+=" (${D_BIN_TAG})"
   if [[ -z "${_pin_running}" || "${_pin_running}" == '?' ]]; then
     _pin_text+=" from ${D_BIN_MANIFEST}"
   elif [[ "${D_BIN_PIN#v}" == "${_pin_running}" ]]; then

@@ -222,33 +222,30 @@ era_case() {
   [[ "${CNTOOLS_POOL_REG_BLS_NOTE}" == "$3"* && "${preview}" == "$3"* ]] || fail "$4: preview '${preview}', review '${CNTOOLS_POOL_REG_BLS_NOTE}'"
 }
 cntools_pool_registration_hardware_signer() { return 1; }
-for network in preview musashi; do
-  CNTOOLS_NETWORK="${network}" CNTOOLS_WALLET_REGISTER_OPERATION=pool-register; rm -f "${TEST_ROOT}"/pool/bls.*
-  era_case '{"registered":false}' dijkstra "New · created in bls.skey" "${network}: a new pool gets a BLS key" "BLS key"
-  assert_eq "${CNTOOLS_POOL_REG_BLS_SKEY}|${CNTOOLS_POOL_REG_BLS_EXPECTED}" "${TEST_ROOT}/pool/bls.skey|{\"blsPubKey\":\"${BLS_PUBLIC}\"}" "${network}: the key in the certificate"
-  CNTOOLS_WALLET_REGISTER_OPERATION=pool-modify
-  era_case '{"registered":true,"current":{"blsKey":null},"pending":{}}' dijkstra "Added · " "${network}: a pool without a BLS key" "BLS key"
-  era_case "{\"registered\":true,\"current\":{\"blsKey\":\"${BLS_PUBLIC}\"},\"pending\":{}}" dijkstra "Kept · " "${network}: the same BLS key"
-  era_case "{\"registered\":true,\"current\":{\"blsKey\":\"${OTHER_KEY}\"},\"pending\":{}}" dijkstra "Replaces the registered key · " "${network}: another BLS key" "BLS key"
-done
+CNTOOLS_NETWORK=preview CNTOOLS_WALLET_REGISTER_OPERATION=pool-register; rm -f "${TEST_ROOT}"/pool/bls.*
+era_case '{"registered":false}' dijkstra "New · created in bls.skey" "a new pool gets a BLS key" "BLS key"
+assert_eq "${CNTOOLS_POOL_REG_BLS_SKEY}|${CNTOOLS_POOL_REG_BLS_EXPECTED}" "${TEST_ROOT}/pool/bls.skey|{\"blsPubKey\":\"${BLS_PUBLIC}\"}" "the key in the certificate"
+CNTOOLS_WALLET_REGISTER_OPERATION=pool-modify
+era_case '{"registered":true,"current":{"blsKey":null},"pending":{}}' dijkstra "Added · " "a pool without a BLS key" "BLS key"
+era_case "{\"registered\":true,\"current\":{\"blsKey\":\"${BLS_PUBLIC}\"},\"pending\":{}}" dijkstra "Kept · " "the same BLS key"
+era_case "{\"registered\":true,\"current\":{\"blsKey\":\"${OTHER_KEY}\"},\"pending\":{}}" dijkstra "Replaces the registered key · " "another BLS key" "BLS key"
 CURRENT_PLEDGE=2
 era_case '{"registered":true,"current":{"blsKey":null},"pending":{}}' dijkstra "Added · " "another pledge and a BLS key" "Pledge, BLS key"
 CURRENT_PLEDGE=1
 # With cardano-cli 11.8 a registration stays Conway-era, creates no key, and is
 # refused when it would remove one.
 rm -f "${TEST_ROOT}"/pool/bls.*
-for CNTOOLS_NETWORK in preprod dijkstra; do
-  CNTOOLS_WALLET_REGISTER_OPERATION=pool-register
-  era_case '{"registered":false}' latest "None · CNTools registers BLS keys with cardano-cli 11.9 only" "${CNTOOLS_NETWORK}: a new pool"
-  CNTOOLS_WALLET_REGISTER_OPERATION=pool-modify
-  era_case '{"registered":true,"current":{"blsKey":null},"pending":{}}' latest "None · " "${CNTOOLS_NETWORK}: a pool without a BLS key"
-  [[ -z "$(ls "${TEST_ROOT}/pool")" ]] || fail "${CNTOOLS_NETWORK}: a BLS key was created with cardano-cli 11.8"
-  CNTOOLS_POOL_REG_BLS_NOTE='' CNTOOLS_POOL_REG_STATE="{\"registered\":true,\"current\":{\"blsKey\":\"${SHORT_KEY}\"},\"pending\":{}}"
-  cntools_pool_registration_bls_preview_into preview role
-  assert_eq "${preview%% ·*}:${role}" "Would be removed:warning" "${CNTOOLS_NETWORK}: the preview of a registration that removes the key"
-  cntools_pool_registration_era_select && fail "${CNTOOLS_NETWORK}: a modification that would remove the BLS key"
-  [[ "${CNTOOLS_WALLET_REGISTER_ERROR}" == *"would remove it. Leave the pool unchanged"* ]] || fail "${CNTOOLS_NETWORK}: the refusal does not explain itself"
-done
+CNTOOLS_NETWORK=preprod
+CNTOOLS_WALLET_REGISTER_OPERATION=pool-register
+era_case '{"registered":false}' latest "None · CNTools registers BLS keys with cardano-cli 11.9 only" "a new pool"
+CNTOOLS_WALLET_REGISTER_OPERATION=pool-modify
+era_case '{"registered":true,"current":{"blsKey":null},"pending":{}}' latest "None · " "a pool without a BLS key"
+[[ -z "$(ls "${TEST_ROOT}/pool")" ]] || fail "a BLS key was created with cardano-cli 11.8"
+CNTOOLS_POOL_REG_BLS_NOTE='' CNTOOLS_POOL_REG_STATE="{\"registered\":true,\"current\":{\"blsKey\":\"${SHORT_KEY}\"},\"pending\":{}}"
+cntools_pool_registration_bls_preview_into preview role
+assert_eq "${preview%% ·*}:${role}" "Would be removed:warning" "the preview of a registration that removes the key"
+cntools_pool_registration_era_select && fail "a modification that would remove the BLS key"
+[[ "${CNTOOLS_WALLET_REGISTER_ERROR}" == *"would remove it. Leave the pool unchanged"* ]] || fail "the refusal does not explain itself"
 CNTOOLS_NETWORK=preview
 cntools_pool_registration_bls_generate "${TEST_ROOT}/pool"
 cntools_pool_registration_hardware_signer() { return 0; }
@@ -271,8 +268,8 @@ CNTOOLS_POOL_REG_MIN_MARGIN=0
 cntools_pool_parameters_json >/dev/null || fail "the same margin below protocol 12"
 
 # ── a node without the pool query ────────────────────────────────────────────
-# Dingo answers cardano-cli 11.9's pool query on Musashi only. Koios is asked
-# instead when it is set up; without it the check fails.
+# Dingo does not answer cardano-cli 11.9's pool query. Koios is asked instead when
+# it is set up; without it the check fails.
 (
   POOL_HEX="${CNTOOLS_POOL_REG_HEX}" POOL_BECH="${POOL_ID}"
   jq -n --arg id "${POOL_BECH}" --arg hex "${POOL_HEX}" --arg stake "stake_test1uqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq0kxc5e" '[{

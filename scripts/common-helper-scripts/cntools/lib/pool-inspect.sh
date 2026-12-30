@@ -85,10 +85,10 @@ cntools_pool_inspect_local() {
   fi
 }
 
-# db-sync 13.8.0.0 and dijkstra-0-0 store relay IP addresses in quotes, so
-# Koios returns "\"1.2.3.4\"" (IntersectMBO/cardano-db-sync#2182). The
-# certificate holds the plain address, so the quotes are removed here, for
-# Pool Show and for Modify alike.
+# db-sync 13.8.0.0 stores relay IP addresses in quotes, so Koios returns
+# "\"1.2.3.4\"" (IntersectMBO/cardano-db-sync#2182). The certificate holds the
+# plain address, so the quotes are removed here, for Pool Show and for Modify
+# alike.
 cntools_pool_inspect_koios_relays_unquote() {
   local kru_output="$1" kru_record="${!1}" kru_clean=''
   kru_clean="$(jq -c 'if (.relays | type) == "array" then .relays |= map(

@@ -61,8 +61,6 @@ _guild_activate() {
     mainnet) magic="mainnet" ;;
     preprod) magic="1" ;;
     preview) magic="2" ;;
-    dijkstra) magic="6" ;;
-    musashi) magic="164" ;;
   esac
   if [[ -n "${magic}" ]]; then
     export CARDANO_NODE_NETWORK_ID="${magic}"

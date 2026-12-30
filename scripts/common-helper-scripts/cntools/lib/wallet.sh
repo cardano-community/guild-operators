@@ -341,7 +341,7 @@ cntools_wallet_address_hrp() {
         *) return 2 ;;
       esac
       ;;
-    preprod|preview|dijkstra|musashi)
+    preprod|preview)
       case "${address_kind}" in
         base|payment) printf 'addr_test\n' ;;
         reward) printf 'stake_test\n' ;;

@@ -4,7 +4,7 @@
 # node must also leave PreSyncing, which takes enough reachable big ledger peers
 # from the peer snapshot.
 #
-#   files/tests/network-smoke.sh <mainnet|preprod|preview|dijkstra|musashi> <branch>
+#   files/tests/network-smoke.sh <mainnet|preprod|preview> <branch>
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"

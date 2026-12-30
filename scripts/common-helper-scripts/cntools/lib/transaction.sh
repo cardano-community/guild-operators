@@ -7,7 +7,7 @@ CNTOOLS_TRANSACTION_SCHEMA_VERSION=1
 # Every network CNTools builds transactions for, with the magic a package
 # records (null for mainnet). The CLI network arguments, the package
 # validator and the package picker all read this table.
-CNTOOLS_TRANSACTION_NETWORKS='{"mainnet":null,"preprod":1,"preview":2,"dijkstra":6,"musashi":164}'
+CNTOOLS_TRANSACTION_NETWORKS='{"mainnet":null,"preprod":1,"preview":2}'
 # Why the last package check failed: the parts it rejected, comma-separated.
 CNTOOLS_TRANSACTION_PACKAGE_PROBLEMS=''
 CNTOOLS_TRANSACTION_MAX_BODY_BYTES=4194304
@@ -513,11 +513,10 @@ cntools_transaction_era_dijkstra_available() {
 
 # The cardano-cli release that every node implementation installs on this network,
 # and the only one CNTools runs there. 11.9 comes with a network's Dijkstra-era
-# node. The other networks run 11.8, and so does the Dijkstra testnet: its node
-# 11.2 does not answer 11.9's pool query.
+# node. The other networks run 11.8.
 cntools_transaction_cli_version_into() {
   case "${CNTOOLS_NETWORK:-}" in
-    preview|musashi) printf -v "$1" '%s' 11.9.0.0 ;;
+    preview) printf -v "$1" '%s' 11.9.0.0 ;;
     *) printf -v "$1" '%s' 11.8.0.0 ;;
   esac
 }
@@ -2055,7 +2054,7 @@ cntools_transaction_package_body_matches_metadata() {
 }
 
 # Checks a package's structure. On failure, CNTOOLS_TRANSACTION_PACKAGE_PROBLEMS
-# names the parts that were rejected ("network dijkstra", "signing").
+# names the parts that were rejected ("network testnet", "signing").
 cntools_transaction_package_structure_valid() {
   local package_file="${1:-}"
   local allow_pending_assembly="${2:-N}"

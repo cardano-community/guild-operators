@@ -86,8 +86,7 @@ if [[ "${_manifest_required}" == "Y" ]]; then
     .schemaVersion == 1 and
     .deploymentStatus == "deployed" and
     .implementation == "dingo" and
-    (.network == "mainnet" or .network == "preprod" or .network == "preview" or
-     .network == "dijkstra" or .network == "musashi") and
+    (.network == "mainnet" or .network == "preprod" or .network == "preview") and
     (.branch | type == "string" and length > 0) and
     (.repository | type == "string" and test("^[A-Za-z0-9_.-]+/guild-operators$")) and
     (.serviceName | type == "string" and length > 0) and
@@ -198,8 +197,7 @@ Usage: $(basename "$0") [command]
 
 Commands:
   run                 Run in the foreground (default)
-  bootstrap           Import a certified Mithril snapshot (not on dijkstra or
-                      musashi, which have none: run syncs those from genesis)
+  bootstrap           Import a certified Mithril snapshot
   -d, install         Install and enable (but do not start) the systemd service
   remove              Stop, disable, and remove the systemd service
   status              Show systemd service status
@@ -210,12 +208,11 @@ Commands:
   -h, --help          Show this help
 
 Dingo support, including block production, is experimental. This launcher
-accepts mainnet, preprod, preview, dijkstra and musashi. The pool folder is
-POOL_FOLDER/POOL_NAME from scripts/env, the same file CNTools reads. On the
-testnets, a complete operational hot-key set in the pool folder enables block
-production; otherwise Dingo runs as a relay. On mainnet Dingo runs only as a
-relay, and the launcher refuses to start while any operational hot key is
-present in the pool folder.
+accepts mainnet, preprod and preview. The pool folder is POOL_FOLDER/POOL_NAME
+from scripts/env, the same file CNTools reads. On the testnets, a complete
+operational hot-key set in the pool folder enables block production; otherwise
+Dingo runs as a relay. On mainnet Dingo runs only as a relay, and the launcher
+refuses to start while any operational hot key is present in the pool folder.
 
 DINGO_MITHRIL_SIGNER_ENABLED="true" in dingo.env runs the pool's Mithril signer
 inside a block-producing Dingo.
@@ -240,9 +237,9 @@ dingo_require_identity() {
 dingo_require_environment() {
   dingo_require_identity || return 1
   case "${CARDANO_NETWORK:-}" in
-    mainnet|preprod|preview|dijkstra|musashi) ;;
+    mainnet|preprod|preview) ;;
     *)
-      printf 'ERROR: this experimental profile supports only mainnet, preprod, preview, dijkstra or musashi, got %s\n' "${CARDANO_NETWORK:-unset}" >&2
+      printf 'ERROR: this experimental profile supports only mainnet, preprod or preview, got %s\n' "${CARDANO_NETWORK:-unset}" >&2
       return 1
       ;;
   esac
@@ -404,12 +401,6 @@ dingo_mithril_signer_requested() {
 dingo_configure_mithril_signer() {
   local pool_dir="$1"
 
-  if [[ "${CARDANO_NETWORK:-}" =~ ^(dijkstra|musashi)$ &&
-        -z "${DINGO_MITHRIL_SIGNER_AGGREGATOR_ENDPOINT:-}" ]]; then
-    printf 'ERROR: %s has no Mithril aggregator; unset DINGO_MITHRIL_SIGNER_ENABLED in %s\n' \
-      "${CARDANO_NETWORK}" "${DINGO_ENV_FILE}" >&2
-    return 1
-  fi
   export DINGO_MITHRIL_SIGNER_KES_KEY="${CARDANO_SHELLEY_KES_KEY}"
   export DINGO_MITHRIL_SIGNER_OPERATIONAL_CERT="${CARDANO_SHELLEY_OPERATIONAL_CERTIFICATE}"
   export DINGO_MITHRIL_SIGNER_COLD_VKEY="${DINGO_MITHRIL_SIGNER_COLD_VKEY:-${pool_dir}/${POOL_COLDKEY_VK_FILENAME}}"
@@ -537,11 +528,6 @@ case "${command_name}" in
     ;;
   bootstrap)
     dingo_require_supported_profile
-    if [[ "${CARDANO_NETWORK}" =~ ^(dijkstra|musashi)$ ]]; then
-      printf 'ERROR: no Mithril snapshots exist for %s; start the node, and it syncs from genesis\n' \
-        "${CARDANO_NETWORK}" >&2
-      exit 1
-    fi
     dingo_configure_runtime_role bootstrap
     cd -- "${GUILD_NODE_HOME}"
     exec "${DINGO_BIN}" --config "${DINGO_CONFIG}" sync --mithril "$@"

@@ -214,7 +214,7 @@ with them.
 ### Moving to Ouroboros Genesis {: #genesis-mode}
 
 The public bootstrap peers that nodes in PraosMode sync from are being shut
-down. Mainnet, preprod, preview, Dijkstra and Musashi therefore run Ouroboros
+down. Mainnet, preprod and preview therefore run Ouroboros
 Genesis (`"ConsensusMode": "GenesisMode"`). A syncing node connects to many of
 the largest pools listed in the network's peer snapshot and compares their
 chains, instead of trusting a few bootstrap hosts.
@@ -234,8 +234,7 @@ place, keeping everything else you set:
 
 - `config.json`: GenesisMode; on mainnet and preview the network's
   `checkpoints.json`; the LedgerDB snapshot options moved into a
-  `LedgerDB.Snapshots` block; on Dijkstra and Musashi the trust threshold the
-  network's peer snapshot can meet. With ledger peers off (`useLedgerAfterSlot`
+  `LedgerDB.Snapshots` block. With ledger peers off (`useLedgerAfterSlot`
   -1), `"PeerSharing": false` unless you set it yourself, because a private relay
   would otherwise not sync.
 - `topology.json`: `bootstrapPeers` removed. A relay layout gets
@@ -401,6 +400,21 @@ Check the upstream release notes before a node upgrade.
     any database transfer while both source and target nodes are stopped. When
     a compatible snapshot is available, the
     [Mithril client](Scripts/mithril-client.md) can reduce replay time.
+
+### Dijkstra and Musashi testnets removed {: #removed-testnets}
+
+The `dijkstra` and `musashi` testnets, which only `alpha` had, are no longer
+supported. The Dijkstra era itself is: test it on
+[preview](Build/cnode.md#preview-dijkstra), in a deployment of its own.
+
+`guild-deploy.sh` refuses a deployment on one of the two and leaves it as it is.
+Its node and scripts keep working, but get no more updates.
+
+!!! warning "Answer no when a script offers to update `env`"
+    gLiveView and `cncli.sh` still ask for it when they start. The new `env`
+    refuses these two networks, so after a yes the deployment's scripts stop with
+    a message, and `cnode.sh` can't start the node again. To stop the question,
+    set `UPDATE_CHECK="N"` in `scripts/env`.
 
 ### Troubleshooting {: #troubleshooting}
 

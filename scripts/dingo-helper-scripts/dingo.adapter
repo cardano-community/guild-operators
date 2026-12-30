@@ -81,12 +81,6 @@ node_adapter_defaults() {
   : "${NODE_METRICS_PATH:=/metrics}"
   : "${PROM_HOST:=${NODE_METRICS_HOST}}"
   : "${PROM_PORT:=${NODE_METRICS_PORT}}"
-  # Dijkstra and Musashi keep their genesis files in the deployment. CNTools
-  # reads its KES and slot timing from them.
-  if [[ "${NODE_NETWORK}" =~ ^(dijkstra|musashi)$ ]]; then
-    : "${GENESIS_JSON:=${NODE_HOME}/files/shelley-genesis.json}"
-    : "${BYRON_GENESIS_JSON:=${NODE_HOME}/files/byron-genesis.json}"
-  fi
   NODE_CAN_FORGE="Y"
   NODE_HAS_N2C="Y"
   NODE_HAS_LOCAL_QUERY="Y"
@@ -151,18 +145,10 @@ dingo_adapter_resolve_cardano_cli() {
   NODE_TX_TOOL="${CCLI}"
 }
 
-# The network's timing: known constants for the public networks, or the genesis
-# files guild-deploy.sh installs for the pre-release ones.
+# The network's timing, from known constants.
 dingo_adapter_configure_network() {
-  case "${NODE_NETWORK}" in
-    dijkstra|musashi)
-      common_configure_genesis_network "${NODE_NETWORK}" "${NODE_HOME}/files"
-      ;;
-    *)
-      declare -F common_configure_known_network >/dev/null 2>&1 || return 0
-      common_configure_known_network "${NODE_NETWORK}"
-      ;;
-  esac
+  declare -F common_configure_known_network >/dev/null 2>&1 || return 0
+  common_configure_known_network "${NODE_NETWORK}"
 }
 
 node_adapter_init() {
@@ -202,7 +188,7 @@ node_adapter_init() {
 node_adapter_validate() {
   node_adapter_defaults
   [[ "${NODE_IMPLEMENTATION}" == "dingo" ]] || return 1
-  [[ "${NODE_NETWORK}" =~ ^(mainnet|preprod|preview|dijkstra|musashi)$ ]] || return 1
+  [[ "${NODE_NETWORK}" =~ ^(mainnet|preprod|preview)$ ]] || return 1
   [[ -x "${NODE_BINARY}" ]]
 }
 

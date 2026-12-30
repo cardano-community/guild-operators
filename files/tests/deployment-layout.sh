@@ -177,9 +177,8 @@ cli_pin() { # $1 = implementation, $2 = network
   [[ ! -f "${overlay}" ]] || manifests+=("${overlay}")
   jq -ecs 'reduce .[] as $manifest ({}; . * $manifest) | .companions["cardano-cli"]' "${manifests[@]}"
 }
-for spec in cnode:mainnet,preprod,preview,dijkstra,musashi dingo:mainnet,preprod,preview,dijkstra,musashi amaru:mainnet,preprod,preview; do
-  implementation="${spec%%:*}"
-  for CNTOOLS_NETWORK in $(tr ',' ' ' <<< "${spec#*:}"); do
+for implementation in cnode dingo amaru; do
+  for CNTOOLS_NETWORK in mainnet preprod preview; do
     cntools_transaction_cli_version_into cntools_cli
     [[ "$(cli_pin "${implementation}" "${CNTOOLS_NETWORK}" | jq -r '.version')" == "${cntools_cli}" ]] ||
       fail "${implementation} on ${CNTOOLS_NETWORK} does not install the cardano-cli CNTools runs there (${cntools_cli})"
@@ -239,18 +238,17 @@ expected_config_names="$(
 )"
 
 # Every network runs GenesisMode and ships a peer snapshot; mainnet and preview
-# also ship the checkpoints the book publishes for them. The networks in the
-# Dijkstra era, and preview, which is ready to fork to it, ship its genesis.
+# also ship the checkpoints the book publishes for them. Preview also ships the
+# genesis of the Dijkstra era.
 config_names_for() { # $1 = network
   case "$1" in
     preprod) printf '%s\n' ${expected_config_names} ;;
     mainnet) printf '%s\n' ${expected_config_names} checkpoints.json ;;
     preview) printf '%s\n' ${expected_config_names} dijkstra-genesis.json checkpoints.json ;;
-    dijkstra|musashi) printf '%s\n' ${expected_config_names} dijkstra-genesis.json ;;
   esac | LC_ALL=C sort
 }
 
-for network in mainnet preprod preview dijkstra musashi; do
+for network in mainnet preprod preview; do
   canonical_dir="${ROOT_DIR}/files/configs/cnode/${network}"
   [[ -d "${canonical_dir}" ]] ||
     fail "missing canonical cnode configuration for ${network}"

@@ -34,10 +34,27 @@ err_exit() { fail "err_exit: $*"; }
 NODE_HOME="${TEST_ROOT}/node"
 FILES="${NODE_HOME}/files"
 
+# Preview's files with another config, as a release could ship them: with a trust
+# threshold, as the network pin tool sets one for a small peer snapshot, and the
+# same in the nested format of cardano-node 12.
+SHIPPED="${TEST_ROOT}/shipped"
+mkdir -p "${SHIPPED}/threshold" "${SHIPPED}/nested"
+cp "${ROOT_DIR}/files/configs/cnode/preview/"*.json "${SHIPPED}/threshold/"
+cp "${ROOT_DIR}/files/configs/cnode/preview/"*.json "${SHIPPED}/nested/"
+jq '.MinBigLedgerPeersForTrustedState = 3' "${ROOT_DIR}/files/configs/cnode/preview/config.json" > "${SHIPPED}/threshold/config.json"
+jq '{Version: 2, MinNodeVersion, Configuration: {
+    Consensus: {ConsensusMode},
+    HermodTracing: {TraceOptions, TraceOptionNodeName},
+    Network: {MinBigLedgerPeersForTrustedState},
+    Protocol: with_entries(select(.key | endswith("GenesisFile") and . != "DijkstraGenesisFile")),
+    Testing: {DijkstraGenesisFile}
+  }}' "${SHIPPED}/threshold/config.json" > "${SHIPPED}/nested/config.json"
+
 # Stage the shipped files for $1 as a refresh does: *.json.tmp with this
 # deployment's paths.
-stage() { # $1 = network
+stage() { # $1 = network, or one of the folders in SHIPPED
   local source="${ROOT_DIR}/files/configs/cnode/$1" name
+  [[ ! -d "${SHIPPED}/$1" ]] || source="${SHIPPED}/$1"
   for name in alonzo-genesis.json byron-genesis.json conway-genesis.json shelley-genesis.json \
               dijkstra-genesis.json topology.json config.json peer-snapshot.json checkpoints.json; do
     [[ -f "${source}/${name}" ]] || continue
@@ -198,7 +215,7 @@ jq -e 'has("CheckpointsFile") | not' "${FILES}/config.json" >/dev/null || fail "
 # With ledger peers off, a node without pool keys syncs only when peer sharing is
 # off too. -s u turns it off in either config layout and keeps the operator's own
 # value; a plain refresh does not ask for it, because pool keys turn it off as well.
-for spec in preprod:.PeerSharing dijkstra:.Configuration.Network.PeerSharing; do
+for spec in preprod:.PeerSharing nested:.Configuration.Network.PeerSharing; do
   network="${spec%%:*}" key="${spec#*:}"
   old_deployment "${network}"
   jq '.useLedgerAfterSlot = -1' "${FILES}/topology.json" > "${FILES}/next" && mv "${FILES}/next" "${FILES}/topology.json"
@@ -223,26 +240,22 @@ refresh u
 cmp -s "${FILES}/topology.json" "${TEST_ROOT}/peerless.json" || fail "a topology without peers was changed"
 grep -qF "has no local roots" "${WARNINGS}" || fail "a topology without peers was not reported"
 
-# --- Musashi and Dijkstra: the shipped trust threshold, in either config layout -----
-# The threshold follows the network's peer snapshot, so it is read from the
-# shipped config and not written here.
-old_deployment musashi
+# --- a shipped trust threshold, in either config layout -------------------------------
+old_deployment threshold
 refresh u
-[[ "$(jq -r '.ConsensusMode' "${FILES}/config.json")" == "GenesisMode" ]] || fail "musashi config is not in GenesisMode"
-[[ "$(jq -r '.MinBigLedgerPeersForTrustedState' "${FILES}/config.json")" == \
-   "$(jq -r '.MinBigLedgerPeersForTrustedState' "${ROOT_DIR}/files/configs/cnode/musashi/config.json")" ]] ||
-  fail "musashi did not get the shipped trust threshold"
+[[ "$(jq -r '.ConsensusMode' "${FILES}/config.json")" == "GenesisMode" ]] || fail "the flat config is not in GenesisMode"
+[[ "$(jq -r '.MinBigLedgerPeersForTrustedState' "${FILES}/config.json")" == "3" ]] ||
+  fail "the flat config did not get the shipped trust threshold"
 
-old_deployment dijkstra
+old_deployment nested
 refresh u
-[[ "$(jq -r '.Configuration.Consensus.ConsensusMode' "${FILES}/config.json")" == "GenesisMode" ]] || fail "dijkstra config is not in GenesisMode"
-[[ "$(jq -r '.Configuration.Network.MinBigLedgerPeersForTrustedState' "${FILES}/config.json")" == \
-   "$(jq -r '.Configuration.Network.MinBigLedgerPeersForTrustedState' "${ROOT_DIR}/files/configs/cnode/dijkstra/config.json")" ]] ||
-  fail "dijkstra did not get the shipped trust threshold"
+[[ "$(jq -r '.Configuration.Consensus.ConsensusMode' "${FILES}/config.json")" == "GenesisMode" ]] || fail "the nested config is not in GenesisMode"
+[[ "$(jq -r '.Configuration.Network.MinBigLedgerPeersForTrustedState' "${FILES}/config.json")" == "3" ]] ||
+  fail "the nested config did not get the shipped trust threshold"
 jq -e 'has("ConsensusMode") | not' "${FILES}/config.json" >/dev/null || fail "a flat key was added to a nested config"
 
 # A config in another layout than the shipped one is left alone, with a warning.
-old_deployment dijkstra
+old_deployment nested
 jq '{ConsensusMode: "PraosMode", Protocol: "Cardano"}' "${FILES}/config.json" > "${FILES}/config.next" &&
   mv "${FILES}/config.next" "${FILES}/config.json"
 refresh u
@@ -284,7 +297,7 @@ refresh u
 
 # The nested format has the key under Testing, and under Protocol from version 5.
 for spec in 2:Testing 5:Protocol; do
-  old_deployment dijkstra
+  old_deployment nested
   jq --argjson version "${spec%%:*}" '.Version = $version | del(.Configuration.Testing.DijkstraGenesisFile, .Configuration.Testing.DijkstraGenesisHash)' \
     "${FILES}/config.json" > "${FILES}/config.next" && mv "${FILES}/config.next" "${FILES}/config.json"
   refresh u
@@ -323,14 +336,14 @@ refresh
 
 # A restarted testnet is another chain: its Shelley genesis differs too, and the
 # deployment keeps every genesis file until -s f.
-old_deployment musashi
+old_deployment preview
 refresh u
 rm -f "${WARNINGS}"
 for name in shelley-genesis.json dijkstra-genesis.json; do
   jq '.oldChain = true' "${FILES}/${name}" > "${FILES}/genesis.next" && mv "${FILES}/genesis.next" "${FILES}/${name}"
 done
 for mode in "" u; do
-  stage musashi
+  stage preview
   refresh ${mode}
   jq -e '.oldChain' "${FILES}/dijkstra-genesis.json" >/dev/null || fail "a restarted network replaced the Dijkstra genesis alone"
   [[ -z "${PROFILE_PENDING_CONFIG_FILES}" ]] || fail "a restarted network's genesis is pending: ${PROFILE_PENDING_CONFIG_FILES}"

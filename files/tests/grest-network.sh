@@ -82,8 +82,7 @@ check_network() { # $1 = magic, $2 = expected failover host, or "none", $3 = exp
 check_network 764824073 api.koios.rest
 check_network 1 preprod.koios.rest
 check_network 2 preview.koios.rest
-check_network 6 dijkstra.koios.rest
-check_network 164 none
+check_network 42 none
 
 if [[ "${HAPROXY_CHECK}" == "Y" ]]; then
   printf 'grest-network: PASS, haproxy %s accepted every config\n' "$(haproxy -v | head -n 1 | awk '{print $3}')"

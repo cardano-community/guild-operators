@@ -6,6 +6,10 @@ All notable CNTools release changes are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [14.3.3] - Unreleased
+#### Removed
+- The Dijkstra and Musashi testnets, which are no longer supported. A transaction package made for one of them is refused. The Dijkstra era stays supported, on preview.
+
 ## [14.3.2] - Unreleased
 #### Changed
 - Hardware wallets need cardano-hw-cli 1.21.0-beta.1, which supports version 8 of the Ledger Cardano app. Install it with `guild-deploy.sh -s w`.

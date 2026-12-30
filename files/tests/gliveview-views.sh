@@ -229,12 +229,12 @@ glv_binary_state text colour
 assert_eq "${text}|${colour}" "version not readable|${C_MUTED}" "binary that does not answer"
 
 D_VERSION=11.2.0; D_BIN_MANIFEST=cnode-release.json
-D_BIN_PIN=11.2.0; D_BIN_TAG=''
+D_BIN_PIN=11.2.0
 glv_binary_pin text colour
 assert_eq "${text}|${colour}" "11.2.0 · met|" "pin met"
-D_BIN_PIN=11.2.1; D_BIN_TAG=11.2.1-rc-2026w46
+D_BIN_PIN=11.2.1
 glv_binary_pin text colour
-assert_eq "${text}|${colour}" "11.2.1 (11.2.1-rc-2026w46) · running 11.2.0|${C_WARN}" "pin not met"
+assert_eq "${text}|${colour}" "11.2.1 · running 11.2.0|${C_WARN}" "pin not met"
 D_BIN_PIN=latest; D_BIN_MANIFEST=amaru-release.json
 glv_binary_pin text colour
 assert_eq "${text}|${colour}" "latest release, from amaru-release.json|${C_MUTED}" "latest pin"

@@ -286,7 +286,7 @@ done
 (
   # shellcheck source=/dev/null
   . "${AMARU_HOME_DIR}/scripts/migrate-from-cnode.sh"
-  CNODE_NETWORK="dijkstra"
+  CNODE_NETWORK="unknown"
   amaru_migrate_cnode_slot >/dev/null 2>&1 && fail "an unsupported network must not query cnode's tip"
   true
 )

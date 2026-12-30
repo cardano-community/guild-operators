@@ -176,9 +176,6 @@ cnode_deploy_preflight_snapshot() {
     "files/configs/cnode/${NETWORK}/db-sync-config.json"
     "files/configs/cnode/${NETWORK}/submitapi.json"
   )
-  if cnode_deploy_is_prerelease_network; then
-    json_payloads+=("$(cnode_deploy_release_overlay_path)")
-  fi
   source_config="$(dispatcher_source_path "files/configs/cnode/${NETWORK}/config.json")" ||
     err_exit "Could not resolve the ${NETWORK} config during preflight."
   if cnode_deploy_config_names_dijkstra_genesis "${source_config}"; then
@@ -206,7 +203,7 @@ cnode_deploy_preflight_snapshot() {
     err_exit "CNTools launcher preflight failed."
   rendered_release="$(mktemp "${TMPDIR:-/tmp}/cnode-release.XXXXXX")" ||
     err_exit "Could not stage cnode release metadata during preflight."
-  if ! cnode_deploy_render_release_metadata "${rendered_release}" ||
+  if ! dispatcher_render_release_metadata cnode "${rendered_release}" ||
      ! cnode_deploy_validate_release_metadata "${rendered_release}"; then
     rm -f -- "${rendered_release}"
     err_exit "Guild cnode release metadata for ${NETWORK} failed preflight validation."
@@ -901,19 +898,6 @@ cnode_deploy_verify_binary_version() {
     grep -Fxq "${expected_version}"
 }
 
-# The version a binary reports, such as 11.3.0.164 from
-# "cardano-node 11.3.0.164 - linux-x86_64 - ghc-9.6".
-cnode_deploy_binary_version() {
-  local binary="$1"
-  local version_output
-
-  [[ -f "${binary}" && ! -L "${binary}" && -x "${binary}" ]] || return 1
-  version_output="$("${binary}" --version 2>&1 | head -n 1)" || return 1
-  [[ "${version_output}" =~ ^[^[:space:]]+[[:space:]]+([0-9]+([.][0-9]+){1,3})([[:space:]]|$) ]] ||
-    return 1
-  printf '%s\n' "${BASH_REMATCH[1]}"
-}
-
 cnode_deploy_validate_release_metadata() {
   local manifest="$1"
 
@@ -942,8 +926,6 @@ cnode_deploy_validate_release_metadata() {
       keys == ["artifacts", "version"] and
       (.version | concrete_version) and
       (.artifacts | artifact_map);
-    def release_tag:
-      type == "string" and test("\\A[A-Za-z0-9._-]+\\z");
     def anchored_selector:
       type == "string" and
       length > 2 and
@@ -961,22 +943,6 @@ cnode_deploy_validate_release_metadata() {
       (.assets | type == "object" and length > 0) and
       ((.assets | keys) - ["linux-aarch64", "linux-x86_64"] | length == 0) and
       all(.assets[]; anchored_selector);
-    # The node is a pinned archive, or with "latest" the newest release, which
-    # a network whose builds roll weekly follows (Musashi).
-    def primary_node:
-      if .version == "latest" then
-        (has("artifacts") | not) and
-        (has("releaseTag") | not) and
-        latest_source and
-        (.assets | keys == ["linux-aarch64", "linux-x86_64"])
-      else
-        (has("github") or has("assets") or has("channel") | not) and
-        ((has("releaseTag") | not) or (.releaseTag | release_tag)) and
-        (.version | concrete_version) and
-        has("artifacts") and
-        (.artifacts | keys == ["linux-aarch64", "linux-x86_64"]) and
-        (.artifacts | artifact_map)
-      end;
     def tool:
       . as $tool |
       ($tool.version | type == "string") and
@@ -1009,7 +975,8 @@ cnode_deploy_validate_release_metadata() {
       (.repository | strict_https) and
       (.version | concrete_version) and
       (.ref | safe_ref);
-    ((keys - ["artifacts", "assets", "channel", "github", "releaseTag"]) == [
+    (keys == [
+      "artifacts",
       "build",
       "companions",
       "implementation",
@@ -1018,16 +985,16 @@ cnode_deploy_validate_release_metadata() {
       "tools",
       "version"
     ]) and
-    primary_node and
     .schemaVersion == 1 and
     .implementation == "cnode" and
-    (.companions | has("cardano-address") and has("cardano-cli")) and
-    ((.companions | keys) - [
+    (.version | concrete_version) and
+    (.artifacts | keys == ["linux-aarch64", "linux-x86_64"]) and
+    (.artifacts | artifact_map) and
+    (.companions | keys == [
       "cardano-address",
       "cardano-cli",
-      "cardano-db-sync",
-      "cardano-node-support"
-    ] | length == 0) and
+      "cardano-db-sync"
+    ]) and
     all(.companions[];
       pinned_component and
       (.artifacts | keys == ["linux-aarch64", "linux-x86_64"])
@@ -1170,34 +1137,26 @@ cnode_deploy_version_at_least() {
   fi
 }
 
-# Resolve the newest release of a component the manifest follows with "latest":
-# the node itself ($1 = primary) or a tool ($1 = tools). Its channel is "stable"
-# (GitHub's latest release), "any" (the first one listed, pre-releases included)
-# or "numbered" (the highest version number, pre-releases included; tags that
-# aren't a version, such as Mithril's rolling "unstable", are skipped).
-# mithril.library picks its release the same way.
-cnode_deploy_resolve_latest() {
-  local section="$1"
-  local component="$2"
-  local architecture="$3"
+# Resolve the newest release of a tool the manifest follows with "latest". Its
+# channel is "stable" (GitHub's latest release), "any" (the first one listed,
+# pre-releases included) or "numbered" (the highest version number, pre-releases
+# included; tags that aren't a version, such as Mithril's rolling "unstable", are
+# skipped). mithril.library picks its release the same way.
+cnode_deploy_resolve_latest_tool() {
+  local component="$1"
+  local architecture="$2"
   local manifest="${CNODE_RELEASE_MANIFEST:-${NODE_HOME}/files/cnode-release.json}"
-  local spec channel repository selector
+  local channel repository selector
   local api_url api_config="" response_file resolved_line digest expected_url
 
-  if [[ "${section}" == "primary" ]]; then
-    spec='.'
-  else
-    spec='.[$section][$component]'
-  fi
-  channel="$(jq -er --arg section "${section}" --arg component "${component}" \
-    "${spec}"' | .channel // "stable"' "${manifest}")" ||
+  channel="$(jq -er --arg component "${component}" \
+    '.tools[$component].channel // "stable"' "${manifest}")" ||
     err_exit "Could not read latest-release channel for ${component}."
-  repository="$(jq -er --arg section "${section}" --arg component "${component}" \
-    "${spec}"' | .github' "${manifest}")" ||
+  repository="$(jq -er --arg component "${component}" \
+    '.tools[$component].github' "${manifest}")" ||
     err_exit "Could not read GitHub repository for ${component}."
-  selector="$(jq -er --arg section "${section}" --arg component "${component}" \
-    --arg arch "${architecture}" "${spec}"' | .assets[$arch]' \
-    "${manifest}")" ||
+  selector="$(jq -er --arg component "${component}" --arg arch "${architecture}" \
+    '.tools[$component].assets[$arch]' "${manifest}")" ||
     err_exit "No latest ${component} artifact selector is defined for ${architecture}."
   [[ "${repository}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] ||
     err_exit "Invalid GitHub repository configured for ${component}."
@@ -1300,18 +1259,8 @@ cnode_deploy_resolve_latest() {
   CNODE_RESOLVED_SHA256="${digest#sha256:}"
 }
 
-cnode_deploy_resolve_latest_tool() {
-  cnode_deploy_resolve_latest "tools" "$1" "$2"
-}
-
 cnode_deploy_resolve_primary() {
-  local manifest="${CNODE_RELEASE_MANIFEST:-${NODE_HOME}/files/cnode-release.json}"
-
-  if [[ "$(jq -r '.version' "${manifest}")" == "latest" ]]; then
-    cnode_deploy_resolve_latest "primary" "cardano-node" "$1"
-  else
-    cnode_deploy_resolve_snapshot "primary" "cardano-node" "$1"
-  fi
+  cnode_deploy_resolve_snapshot "primary" "cardano-node" "$1"
 }
 
 cnode_deploy_resolve_companion() {
@@ -1367,11 +1316,6 @@ cnode_deploy_download_resolved_artifact() {
   actual_sha256="$(printf '%s' "${actual_sha256}" | tr '[:upper:]' '[:lower:]')"
   [[ "${actual_sha256}" == "${CNODE_RESOLVED_SHA256}" ]] ||
     err_exit "Checksum verification failed for ${CNODE_RESOLVED_FILENAME}."
-}
-
-# Dijkstra and Musashi run node builds the other networks don't.
-cnode_deploy_is_prerelease_network() {
-  [[ "${NETWORK:-}" =~ ^(dijkstra|musashi)$ ]]
 }
 
 # Every network runs GenesisMode without bootstrap peers, so it ships a peer
@@ -1566,25 +1510,13 @@ cnode_deploy_update_kept_file() {
   rm -f -- "${migrated}"
 }
 
-cnode_deploy_release_overlay_path() {
-  printf 'files/node-implementations/cnode/networks/%s.json' "${NETWORK}"
-}
-
-# Write the release metadata for this network. Dijkstra and Musashi can't run
-# what release.json pins, so without their overlay nothing is written.
-cnode_deploy_render_release_metadata() { # $1 = destination
-  ! cnode_deploy_is_prerelease_network ||
-    dispatcher_source_path "$(cnode_deploy_release_overlay_path)" >/dev/null || return 1
-  dispatcher_render_release_metadata cnode "$1"
-}
-
 cnode_deploy_install_release_metadata() {
   local destination="${NODE_HOME}/files/cnode-release.json"
   local temporary
 
   temporary="$(mktemp "${NODE_HOME}/files/.cnode-release.json.tmp.XXXXXX")" ||
     err_exit "Could not create cnode release metadata staging file."
-  if ! cnode_deploy_render_release_metadata "${temporary}"; then
+  if ! dispatcher_render_release_metadata cnode "${temporary}"; then
     rm -f -- "${temporary}"
     err_exit "Could not stage cnode release metadata from the Guild source snapshot."
   fi
@@ -1616,14 +1548,11 @@ cnode_deploy_extract_binary() {
 
 # Download cardano-node, cardano-cli, cardano-db-sync, bech32 and cardano-submit-api.
 # The node and CLI archives are selected from the same checksum-verified release
-# metadata format used by the Dingo and Amaru profiles. The node is pinned, or on
-# Musashi the newest Leios release, verified against GitHub's digest.
+# metadata format used by the Dingo and Amaru profiles.
 download_cnodebins() {
-  local architecture staging_dir binary node_mode node_tag
-  local node_version cli_version address_version dbsync_version support_version
-  local support_archive="cnode.tar.gz" cli_archive="ccli.tar.gz"
-  local install_dbsync="N"
-  local manifest=""
+  local architecture staging_dir binary
+  local node_version cli_version address_version dbsync_version
+  local cli_archive="ccli.tar.gz"
   local -a install_binaries=(
     cardano-node
     cardano-cli
@@ -1633,7 +1562,6 @@ download_cnodebins() {
   )
 
   cnode_deploy_load_release_metadata
-  manifest="${CNODE_RELEASE_MANIFEST:-${NODE_HOME}/files/cnode-release.json}"
   architecture="$(cnode_deploy_architecture)" ||
     err_exit "Unsupported cnode architecture: $(uname -m)"
   staging_dir="$(mktemp -d "${TMPDIR:-/tmp}/guild-cnode-binaries.XXXXXX")" ||
@@ -1641,45 +1569,18 @@ download_cnodebins() {
 
   pushd "${staging_dir}" >/dev/null ||
     err_exit "Could not enter cnode binary staging directory."
-  CNODE_RESOLVED_MODE=""
   cnode_deploy_resolve_primary "${architecture}"
   node_version="${CNODE_RESOLVED_VERSION}"
-  node_mode="${CNODE_RESOLVED_MODE:-pinned}"
-  node_tag=""
-  [[ "${node_mode}" != "latest" ]] || node_tag="${CNODE_RESOLVED_TAG:-}"
-  support_version="${node_version}"
-  if [[ "${node_mode}" == "latest" ]]; then
-    log_progress "Downloading cardano-node" "${node_tag}, the newest release"
-  else
-    log_progress "Downloading cardano-node" "${CARDANO_NODE_VERSION}"
-  fi
+  log_progress "Downloading cardano-node" "${CARDANO_NODE_VERSION}"
   cnode_deploy_download_resolved_artifact "cnode.tar.gz"
-  # Leios archives carry only the node and an older CLI, so a pinned mainline
-  # release supplies bech32 and the submit API there. Every network installs
-  # the CLI from the shared cardano-cli pin below.
-  if jq -e '.companions | has("cardano-node-support")' "${manifest}" >/dev/null; then
-    cnode_deploy_resolve_companion "cardano-node-support" "${architecture}"
-    support_version="${CNODE_RESOLVED_VERSION}"
-    support_archive="csupport.tar.gz"
-    log_progress "Downloading cardano-submit-api and bech32" "${support_version}"
-    cnode_deploy_download_resolved_artifact "${support_archive}"
-  fi
   if ! cnode_deploy_extract_binary cnode.tar.gz cardano-node ||
-     ! cnode_deploy_extract_binary "${support_archive}" cardano-submit-api ||
-     ! cnode_deploy_extract_binary "${support_archive}" bech32; then
+     ! cnode_deploy_extract_binary cnode.tar.gz cardano-submit-api ||
+     ! cnode_deploy_extract_binary cnode.tar.gz bech32; then
     err_exit "Could not extract the expected cardano-node binaries."
   fi
   [[ -f cardano-node ]] || err_exit "cardano-node archive downloaded, but binary 'cardano-node' was not found after extraction."
   [[ -f cardano-submit-api ]] || err_exit "cardano-node archive downloaded, but binary 'cardano-submit-api' was not found after extraction."
   [[ -f bech32 ]] || err_exit "cardano-node archive downloaded, but binary 'bech32' was not found after extraction."
-  # A release tag such as rc-2026w49a is no version: the binary says which it is.
-  if [[ "${node_mode}" == "latest" ]]; then
-    chmod 0755 cardano-node ||
-      err_exit "Could not set executable permissions on staged binary: cardano-node"
-    node_version="$(cnode_deploy_binary_version ./cardano-node)" ||
-      err_exit "cardano-node from release ${node_tag} does not report its version."
-    [[ "${support_archive}" != "cnode.tar.gz" ]] || support_version="${node_version}"
-  fi
 
   cnode_deploy_resolve_companion "cardano-cli" "${architecture}"
   cli_version="${CNODE_RESOLVED_VERSION}"
@@ -1689,7 +1590,7 @@ download_cnodebins() {
      ! cnode_deploy_extract_binary "${cli_archive}" cardano-cli; then
     err_exit "Could not extract the expected cardano-cli binary."
   fi
-  rm -f cnode.tar.gz csupport.tar.gz ccli.tar.gz
+  rm -f cnode.tar.gz ccli.tar.gz
   [[ -f cardano-cli ]] || err_exit "cardano-cli archive downloaded, but binary 'cardano-cli' was not found after extraction."
 
   cnode_deploy_resolve_companion "cardano-address" "${architecture}"
@@ -1704,13 +1605,6 @@ download_cnodebins() {
   [[ -f cardano-address ]] || err_exit "cardano-address archive downloaded, but binary 'cardano-address' was not found after extraction."
 
   if [[ "${CNODE_SKIP_DBSYNC_DOWNLOAD}" == "N" ]]; then
-    if jq -e '.companions | has("cardano-db-sync")' "${manifest}" >/dev/null; then
-      install_dbsync="Y"
-    else
-      log_info "No cardano-db-sync build is pinned for ${NETWORK}."
-    fi
-  fi
-  if [[ "${install_dbsync}" == "Y" ]]; then
     cnode_deploy_resolve_companion "cardano-db-sync" "${architecture}"
     dbsync_version="${CNODE_RESOLVED_VERSION}"
     log_progress "Downloading cardano-db-sync" "${dbsync_version}"
@@ -1721,7 +1615,7 @@ download_cnodebins() {
     rm -f cnodedbsync.tar.gz
     [[ -f cardano-db-sync ]] || err_exit "cardano-db-sync archive downloaded, but binary 'cardano-db-sync' was not found after extraction."
     install_binaries+=(cardano-db-sync)
-  elif [[ "${CNODE_SKIP_DBSYNC_DOWNLOAD}" != "N" ]]; then
+  else
     log_info "Skipped cardano-db-sync binary download."
   fi
 
@@ -1742,7 +1636,7 @@ download_cnodebins() {
   cnode_deploy_verify_binary_version \
     "./cardano-address" "${address_version}" ||
     err_exit "Staged cardano-address does not report manifest version ${address_version}."
-  if [[ "${install_dbsync}" == "Y" ]]; then
+  if [[ "${CNODE_SKIP_DBSYNC_DOWNLOAD}" == "N" ]]; then
     cnode_deploy_verify_binary_version \
       "./cardano-db-sync" "${dbsync_version}" ||
       err_exit "Staged cardano-db-sync does not report manifest version ${dbsync_version}."
@@ -1752,12 +1646,12 @@ download_cnodebins() {
   popd >/dev/null || true
   rm -rf -- "${staging_dir}"
 
-  log_ok "Deployed cardano-node" "${node_version}${node_tag:+, release ${node_tag}}"
+  log_ok "Deployed cardano-node" "${node_version}"
   log_ok "Deployed cardano-cli" "${cli_version}"
-  log_ok "Deployed cardano-submit-api" "${support_version}"
-  log_ok "Deployed bech32" "${support_version}"
+  log_ok "Deployed cardano-submit-api" "${node_version}"
+  log_ok "Deployed bech32" "${node_version}"
   log_ok "Deployed cardano-address" "${address_version}"
-  if [[ "${install_dbsync}" == "Y" ]]; then
+  if [[ "${CNODE_SKIP_DBSYNC_DOWNLOAD}" == "N" ]]; then
     log_ok "Deployed cardano-db-sync" "${dbsync_version}"
   fi
 }
@@ -2235,7 +2129,7 @@ populate_cnode() {
 
   local err_msg="Could not stage network configuration file:"
   # Stage node config, genesis and topology from the cnode namespace.
-  if [[ ${NETWORK} =~ ^(mainnet|preprod|preview|dijkstra|musashi)$ ]]; then
+  if [[ ${NETWORK} =~ ^(mainnet|preprod|preview)$ ]]; then
     cnode_deploy_fetch_network_config "alonzo-genesis.json" "alonzo-genesis.json.tmp" || err_exit "${err_msg} alonzo-genesis.json"
     cnode_deploy_fetch_network_config "byron-genesis.json" "byron-genesis.json.tmp" || err_exit "${err_msg} byron-genesis.json"
     cnode_deploy_fetch_network_config "conway-genesis.json" "conway-genesis.json.tmp" || err_exit "${err_msg} conway-genesis.json"
@@ -2252,7 +2146,7 @@ populate_cnode() {
       cnode_deploy_fetch_network_config "checkpoints.json" "checkpoints.json.tmp" || err_exit "${err_msg} checkpoints.json"
     fi
   else
-    err_exit "Unknown network specified! Kindly re-check the network name, valid options are: mainnet, preprod, preview, dijkstra, or musashi."
+    err_exit "Unknown network specified! Kindly re-check the network name, valid options are: mainnet, preprod, or preview."
   fi
   log_ok "Network configuration staged" "${NETWORK}"
   sed -e "s@/opt/cardano/cnode@${NODE_HOME}@g" -i ./*.json.tmp

@@ -253,7 +253,7 @@ assert_eq "${N_LEVEL[restart]}|${N_TITLE[restart]}" "warning|Restart for new bin
 D_BIN_DELETED=N; D_BIN_VERSION=11.2.0; D_BIN_MTIME=10; D_UPTIME=100
 glv_notices_check
 assert_eq "${N_LEVEL[restart]:-}" "" "the notice clears once the node runs the binary on disk"
-D_BIN_PIN=11.2.1; D_BIN_TAG=''; D_BIN_MANIFEST=cnode-release.json
+D_BIN_PIN=11.2.1; D_BIN_MANIFEST=cnode-release.json
 glv_notices_check
 assert_eq "${N_LEVEL[release]:-}|${N_TITLE[release]:-}" "info|cardano-node 11.2.1 is pinned" "a pin the binary does not meet is info"
 [[ "${N_TEXT[release]}" == *"guild-deploy.sh -s d"* ]] || fail "the pin notice says how to install"

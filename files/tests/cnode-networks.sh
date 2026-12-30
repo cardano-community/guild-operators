@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2034,SC2154,SC2317,SC2329
-# Preview and the Dijkstra and Musashi testnets pin what they need on top of release.json.
+# What each cnode network installs, and how CNTools and the adapter treat it. Preview
+# pins what it needs on top of release.json.
 set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
@@ -33,11 +34,11 @@ render_release() { # $1 = network, sets RELEASE
   NETWORK="$1"
   RELEASE="${TEST_ROOT}/$1-release.json"
   rm -f -- "${RELEASE}"
-  cnode_deploy_render_release_metadata "${RELEASE}" || fail "$1 release metadata did not render"
+  dispatcher_render_release_metadata cnode "${RELEASE}" || fail "$1 release metadata did not render"
   cnode_deploy_validate_release_metadata "${RELEASE}" || fail "$1 release metadata is invalid"
 }
 
-# --- other networks keep release.json unchanged --------------------------------
+# --- mainnet and preprod use release.json unchanged --------------------------------
 for network in mainnet preprod; do
   render_release "${network}"
   cmp -s "${BASE_RELEASE}" "${RELEASE}" || fail "${network} must use release.json as it is"
@@ -45,12 +46,6 @@ done
 assert_eq "$(jq -er '.companions | has("cardano-db-sync")' "${BASE_RELEASE}")" "true" "release.json pins db-sync"
 
 # --- pinned versions ------------------------------------------------------------
-render_release dijkstra
-assert_eq "$(jq -c '{version, artifacts}' "${RELEASE}")" "$(jq -c '{version, artifacts}' "${BASE_RELEASE}")" \
-  "Dijkstra installs the shared cardano-node"
-assert_eq "$(jq -er '.companions["cardano-cli"].version' "${RELEASE}")" "11.8.0.0" "Dijkstra cli"
-assert_eq "$(jq -er '.companions | has("cardano-db-sync")' "${RELEASE}")" "false" "Dijkstra has no db-sync build"
-
 # Preview is ready to fork to the Dijkstra era, which takes cardano-node 12.
 render_release preview
 assert_eq "$(jq -er '.version' "${RELEASE}")" "12.0.1" "preview node"
@@ -64,37 +59,6 @@ assert_eq "$(jq -er '.companions["cardano-db-sync"].version' "${BASE_RELEASE}")"
 assert_eq "$(jq -c .tools "${RELEASE}")" \
   "$(jq -c '.tools.mithril.channel = "numbered" | .tools' "${BASE_RELEASE}")" \
   "preview takes Mithril's pre-releases and keeps the other tools of release.json"
-
-# Musashi follows the newest Leios release instead of pinning one.
-render_release musashi
-assert_eq "$(jq -er '.version' "${RELEASE}")" "latest" "Musashi node"
-assert_eq "$(jq -er '.github' "${RELEASE}")" "input-output-hk/ouroboros-leios" "Musashi node comes from the Leios releases"
-assert_eq "$(jq -er '.channel' "${RELEASE}")" "any" "Musashi takes Leios pre-releases too"
-jq -e 'has("artifacts") or has("releaseTag") | not' "${RELEASE}" >/dev/null ||
-  fail "Musashi kept a pinned node archive"
-musashi_selects() { # $1 = architecture, $2 = release asset name
-  jq -en --arg arch "$1" --arg name "$2" \
-    'input.assets[$arch] as $selector | $name | test($selector)' "${RELEASE}" >/dev/null
-}
-musashi_selects linux-x86_64 cardano-node-leios-x86_64-linux.tar.gz ||
-  fail "Musashi does not pick the Leios x86_64 archive"
-musashi_selects linux-aarch64 cardano-node-leios-aarch64-linux.tar.gz ||
-  fail "Musashi does not pick the Leios aarch64 archive"
-! musashi_selects linux-x86_64 cardano-node-leios-x86_64-linux.sha256 ||
-  fail "Musashi picks the checksum file as an archive"
-! musashi_selects linux-aarch64 cardano-node-leios-aarch64-darwin.tar.gz ||
-  fail "Musashi picks the macOS archive"
-assert_eq "$(jq -er '.companions["cardano-cli"].version' "${RELEASE}")" "11.9.0.0" "Musashi cli"
-assert_eq "$(jq -er '.companions | has("cardano-db-sync")' "${RELEASE}")" "false" "Musashi has no db-sync build"
-assert_eq "$(jq -c '.companions["cardano-node-support"] | {version, artifacts}' "${RELEASE}")" \
-  "$(jq -c '{version, artifacts}' "${BASE_RELEASE}")" "Musashi takes bech32 and cardano-submit-api from the shared cardano-node release"
-assert_eq "$(jq -c '.tools' "${RELEASE}")" "$(jq -c '.tools' "${BASE_RELEASE}")" "tools stay in release.json"
-
-# A missing overlay must not silently deploy the mainnet build.
-( cnode_deploy_release_overlay_path() { printf 'files/node-implementations/cnode/networks/missing.json'; }
-  NETWORK=dijkstra
-  ! cnode_deploy_render_release_metadata "${TEST_ROOT}/missing-release.json" 2>/dev/null ||
-    fail "a missing overlay should fail" )
 
 # --- the Mithril release -----------------------------------------------------------
 # mithril.library reads the same manifest as the deployer and must agree with it.
@@ -176,7 +140,7 @@ fi
 for name in cntools_transaction_cli_version_into cntools_transaction_cli_version_supported; do
   eval "$(sed -n "/^${name}() {/,/^}/p" "${ROOT_DIR}/scripts/common-helper-scripts/cntools/lib/transaction.sh")"
 done
-for network in mainnet preprod preview dijkstra musashi; do
+for network in mainnet preprod preview; do
   render_release "${network}"
   pinned="$(jq -er '.companions["cardano-cli"].version' "${RELEASE}")"
   CNTOOLS_NETWORK="${network}"
@@ -189,7 +153,7 @@ for network in mainnet preprod preview dijkstra musashi; do
   done
 done
 
-# --- CNTools maps both networks everywhere it maps a network ---------------------
+# --- CNTools maps each network everywhere it maps a network ----------------------
 # The transaction helpers read CNTools's one table of networks.
 eval "$(grep -E '^CNTOOLS_TRANSACTION_NETWORKS=' "${ROOT_DIR}/scripts/common-helper-scripts/cntools/lib/transaction.sh")"
 [[ -n "${CNTOOLS_TRANSACTION_NETWORKS:-}" ]] || fail "CNTools no longer defines CNTOOLS_TRANSACTION_NETWORKS"
@@ -207,55 +171,47 @@ for spec in \
   [[ -n "${definition}" ]] || fail "CNTools no longer defines ${spec##*:}"
   eval "${definition}"
 done
-for spec in dijkstra:6:86400 musashi:164:21600; do
-  IFS=: read -r network magic epoch_length <<< "${spec}"
+for spec in "mainnet:--mainnet" "preprod:--testnet-magic 1" "preview:--testnet-magic 2"; do
+  network="${spec%%:*}"
   CNTOOLS_NETWORK="${network}"
   arguments=()
   cntools_transaction_network_arguments_into arguments "${network}" || fail "${network} has no transaction magic"
-  assert_eq "${arguments[*]}" "--testnet-magic ${magic}" "${network} transaction magic"
-  assert_eq "$(cntools_transaction_network_magic "${network}")" "${magic}" "${network} transaction package magic"
+  assert_eq "${arguments[*]}" "${spec#*:}" "${network} transaction magic"
   cntools_wallet_address_network_arguments || fail "${network} has no address magic"
-  assert_eq "${CNTOOLS_WALLET_ADDRESS_NETWORK_ARGS[*]}" "--testnet-magic ${magic}" "${network} address magic"
+  assert_eq "${CNTOOLS_WALLET_ADDRESS_NETWORK_ARGS[*]}" "${spec#*:}" "${network} address magic"
   cntools_wallet_query_network_arguments || fail "${network} has no query magic"
-  assert_eq "${CNTOOLS_WALLET_NETWORK_ARGS[*]}" "--testnet-magic ${magic}" "${network} query magic"
-  genesis="${ROOT_DIR}/files/configs/cnode/${network}/shelley-genesis.json"
-  start="$(jq -er '.systemStart | fromdateiso8601' "${genesis}")"
-  CNTOOLS_SHELLEY_GENESIS="${genesis}"
-  assert_eq "$(cntools_health_reference_slot "${network}" "$((start + 1000))")" "1000" "${network} slot from its start"
-  # A respin starts the network again: the deployment's genesis says when.
-  respun="${TEST_ROOT}/${network}-respun-shelley-genesis.json"
-  jq '.systemStart = "2031-02-03T04:05:06.000Z"' "${genesis}" > "${respun}"
-  CNTOOLS_SHELLEY_GENESIS="${respun}"
-  # 2031-02-03T04:05:06Z is 1927857906.
-  assert_eq "$(cntools_health_reference_slot "${network}" "$((1927857906 + 1000))")" "1000" "${network} slot after a respin"
-  CNTOOLS_SHELLEY_GENESIS=""
-  [[ "$(cntools_health_reference_slot "${network}" "$((start + 1000))")" =~ ^[0-9]+$ ]] ||
-    fail "${network} has no slot without a genesis file"
-  assert_eq "$(jq -er '.epochLength' "${genesis}")" "${epoch_length}" "${network} epoch length"
-  first_slot=""
-  CNTOOLS_SHELLEY_GENESIS=""
-  cntools_epoch_start_slot_into first_slot 3 || fail "${network} has no epoch mapping"
-  assert_eq "${first_slot}" "$((3 * epoch_length))" "${network} epoch start slot"
-  # A slot converts back to its time, though these networks started after the conversion's old reference date.
-  slot_time=""
-  cntools_timestamp_datetime_into() { printf -v "$1" '%s' "$2"; }
-  CNTOOLS_SHELLEY_GENESIS="${genesis}"
-  cntools_slot_datetime_into slot_time 1000 || fail "${network} has no slot time"
-  assert_eq "${slot_time}" "$((start + 1000))" "${network} slot time"
-  CNTOOLS_SHELLEY_GENESIS=""
+  assert_eq "${CNTOOLS_WALLET_NETWORK_ARGS[*]}" "${spec#*:}" "${network} query magic"
 done
+assert_eq "$(cntools_transaction_network_magic preview)" "2" "preview transaction package magic"
+# Preview has no Byron era, so its slots and epochs count from its genesis.
+genesis="${ROOT_DIR}/files/configs/cnode/preview/shelley-genesis.json"
+start="$(jq -er '.systemStart | fromdateiso8601' "${genesis}")"
+CNTOOLS_SHELLEY_GENESIS=""
+assert_eq "$(cntools_health_reference_slot preview "$((start + 1000))")" "1000" "preview slot from its start"
+first_slot=""
+cntools_epoch_start_slot_into first_slot 3 || fail "preview has no epoch mapping"
+assert_eq "${first_slot}" "$((3 * $(jq -er '.epochLength' "${genesis}")))" "preview epoch start slot"
+# A slot converts back to its time.
+cntools_timestamp_datetime_into() { printf -v "$1" '%s' "$2"; }
 for network in mainnet preprod preview; do
   CNTOOLS_NETWORK="${network}"
-  arguments=()
-  cntools_transaction_network_arguments_into arguments "${network}" || fail "${network} lost its transaction magic"
-  # Moving the conversion's reference date must not change slot times on the networks that already worked.
-  old_reference="$(cntools_health_reference_slot "${network}" 1700000000)"
+  slot_time=""
+  reference="$(cntools_health_reference_slot "${network}" 1700000000)"
   cntools_slot_datetime_into slot_time 90000000 || fail "${network} has no slot time"
-  assert_eq "${slot_time}" "$((1700000000 + 90000000 - old_reference))" "${network} slot time unchanged"
+  assert_eq "${slot_time}" "$((1700000000 + 90000000 - reference))" "${network} slot time"
+done
+# The testnets that are no longer supported.
+for network in dijkstra musashi; do
+  CNTOOLS_NETWORK="${network}"
+  ! cntools_transaction_network_arguments_into arguments "${network}" || fail "CNTools builds transactions for ${network}"
+  ! cntools_wallet_address_network_arguments || fail "CNTools makes ${network} addresses"
+  ! cntools_wallet_query_network_arguments || fail "CNTools queries ${network}"
+  ! cntools_health_reference_slot "${network}" 1800000000 >/dev/null || fail "CNTools has slots for ${network}"
+  ! cntools_epoch_start_slot_into first_slot 3 || fail "CNTools has epochs for ${network}"
 done
 unset CNTOOLS_NETWORK
 
-# --- CNTools runs without Koios on these networks only ---------------------------
+# --- the default Koios endpoint --------------------------------------------------
 for glv_function in cntools_startup_resolve_koios_api cntools_startup_default_koios_api; do
   definition="$(sed -n "/^${glv_function}() {/,/^}/p" \
     "${ROOT_DIR}/scripts/common-helper-scripts/cntools/core/startup.sh")"
@@ -263,52 +219,51 @@ for glv_function in cntools_startup_resolve_koios_api cntools_startup_default_ko
   eval "${definition}"
 done
 cntools_startup_error() { STARTUP_ERROR="$*"; }
-for network in dijkstra musashi; do
-  CNTOOLS_NETWORK="${network}" CNTOOLS_KOIOS_API="" CNTOOLS_KOIOS_ENABLED="Y"
-  cntools_startup_resolve_koios_api || fail "CNTools should start on ${network} without Koios"
-  assert_eq "${CNTOOLS_KOIOS_ENABLED}" "N" "${network} runs from the local node"
-  CNTOOLS_KOIOS_API="https://koios.example/api/v1" CNTOOLS_KOIOS_ENABLED="Y"
-  cntools_startup_resolve_koios_api || fail "a configured Koios endpoint should work on ${network}"
-  assert_eq "${CNTOOLS_KOIOS_ENABLED}" "Y" "a configured endpoint stays enabled on ${network}"
-done
 CNTOOLS_NETWORK="preview" CNTOOLS_KOIOS_API="" CNTOOLS_KOIOS_ENABLED="Y"
 cntools_startup_resolve_koios_api || fail "preview should have a default Koios endpoint"
 assert_eq "${CNTOOLS_KOIOS_ENABLED}" "Y" "preview keeps Koios"
 [[ "${CNTOOLS_KOIOS_API}" == https://preview.koios.rest/* ]] || fail "preview default endpoint"
 CNTOOLS_NETWORK="unknown" CNTOOLS_KOIOS_API=""
-! cntools_startup_resolve_koios_api || fail "an unknown network should still be refused"
+! cntools_startup_resolve_koios_api || fail "an unknown network should be refused"
+CNTOOLS_NETWORK="preview" CNTOOLS_KOIOS_API="https://koios.example/api/v1"
+cntools_startup_resolve_koios_api || fail "a configured Koios endpoint should work"
+assert_eq "${CNTOOLS_KOIOS_API}" "https://koios.example/api/v1" "a configured endpoint is kept"
 unset CNTOOLS_NETWORK
 
 # --- network configuration ------------------------------------------------------
-for spec in dijkstra:6 musashi:164; do
+for spec in mainnet:764824073 preprod:1 preview:2; do
   network="${spec%%:*}"
   config_dir="${ROOT_DIR}/files/configs/cnode/${network}"
   assert_eq "$(jq -er '.networkMagic' "${config_dir}/shelley-genesis.json")" "${spec##*:}" "${network} magic"
-  jq -e '(.Configuration.HermodTracing // .) |
-    .TraceOptionNodeName == "cnode" and
+  jq -e '.TraceOptionNodeName == "cnode" and
     (.TraceOptions[""].backends | any(. == "PrometheusSimple suffix 127.0.0.1 12798"))' \
     "${config_dir}/config.json" >/dev/null || fail "${network} tracing does not suit gLiveView"
-  jq -e '(.Configuration.Protocol // .) | .ShelleyGenesisFile == "/opt/cardano/cnode/files/shelley-genesis.json"' \
+  jq -e '.ShelleyGenesisFile == "/opt/cardano/cnode/files/shelley-genesis.json"' \
     "${config_dir}/config.json" >/dev/null || fail "${network} genesis paths are not deployment paths"
   [[ "$(jq -er '.peerSnapshotFile' "${config_dir}/topology.json")" == "peer-snapshot.json" ]] ||
     fail "${network} topology does not use the peer snapshot"
 done
 
-# --- the adapter reads both config formats --------------------------------------
+# --- the adapter reads every config format --------------------------------------
 adapter_section="$(sed -n '/read -ra CONFIG_CONTENTS/,/if \[\[ -n "\${PROM_HOST}" && -n "\${PROM_PORT}" \]\]; then/p' \
   "${ROOT_DIR}/scripts/cnode-helper-scripts/cnode.adapter" | sed '$d')"
 [[ -n "${adapter_section}" ]] || fail "the adapter's config section was not found"
 eval "read_adapter_config() { CCLI=true; PROM_HOST=''; PROM_PORT=''; ${adapter_section}
 }"
 
-for spec in dijkstra:nested musashi:flat preview:flat preview:migrated mainnet:flat; do
+for spec in preview:flat preview:nested preview:migrated mainnet:flat; do
   network="${spec%%:*}"
   files="${TEST_ROOT}/${network}-files"
   mkdir -p "${files}"
   cp "${ROOT_DIR}/files/configs/cnode/${network}/"*.json "${files}/"
   sed -i.bak "s#/opt/cardano/cnode/files#${files}#g" "${files}/config.json"
   CONFIG="${files}/config.json"
-  if [[ "${spec#*:}" == "migrated" ]]; then
+  if [[ "${spec#*:}" == "nested" ]]; then
+    # The nested format before version 5 has the Dijkstra genesis under Testing.
+    jq '{Version: 2, Configuration: {
+        Protocol: with_entries(select(.key | endswith("GenesisFile") and . != "DijkstraGenesisFile")),
+        HermodTracing: {TraceOptions}, Testing: {DijkstraGenesisFile}}}' "${CONFIG}" > "${CONFIG}.next" && mv "${CONFIG}.next" "${CONFIG}"
+  elif [[ "${spec#*:}" == "migrated" ]]; then
     # What cardano-node 12's "config migrate" makes of a flat config: format
     # version 5, with every genesis file under Protocol.
     jq '{Version: 5, Configuration: {
@@ -329,7 +284,7 @@ done
 
 # --- installing the binaries ----------------------------------------------------
 if ! tar --version 2>/dev/null | grep -q GNU; then
-  printf 'cnode pre-release network tests passed (binary install skipped: needs GNU tar)\n'
+  printf 'cnode network tests passed (binary install skipped: needs GNU tar)\n'
   exit 0
 fi
 
@@ -344,13 +299,6 @@ cnode_deploy_download_resolved_artifact() {
   local destination="$1" work
   work="$(mktemp -d "${TEST_ROOT}/archive.XXXXXX")"
   case "${CNODE_RESOLVED_URL}" in
-    */ouroboros-leios/*)
-      fake_binary "${work}/bin/cardano-node" cardano-node "${LEIOS_NODE}"
-      fake_binary "${work}/bin/cardano-cli" cardano-cli "${LEIOS_CLI}"
-      tar czf "${destination}" -C "${work}" bin/cardano-node bin/cardano-cli
-      LEIOS_DOWNLOADS=$((LEIOS_DOWNLOADS + 1))
-      LEIOS_URL="${CNODE_RESOLVED_URL}"
-      ;;
     */cardano-node/releases/*)
       fake_binary "${work}/bin/cardano-node" cardano-node "${CNODE_RESOLVED_VERSION}"
       fake_binary "${work}/bin/cardano-submit-api" cardano-submit-api "${CNODE_RESOLVED_VERSION}"
@@ -375,41 +323,8 @@ cnode_deploy_download_resolved_artifact() {
 
 cnode_deploy_architecture() { printf 'linux-x86_64'; }
 
-# GitHub's release list for Leios, newest first: a draft that must be skipped,
-# the newest published release, and an older one.
-leios_release() { # $1 = tag, $2 = draft
-  jq -n --arg tag "$1" --argjson draft "$2" '{
-    tag_name: $tag, draft: $draft, prerelease: true,
-    assets: [
-      "cardano-node-leios-x86_64-linux.tar.gz",
-      "cardano-node-leios-x86_64-linux.sha256",
-      "cardano-node-leios-aarch64-linux.tar.gz",
-      "cardano-node-leios-aarch64-darwin.tar.gz"
-    ] | map({
-      name: .,
-      browser_download_url: "https://github.com/input-output-hk/ouroboros-leios/releases/download/\($tag)/\(.)",
-      digest: ("sha256:" + ("a" * 64))
-    })
-  }'
-}
-LEIOS_RELEASES="$(jq -s . <(leios_release rc-2026w99a true) <(leios_release rc-2026w99 false) <(leios_release rc-2026w98 false))"
-
-# Only the GitHub release list may be fetched: every download is faked above.
-curl() {
-  local output="" url=""
-  while (( $# )); do
-    case "$1" in
-      -o|--output) output="$2"; shift 2 ;;
-      -m|--max-time|--config|--connect-timeout) shift 2 ;;
-      -*) shift ;;
-      *) url="$1"; shift ;;
-    esac
-  done
-  cat > /dev/null
-  [[ "${url}" == "https://api.github.com/repos/input-output-hk/ouroboros-leios/releases?per_page=20" ]] ||
-    fail "unexpected request ${url}"
-  printf '%s\n' "${LEIOS_RELEASES}" > "${output}"
-}
+# Every download is faked above, and nothing else may be fetched.
+curl() { fail "unexpected request: $*"; }
 
 install_network() { # $1 = network; leaves the result in HOME
   HOME="${TEST_ROOT}/$1-home"
@@ -418,10 +333,6 @@ install_network() { # $1 = network; leaves the result in HOME
   NETWORK="$1"
   TMPDIR="${TEST_ROOT}"
   CNODE_SKIP_DBSYNC_DOWNLOAD="N"
-  LEIOS_DOWNLOADS=0
-  LEIOS_URL=""
-  LEIOS_NODE="11.9.0.164" # what the newest Leios release reports
-  LEIOS_CLI="11.3.1.0" # the Leios archive's own CLI, which must not be installed
   CURL_TIMEOUT=60
   render_release "$1"
   cp "${RELEASE}" "${NODE_HOME}/files/cnode-release.json"
@@ -433,25 +344,6 @@ reports() { # $1 = binary, $2 = version
   "${NODE_HOME}/bin/$1" --version | grep -qF " $2 " || fail "$1 does not report $2"
 }
 
-install_network dijkstra
-shared_node="$(jq -er '.version' "${BASE_RELEASE}")"
-reports cardano-node "${shared_node}"
-reports cardano-cli 11.8.0.0
-[[ ! -e "${NODE_HOME}/bin/cardano-db-sync" ]] || fail "Dijkstra has no db-sync to install"
-reports cardano-submit-api "${shared_node}"
-reports bech32 "${shared_node}"
-
-install_network musashi
-reports cardano-node 11.9.0.164
-assert_eq "${LEIOS_URL}" \
-  "https://github.com/input-output-hk/ouroboros-leios/releases/download/rc-2026w99/cardano-node-leios-x86_64-linux.tar.gz" \
-  "Musashi installs the newest published Leios release"
-reports cardano-cli 11.9.0.0
-reports cardano-submit-api "${shared_node}"
-reports bech32 "${shared_node}"
-[[ ! -e "${NODE_HOME}/bin/cardano-db-sync" ]] || fail "Musashi has no db-sync to install"
-assert_eq "${LEIOS_DOWNLOADS}" "1" "the Leios archive is downloaded once, for the node; its own CLI is not installed"
-
 install_network preview
 reports cardano-node 12.0.1
 reports cardano-submit-api 12.0.1
@@ -459,28 +351,11 @@ reports cardano-cli 11.9.0.0
 reports cardano-db-sync 13.9.0.1
 
 install_network mainnet
+shared_node="$(jq -er '.version' "${BASE_RELEASE}")"
 reports cardano-node "${shared_node}"
+reports cardano-submit-api "${shared_node}"
+reports bech32 "${shared_node}"
 reports cardano-cli "$(jq -er '.companions["cardano-cli"].version' "${BASE_RELEASE}")"
 reports cardano-db-sync "$(jq -er '.companions["cardano-db-sync"].version' "${BASE_RELEASE}")"
 
-# Changing a deployment's branch works on these networks too.
-for network in dijkstra musashi; do
-  (
-    NODE_HOME="${TEST_ROOT}/branch-${network}"
-    mkdir -p "${NODE_HOME}"
-    jq -n --arg network "${network}" --arg service "$(basename "${NODE_HOME}")" '{
-      schemaVersion: 1, deploymentStatus: "deployed", implementation: "cnode",
-      network: $network, branch: "master", repository: "cardano-community/guild-operators",
-      serviceName: $service, nodeVersion: "", targetNodeVersion: "",
-      metricsProvider: "prometheus",
-      capabilities: {n2c: true, localCli: true, metrics: true, forging: true}
-    }' > "${NODE_HOME}/.deployment.json"
-    # shellcheck source=../../scripts/common-helper-scripts/lib/deployment.library
-    . "${ROOT_DIR}/scripts/common-helper-scripts/lib/deployment.library"
-    deployment_branch_exists() { return 0; }
-    deployment_set_branch feature >/dev/null || fail "${network} refused a branch change"
-    assert_eq "$(jq -r '.branch' "${NODE_HOME}/.deployment.json")" "feature" "${network} branch was not stored"
-  ) || exit 1
-done
-
-printf 'cnode pre-release network tests passed\n'
+printf 'cnode network tests passed\n'

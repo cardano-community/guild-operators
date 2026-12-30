@@ -1343,7 +1343,7 @@ run_alternate_profile_test() (
       fail "Dingo changed a sticky socket folder"
     chmod 0755 "${NODE_HOME}/sockets"
     assert_rendered_yaml "${NODE_HOME}/files/dingo.yaml" "${default_port}"
-    if [[ "${network}" =~ ^(preview|dijkstra|musashi)$ ]]; then
+    if [[ "${network}" == "preview" ]]; then
       # The network's genesis files come from the cnode profile, and Dingo gets
       # a node config that names them without a folder.
       local genesis_file genesis_source="${REPO_ROOT}/files/configs/cnode/${network}"
@@ -1357,18 +1357,13 @@ run_alternate_profile_test() (
         "${NODE_HOME}/files/cardano-config.json")
       [[ "$(find "${NODE_HOME}/files" -maxdepth 1 -name '*-genesis.json' | wc -l)" -eq 5 ]] ||
         fail "${network} did not get its five genesis files"
-      if [[ "${network}" == "preview" ]]; then
-        # Dingo looks for the checkpoints and the Mithril keys beside the config.
-        cmp -s "${genesis_source}/$(jq -r '.CheckpointsFile' "${NODE_HOME}/files/cardano-config.json")" \
-          "${NODE_HOME}/files/checkpoints.json" || fail "Dingo did not get the ${network} checkpoints"
-        for genesis_file in genesis.vkey ancillary.vkey; do
-          cmp -s "${REPO_ROOT}/files/configs/dingo/${network}/${genesis_file}" "${NODE_HOME}/files/${genesis_file}" ||
-            fail "Dingo did not get the ${network} Mithril ${genesis_file}"
-        done
-      else
-        assert_not_exists "${NODE_HOME}/files/checkpoints.json"
-        assert_not_exists "${NODE_HOME}/files/genesis.vkey"
-      fi
+      # Dingo looks for the checkpoints and the Mithril keys beside the config.
+      cmp -s "${genesis_source}/$(jq -r '.CheckpointsFile' "${NODE_HOME}/files/cardano-config.json")" \
+        "${NODE_HOME}/files/checkpoints.json" || fail "Dingo did not get the ${network} checkpoints"
+      for genesis_file in genesis.vkey ancillary.vkey; do
+        cmp -s "${REPO_ROOT}/files/configs/dingo/${network}/${genesis_file}" "${NODE_HOME}/files/${genesis_file}" ||
+          fail "Dingo did not get the ${network} Mithril ${genesis_file}"
+      done
 
       # New genesis files: an old database keeps its own until -s f.
       jq '.systemStart = "2020-01-01T00:00:00Z"' "${genesis_source}/shelley-genesis.json" \
@@ -1449,11 +1444,7 @@ run_alternate_profile_test() (
   guidance_output="$(
     SYSTEMD_UNIT_DIR="${guidance_unit_dir}" "${next_steps_function}"
   )"
-  # Dijkstra and Musashi have no Mithril snapshot to bootstrap from.
-  local bootstrap_guidance="Bootstrap node state:"
-  [[ ! "${network}" =~ ^(dijkstra|musashi)$ ]] ||
-    bootstrap_guidance="Nothing to bootstrap: Dingo syncs ${network} from genesis"
-  grep -F "${bootstrap_guidance}" <<< "${guidance_output}" >/dev/null ||
+  grep -F "Bootstrap node state:" <<< "${guidance_output}" >/dev/null ||
     fail "${implementation} omitted bootstrap guidance for an empty state"
   grep -F "Deploy the systemd service" <<< "${guidance_output}" >/dev/null ||
     fail "${implementation} omitted service guidance when units were absent"
@@ -1469,7 +1460,7 @@ run_alternate_profile_test() (
   guidance_output="$(
     SYSTEMD_UNIT_DIR="${guidance_unit_dir}" "${next_steps_function}"
   )"
-  grep -F "${bootstrap_guidance}" <<< "${guidance_output}" >/dev/null ||
+  grep -F "Bootstrap node state:" <<< "${guidance_output}" >/dev/null ||
     fail "${implementation} lost bootstrap guidance after service deployment"
   if grep -F "Deploy the systemd service" <<< "${guidance_output}" >/dev/null; then
     fail "${implementation} suggested redeploying an installed service"
@@ -1520,14 +1511,6 @@ run_alternate_profile_test() (
   case "${network}" in
     mainnet) expected_network_name="Mainnet" expected_epoch_length=432000 ;;
     preprod) expected_network_name="PreProd" expected_epoch_length=432000 ;;
-    dijkstra|musashi)
-      # Timing of a network that restarts comes from the installed genesis.
-      expected_network_name="$(tr '[:lower:]' '[:upper:]' <<< "${network:0:1}")${network:1}"
-      expected_epoch_length="$(jq -er '.epochLength' "${REPO_ROOT}/files/configs/cnode/${network}/shelley-genesis.json")"
-      [[ "${GENESIS_JSON}" == "${NODE_HOME}/files/shelley-genesis.json" ]] ||
-        fail "${implementation} adapter did not name the installed Shelley genesis"
-      [[ -z "${KOIOS_API:-}" ]] || fail "${implementation} set a Koios API for ${network}"
-      ;;
     *) expected_network_name="Preview" expected_epoch_length=86400 ;;
   esac
   [[ "${NODE_NETWORK_NAME}" == "${expected_network_name}" ]] ||
@@ -1756,20 +1739,15 @@ run_alternate_profile_test() (
       DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" run
       assert_dingo_env "DINGO_LEIOS_VOTE_SIGNING_KEY_FILE=${dingo_pool_dir}/bls.skey"
       printf '{}\n' > "${dingo_pool_dir}/cold.vkey"
-      if [[ "${network}" =~ ^(dijkstra|musashi)$ ]]; then
-        grep -Fq "${network} has no Mithril aggregator" "${test_root}/dingo-signer.err" ||
-          fail "Dingo did not say why it cannot sign on ${network}"
-      else
-        grep -Fq "needs the pool cold verification key: ${dingo_pool_dir}/cold.vkey" \
-          "${test_root}/dingo-signer.err" ||
-          fail "Dingo did not name the missing cold verification key"
-        DINGO_MITHRIL_SIGNER_ENABLED=Y DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" run
-        assert_dingo_env 'DINGO_MITHRIL_SIGNER_ENABLED=true'
-        assert_dingo_env "DINGO_MITHRIL_SIGNER_KES_KEY=${dingo_pool_dir}/hot.skey"
-        assert_dingo_env "DINGO_MITHRIL_SIGNER_OPERATIONAL_CERT=${dingo_pool_dir}/op.cert"
-        assert_dingo_env "DINGO_MITHRIL_SIGNER_COLD_VKEY=${dingo_pool_dir}/cold.vkey"
-        assert_dingo_env "DINGO_MITHRIL_SIGNER_STM_KEY=${dingo_pool_dir}/mithril-signer.key"
-      fi
+      grep -Fq "needs the pool cold verification key: ${dingo_pool_dir}/cold.vkey" \
+        "${test_root}/dingo-signer.err" ||
+        fail "Dingo did not name the missing cold verification key"
+      DINGO_MITHRIL_SIGNER_ENABLED=Y DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" run
+      assert_dingo_env 'DINGO_MITHRIL_SIGNER_ENABLED=true'
+      assert_dingo_env "DINGO_MITHRIL_SIGNER_KES_KEY=${dingo_pool_dir}/hot.skey"
+      assert_dingo_env "DINGO_MITHRIL_SIGNER_OPERATIONAL_CERT=${dingo_pool_dir}/op.cert"
+      assert_dingo_env "DINGO_MITHRIL_SIGNER_COLD_VKEY=${dingo_pool_dir}/cold.vkey"
+      assert_dingo_env "DINGO_MITHRIL_SIGNER_STM_KEY=${dingo_pool_dir}/mithril-signer.key"
       CARDANO_SHELLEY_KES_AGENT_SOCKET="${test_root}/kes-agent.socket" \
         SHELLEY_KES_KEY="${test_root}/stray.skey" \
         DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" run
@@ -1825,19 +1803,11 @@ run_alternate_profile_test() (
         "${launcher}" run >/dev/null 2>&1; then
         fail "Dingo accepted a partial block-producer credential set"
       fi
-      if [[ "${network}" =~ ^(dijkstra|musashi)$ ]]; then
-        if DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" bootstrap 2> "${test_root}/dingo-bootstrap.err"; then
-          fail "Dingo tried a Mithril bootstrap on ${network}"
-        fi
-        grep -Fq "it syncs from genesis" "${test_root}/dingo-bootstrap.err" ||
-          fail "Dingo did not say how ${network} syncs"
-      else
-        DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" bootstrap
-        [[ "$(sed -n '1p' "${dingo_capture}")" == "false" ]] ||
-          fail "Dingo bootstrap did not suppress block production"
-        [[ "$(sed -n '5p' "${dingo_capture}")" == *"sync --mithril" ]] ||
-          fail "Dingo bootstrap did not invoke Mithril sync"
-      fi
+      DINGO_ROLE_CAPTURE="${dingo_capture}" "${launcher}" bootstrap
+      [[ "$(sed -n '1p' "${dingo_capture}")" == "false" ]] ||
+        fail "Dingo bootstrap did not suppress block production"
+      [[ "$(sed -n '5p' "${dingo_capture}")" == *"sync --mithril" ]] ||
+        fail "Dingo bootstrap did not invoke Mithril sync"
       printf '{}\n' > "${dingo_pool_dir}/op.cert"
       chmod 0644 "${dingo_pool_dir}/op.cert"
 
@@ -2427,12 +2397,12 @@ assert_parent_folders() ( # $1 = implementation, $2 = umask or acl
   fi
 )
 
-# With arguments, run only those cases, such as openssl or dingo:musashi. Each
+# With arguments, run only those cases, such as openssl or dingo:preview. Each
 # case has its own temporary folder, so several can run side by side.
 cases=("$@")
 (( ${#cases[@]} > 0 )) || cases=(
   openssl parents
-  dingo:preview dingo:mainnet dingo:musashi dingo:dijkstra
+  dingo:preview dingo:mainnet
   amaru:preprod amaru:mainnet
 )
 for test_case in "${cases[@]}"; do

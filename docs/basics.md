@@ -31,7 +31,7 @@ at another node's existing data directory.
 | Guild selector | Node implementation | Project and team | Current Guild support |
 | --- | --- | --- | --- |
 | `cnode` | [cardano-node](https://github.com/IntersectMBO/cardano-node), written in Haskell | The established Cardano node originated under Input Output Global (IOG). Stewardship of the core repositories has moved to the member-based [Intersect MBO](https://www.intersectmbo.org/news/open-horizons-cardano-migrates-to-intersect). | Default and production option. Relays and block producers on mainnet and testnets, with the established Guild helper suite. |
-| `dingo` | [Dingo](https://github.com/blinklabs-io/dingo), written in Go | Developed by [Blink Labs](https://blinklabs.io/about), a Cardano-focused open-source software team. Upstream describes Dingo as under heavy active development and not ready for production use. | Experimental relays and block producers on the testnets, `dijkstra` and `musashi` included, and relays only on `mainnet`, with runtime hot-key detection, gLiveView over native Prometheus, and CNTools through a separately pinned `cardano-cli`. No mainnet block production or remaining unverified cnode helpers. |
+| `dingo` | [Dingo](https://github.com/blinklabs-io/dingo), written in Go | Developed by [Blink Labs](https://blinklabs.io/about), a Cardano-focused open-source software team. Upstream describes Dingo as under heavy active development and not ready for production use. | Experimental relays and block producers on the testnets, and relays only on `mainnet`, with runtime hot-key detection, gLiveView over native Prometheus, and CNTools through a separately pinned `cardano-cli`. No mainnet block production or remaining unverified cnode helpers. |
 | `amaru` | [Amaru](https://github.com/pragma-org/amaru), written in Rust | Hosted by the not-for-profit [PRAGMA](https://pragma.io/) open-source association and developed by [contributors from across the Cardano ecosystem](https://amaru.global/about/). Upstream describes Amaru as exploratory, with features still limited or incomplete. | Experimental rolling-release relay or block producer on `mainnet`, `preprod` and `preview`, with gLiveView through a managed, host-safe form of Amaru's reference OpenTelemetry-to-Prometheus bridge. No socket-dependent cnode helpers. |
 
 ##### cnode / cardano-node
@@ -40,8 +40,7 @@ at another node's existing data directory.
 executable. It is the mature choice for an existing stake-pool deployment,
 mainnet, block production, or use of the broader Guild toolset such as CNTools,
 CNCLI, Mithril helpers, db-sync, and Ogmios. It supports
-`mainnet`, `preprod`, `preview`, and the
-[`dijkstra` and `musashi` testnets](Build/cnode.md#dijkstra-and-musashi-testnets). Omitting
+`mainnet`, `preprod` and `preview`. Omitting
 `-i` selects `cnode`, preserving the familiar deployment path and behavior.
 
 ##### Dingo
@@ -307,7 +306,7 @@ folder is rejected.
 ##### Several deployments under one user {: #several-deployments}
 
 One OS user can run several deployments, such as a preprod relay next to a
-Dijkstra node. Deploy each one with its own `-t` name and ports. Guild scripts
+preview node. Deploy each one with its own `-t` name and ports. Guild scripts
 and services use their own deployment's binaries, socket and network without
 any setup.
 
@@ -334,7 +333,7 @@ deployment's `bin` folder from `PATH` before it adds its own, and replaces the
 socket and network:
 
 ``` bash
-source /opt/cardano/dijkstra/scripts/activate
+source /opt/cardano/preview/scripts/activate
 cardano-cli latest query tip
 ```
 
@@ -362,7 +361,7 @@ root. The entry in `~/.bashrc` is only a convenience.
     │   ├── shelley-genesis.json  # Genesis file referenced in config.json
     │   ├── alonzo-genesis.json    # Alonzo Genesis file referenced in config.json
     │   ├── conway-genesis.json    # Conway Genesis file referenced in config.json
-    │   ├── dijkstra-genesis.json  # Dijkstra Genesis file, on preview, Dijkstra and Musashi
+    │   ├── dijkstra-genesis.json  # Dijkstra Genesis file, on preview
     │   ├── config.json           # Config file used by cardano-node
     │   ├── peer-snapshot.json    # Largest pools' relays a syncing node starts from
     │   ├── checkpoints.json      # Known early blocks, mainnet and preview
