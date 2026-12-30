@@ -1895,6 +1895,7 @@ for network_config in "${REPO_ROOT}"/files/configs/{cnode,dingo,amaru}/*/; do
   dispatcher_network_supported "${implementation}" "${network}" ||
     fail "${implementation} has configuration for ${network}, but refuses to deploy it"
 done
+# "prepord" is a deliberate typing error of preprod; "cnode:" has no network name.
 for unknown_network in cnode:guild cnode:prepord cnode: dingo:guild cnode:dijkstra cnode:musashi dingo:dijkstra dingo:musashi amaru:dijkstra; do
   if dispatcher_network_supported "${unknown_network%%:*}" "${unknown_network#*:}"; then
     fail "${unknown_network%%:*} accepts the unknown network '${unknown_network#*:}'"
