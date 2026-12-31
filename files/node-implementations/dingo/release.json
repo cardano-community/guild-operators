@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "implementation": "dingo",
-  "version": "latest",
+  "version": "0.102.0",
   "github": "blinklabs-io/dingo",
   "assets": {
     "linux-x86_64": "^dingo-v[^/]+-linux-amd64\\.tar\\.gz$",
@@ -20,6 +20,16 @@
           "sha256": "810409846e70aa4e4e8b53c57657f67e05782326c3079c2f2baf8d1c4ebb7b2a"
         }
       }
+    }
+  },
+  "artifacts": {
+    "linux-x86_64": {
+      "url": "https://github.com/blinklabs-io/dingo/releases/download/v0.102.0/dingo-v0.102.0-linux-amd64.tar.gz",
+      "sha256": "bb10cd22f75d3706b70405d5b8b7655389838972f1b41543879268e6f7402ed0"
+    },
+    "linux-aarch64": {
+      "url": "https://github.com/blinklabs-io/dingo/releases/download/v0.102.0/dingo-v0.102.0-linux-arm64.tar.gz",
+      "sha256": "60c89782a6fb9144eada8ca61e8fcf82201dc2e93f3e927f8fdb8d777e097795"
     }
   }
 }
