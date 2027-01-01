@@ -434,7 +434,11 @@ SGVERSION=v1.5.0rc
     setup_pool_meta_fetcher_grants
     deploy_pool_meta_fetcher_binary
     deploy_pool_meta_fetcher_config
-    [[ -f /etc/systemd/system/${CNODE_VNAME}-pool-meta-fetcher.service ]] || deploy_pool_meta_fetcher_systemd
+    if [[ -f /etc/systemd/system/${CNODE_VNAME}-pool-meta-fetcher.service ]]; then
+      sudo systemctl enable ${CNODE_VNAME}-pool-meta-fetcher.service
+    else
+      deploy_pool_meta_fetcher_systemd
+    fi
     sudo systemctl restart ${CNODE_VNAME}-pool-meta-fetcher.service
   }
 
@@ -665,6 +669,7 @@ SGVERSION=v1.5.0rc
 
   deploy_systemd() {
     printf "[Re]Deploying Services..\n"
+    local installed_services=("${CNODE_VNAME}-postgrest.service")
     printf "  PostgREST Service\n"
     sudo bash -c "cat <<-EOF > /etc/systemd/system/${CNODE_VNAME}-postgrest.service
 			[Unit]
@@ -685,7 +690,8 @@ SGVERSION=v1.5.0rc
 			WantedBy=multi-user.target
 			EOF"
     printf "  HAProxy Service\n"
-    [[ -f /usr/sbin/haproxy ]] && sudo bash -c "cat <<-EOF > /etc/systemd/system/${CNODE_VNAME}-haproxy.service
+    if [[ -f /usr/sbin/haproxy ]]; then
+      sudo bash -c "cat <<-EOF > /etc/systemd/system/${CNODE_VNAME}-haproxy.service
 			[Unit]
 			Description=HAProxy Load Balancer
 			After=network-online.target
@@ -705,8 +711,11 @@ SGVERSION=v1.5.0rc
 			[Install]
 			WantedBy=multi-user.target
 			EOF"
+      installed_services+=("${CNODE_VNAME}-haproxy.service")
+    fi
     printf "  GRest Exporter Service\n"
-    [[ -f "${CNODE_HOME}"/scripts/grest-exporter.sh ]] && sudo bash -c "cat <<-EOF > /etc/systemd/system/${CNODE_VNAME}-grest_exporter.service
+    if [[ -f "${CNODE_HOME}"/scripts/grest-exporter.sh ]]; then
+      sudo bash -c "cat <<-EOF > /etc/systemd/system/${CNODE_VNAME}-grest_exporter.service
 			[Unit]
 			Description=gRest Services Metrics Exporter
 			After=network-online.target
@@ -728,8 +737,11 @@ SGVERSION=v1.5.0rc
 			[Install]
 			WantedBy=multi-user.target
 			EOF"
+      installed_services+=("${CNODE_VNAME}-grest_exporter.service")
+    fi
     if [[ -x /usr/local/bin/pool-meta-fetcher ]]; then deploy_pool_meta_fetcher_systemd; fi
-    sudo systemctl daemon-reload && sudo systemctl enable ${CNODE_VNAME}-postgrest.service ${CNODE_VNAME}-haproxy.service ${CNODE_VNAME}-grest_exporter.service >/dev/null 2>&1
+    sudo systemctl daemon-reload
+    sudo systemctl enable "${installed_services[@]}"
     printf "  Done!! Please ensure to all [re]start services above!\n"
   }
   
