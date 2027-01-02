@@ -81,7 +81,8 @@
       "github": "cardano-community/cncli",
       "minimumVersion": "6.5.1",
       "assets": {
-        "linux-x86_64": "^cncli-[^/]+-ubuntu22-x86_64-unknown-linux-musl\\.tar\\.gz$"
+        "linux-x86_64": "^cncli-[^/]+-ubuntu22-x86_64-unknown-linux-musl\\.tar\\.gz$",
+        "linux-aarch64": "^cncli-[^/]+-ubuntu24-aarch64-unknown-linux-musl\\.tar\\.gz$"
       }
     },
     "ogmios": {
